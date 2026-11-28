@@ -8,6 +8,7 @@ import { Tabs } from "../../components/Tabs";
 import { InvestigationDeviceLink } from "../../components/InvestigationDeviceLink";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { DataTable } from "../../components/DataTable";
+import { SavedViews, SavedViewChips } from "../inventory/SavedViews";
 import { EmptyState, QueryBoundary } from "../../components/States";
 import { Badge, Field, PageHeader, statusTone } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
@@ -19,6 +20,7 @@ import {
   STATE_LABEL,
   type ComplianceState,
   type Customer,
+  type ListLayout,
   type Paginated,
   type ProductSummary,
   type SoftwareExceptionRow,
@@ -184,10 +186,12 @@ function Summary({ s, onDrill, onShowInstalled }: { s: SoftwareSummary; onDrill:
 }
 
 function Drilldown({ customer, products }: { customer: Customer; products: ProductSummary[] }) {
-  const { filters, update, page, setPage } = useUrlFilters({ search: "", state: "outdated", product: "", page_size: "50" });
+  const { filters, update, page, setPage } = useUrlFilters({ search: "", state: "outdated", product: "", page_size: "50", view: "" });
   const { state, product } = filters;
   const search = useDebouncedValue(filters.search);
   const pageSize = [25, 50, 100, 200].includes(Number(filters.page_size)) ? Number(filters.page_size) : 50;
+  const loadView = (f: Record<string, string>, layout: ListLayout, id: string) =>
+    update({ state: "", product: "", search: "", ...f, page_size: String(layout.page_size ?? pageSize), view: id });
   const query = useQuery({
     queryKey: ["software", customer.id, "rows", state, product, search, page, pageSize],
     queryFn: ({ signal }) => api.get<Paginated<SoftwareRow>>(`/customers/${customer.id}/software/`, { state, product, search, page, page_size: pageSize }, signal),
@@ -197,13 +201,17 @@ function Drilldown({ customer, products }: { customer: Customer; products: Produ
     { header: "Device", cell: ({ row }) => <InvestigationDeviceLink assetId={row.original.asset_id} name={row.original.hostname ?? row.original.asset_id.slice(0, 8)} tab="software" /> }, ...softwareColumns,
   ];
   return <section aria-label="Installation investigation" className="space-y-3">
-    <div className="list-workspace flex flex-wrap items-end gap-3">
-      <Field label="Search">{(id) => <input id={id} className="input w-72" type="search" maxLength={100} value={filters.search} placeholder="Software, publisher, version or device" onChange={(event) => update({ search: event.target.value }, true)} />}</Field>
-      <Field label="Classification">{(id) => <select id={id} className="input" value={state} onChange={(event) => update({ state: event.target.value })}><option value="">All classifications</option>{STATES.map((item) => <option key={item} value={item}>{STATE_LABEL[item]}</option>)}</select>}</Field>
-      <Field label="Product">{(id) => <select id={id} className="input max-w-64" value={product} onChange={(event) => update({ product: event.target.value })}><option value="">All products</option>{products.map((item) => <option key={item.product_id} value={item.product_id}>{item.label} ({item.channel})</option>)}</select>}</Field>
-      <button type="button" className="btn-secondary" onClick={() => update({ state: "", product: "", search: "" })}>Clear filters</button>
-      {customer.my_capabilities.includes(CAP.export) ? <ExportButton customer={customer} reportType="software_compliance" label="Export installations" filters={{ state, product, search: filters.search }} /> : null}
+    <div className="list-workspace space-y-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Search">{(id) => <input id={id} className="input w-72" type="search" maxLength={100} value={filters.search} placeholder="Software, publisher, version or device" onChange={(event) => update({ search: event.target.value, view: "" }, true)} />}</Field>
+        <Field label="Classification">{(id) => <select id={id} className="input" value={state} onChange={(event) => update({ state: event.target.value, view: "" })}><option value="">All classifications</option>{STATES.map((item) => <option key={item} value={item}>{STATE_LABEL[item]}</option>)}</select>}</Field>
+        <Field label="Product">{(id) => <select id={id} className="input max-w-64" value={product} onChange={(event) => update({ product: event.target.value, view: "" })}><option value="">All products</option>{products.map((item) => <option key={item.product_id} value={item.product_id}>{item.label} ({item.channel})</option>)}</select>}</Field>
+        <button type="button" className="btn-secondary" onClick={() => update({ state: "", product: "", search: "", view: "" })}>Clear filters</button>
+        {customer.my_capabilities.includes(CAP.export) ? <ExportButton customer={customer} reportType="software_compliance" label="Export installations" filters={{ state, product, search: filters.search }} /> : null}
+      </div>
+      <SavedViews customer={customer} viewType="software" current={{ state, product, search: filters.search }} selectedId={filters.view} onLoad={loadView} />
     </div>
+    <SavedViewChips customer={customer} viewType="software" selectedId={filters.view} onApply={(v) => loadView(v.filters, v.layout ?? {}, v.id)} onClear={() => update({ view: "" }, false, false)} />
     <p className="text-xs text-slate-500">Installation records, not unique devices. {state ? `Classification: ${STATE_LABEL[state as ComplianceState] ?? state}.` : "All classifications."}</p>
     {query.isError && page > 1 ? <button type="button" className="btn-secondary" onClick={() => setPage(1)}>Return to first page</button> : null}
     <QueryBoundary query={query}>{(data) => <DataTable columnChooser caption="Software installations" columns={columns} rows={data.results} total={data.count} loading={query.isFetching || filters.search !== search}

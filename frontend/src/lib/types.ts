@@ -488,6 +488,7 @@ export type TrendPoint = {
   software: null | { evaluation_id: string; catalog_revision_ids: string[]; algorithm_version: string; current: number;
                      outdated: number; comparable: number; eligible: number; devices_with_outdated: number | null };
   os_updates: { devices_reporting: number; devices_not_reporting: number; devices_with_available: number; devices_with_critical: number };
+  health: null | { devices: number; offline: number; disk_critical: number; antivirus: number };
 };
 
 export type TrendResponse = { days: number; points: TrendPoint[]; method: string };

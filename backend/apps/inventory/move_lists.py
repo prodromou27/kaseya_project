@@ -130,6 +130,7 @@ def check(customer: Any, user: Any, target_id: Any, records: list[matching.Input
                 "status": status,
                 "note": "Will be moved" if status == MOVE else SKIP_NOTES[status],
                 "asset_id": str(item["asset_id"]) if item.get("asset_id") else None,
+                "device": item.get("device_external_id") or "",
                 "hostname": item.get("hostname") or "",
                 "current_group": (o.group_name if o else item.get("group")) or "",
                 "site": item.get("site") or "",

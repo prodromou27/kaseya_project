@@ -101,6 +101,36 @@ export async function apiUpload<T>(path: string, file: File, field = "file", ext
   return (await resp.json()) as T;
 }
 
+/** POST a JSON body or a file and save the response as a download (the server sets the filename). */
+export async function apiDownloadPost(path: string, body: { json?: unknown; file?: File; fields?: Record<string, string> }): Promise<void> {
+  const headers: Record<string, string> = {};
+  const csrf = readCookie(CSRF_COOKIE);
+  if (csrf) headers["X-CSRFToken"] = csrf;
+  let payload: BodyInit;
+  if (body.file) {
+    const form = new FormData();
+    form.append("file", body.file);
+    for (const [key, value] of Object.entries(body.fields ?? {})) form.append(key, value);
+    payload = form;
+  } else {
+    headers["Content-Type"] = "application/json";
+    payload = JSON.stringify(body.json ?? {});
+  }
+  const resp = await fetch(buildUrl(path), { method: "POST", headers, credentials: "same-origin", body: payload });
+  if (resp.status === 401) window.dispatchEvent(new Event(UNAUTHENTICATED_EVENT));
+  if (!resp.ok) throw await parseError(resp);
+  const disposition = resp.headers.get("Content-Disposition") ?? "";
+  const name = /filename="?([^"]+)"?/.exec(disposition)?.[1] ?? "download";
+  const url = URL.createObjectURL(await resp.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export const api = {
   get: <T>(path: string, query?: Query, signal?: AbortSignal) => apiRequest<T>("GET", path, { query, signal }),
   post: <T>(path: string, body?: unknown) => apiRequest<T>("POST", path, { body }),

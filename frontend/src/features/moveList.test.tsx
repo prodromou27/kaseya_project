@@ -56,6 +56,8 @@ describe("move a list of devices (MOV-02)", () => {
     expect(JSON.parse(String(calls.find((c) => c.url.endsWith("/check-list/"))?.init?.body))).toEqual({ text: "WS-01\nWS-02\nGHOST-PC", target_group: "g52" });
     const move = screen.getByRole("button", { name: "Move 2 devices" });
     expect(move).toBeDisabled();
+    // MOV-03: the apply-script escape hatch is offered for admins (for the WAF-blocked case).
+    expect(screen.getByRole("button", { name: "Download move script (Python)" })).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText(/Move 2 devices to Sales in VSA X now/));
     await userEvent.click(move);
     await waitFor(() => expect(screen.getByRole("list", { name: "Move results" }).querySelectorAll("li")).toHaveLength(2));

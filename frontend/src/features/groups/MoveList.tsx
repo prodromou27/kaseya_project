@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { Badge } from "../../components/ui";
-import { api, apiUpload, describeError } from "../../lib/api";
+import { api, apiDownloadPost, apiUpload, describeError } from "../../lib/api";
 import type { Customer } from "../../lib/types";
 import { moveNow, moveOutcome, type Proposal } from "./GroupMovesPage";
 
@@ -87,6 +87,19 @@ export function MoveList({ customer }: { customer: Customer }) {
     const outcome = moveOutcome(await moveNow(customer.id, row.asset_id ?? "", target, reason.trim()));
     return { device: row.hostname, ...outcome };
   });
+  const [scriptBusy, setScriptBusy] = useState(false);
+  const [scriptError, setScriptError] = useState("");
+  const downloadScript = async () => {
+    setScriptBusy(true);
+    setScriptError("");
+    try {
+      await apiDownloadPost(`${base}/list-script/`, file ? { file, fields: { target_group: target } } : { json: { text, target_group: target } });
+    } catch (error) {
+      setScriptError(describeError(error));
+    } finally {
+      setScriptBusy(false);
+    }
+  };
   const suggestAll = () => run(async (row) => {
     await api.post<Proposal>(base + "/", { asset: row.asset_id, target_group: target, reason: reason.trim() });
     return { device: row.hostname, ok: true, text: "Suggested; waiting for an administrator" };
@@ -173,7 +186,14 @@ export function MoveList({ customer }: { customer: Customer }) {
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className="btn-primary" disabled={!sure || busy} onClick={() => void moveAll()}>Move {movable.length} device{movable.length === 1 ? "" : "s"}</button>
                   {busy ? <button type="button" className="btn-secondary" onClick={() => { stopRef.current = true; }}>Stop after the current device</button> : null}
+                  <button type="button" className="btn-secondary" disabled={scriptBusy || busy} onClick={() => void downloadScript()}>{scriptBusy ? "Preparing…" : "Download move script (Python)"}</button>
                 </div>
+                {scriptError ? <p role="alert" className="text-xs text-red-700">{scriptError}</p> : null}
+                <p className="text-xs text-slate-500">
+                  If VSA X answers OK but the devices do not move (a proxy or firewall may be answering), download the script and run it from a
+                  workstation that is allowed through the firewall. It uses the documented VSA X API and asks you for the API token when it runs
+                  (on your workstation, secret hidden); the token is never written into the file or fetched from the server.
+                </p>
               </div>
             ) : canSuggest ? (
               <div className="space-y-2 rounded-md bg-slate-50 p-3 text-sm ring-1 ring-inset ring-slate-200" role="group" aria-label="Suggest the moves">

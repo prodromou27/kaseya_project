@@ -332,6 +332,7 @@ def _summary_rows(customer_id: Any, t: Thresholds, generations: list[Any]) -> It
         disk_state, _ = disk(row["disks_status"], disks.get(row["id"], []), t)
         items = security.get(row["id"], [])
         yield {
+            "generation_id": row["generation_id"],
             "group_external_id": row["group_external_id"],
             "group_name": groups.get((row["generation_id"], row["group_external_id"]), ""),
             "site_external_id": row["site_external_id"],
@@ -347,6 +348,30 @@ def _summary_rows(customer_id: Any, t: Thresholds, generations: list[Any]) -> It
             "firewall": firewall(row["security_status"], [enabled for kind, enabled, _ in items if kind == "firewall"]),
             "patch_policy": policy.get(row["id"], "unknown"),
         }
+
+
+def attention_counts_by_generation(customer_id: Any, generations: list[Any]) -> dict[Any, dict[str, int]]:
+    """HLT-TREND: per generation, how many devices need attention for the three dashboard dimensions.
+
+    One efficient scalar pass over all the given generations (same loader as the summary). ``offline`` covers offline,
+    stale and never-seen; ``disk_critical`` is below the critical threshold; ``antivirus`` is disabled or outdated.
+    """
+    t = effective_thresholds(customer_id)
+    counts: dict[Any, dict[str, int]] = {
+        g.id: {"devices": 0, "offline": 0, "disk_critical": 0, "antivirus": 0} for g in generations
+    }
+    for r in _summary_rows(customer_id, t, generations):
+        bucket = counts.get(r["generation_id"])
+        if bucket is None:
+            continue
+        bucket["devices"] += 1
+        if r["connectivity"] in ("offline", "stale", "never_seen"):
+            bucket["offline"] += 1
+        if r["disk"] == "critical":
+            bucket["disk_critical"] += 1
+        if r["antivirus"] in ("disabled", "enabled_outdated"):
+            bucket["antivirus"] += 1
+    return counts
 
 
 def summary(customer_id: Any) -> dict[str, Any]:

@@ -19,6 +19,8 @@ from apps.patching.models import DeviceOsUpdate, PatchObservation, UpdateStatus
 from apps.software.models import ComplianceEvaluation, ComplianceResult
 
 MAX_POINTS = 400
+# Device-health counts load every device of each generation; cap how many recent points we compute them for.
+HEALTH_TREND_MAX_POINTS = 180
 
 
 def trend_points(customer_id: Any, days: int) -> dict[str, Any]:
@@ -37,8 +39,14 @@ def trend_points(customer_id: Any, days: int) -> dict[str, Any]:
     latest_per_day: dict[tuple[str, Any], DatasetGeneration] = {}
     for g in gens:
         latest_per_day[(g.published_at.date().isoformat(), g.integration_instance_id)] = g
+    kept = [g for _, g in sorted(latest_per_day.items(), key=lambda kv: kv[1].published_at)[-MAX_POINTS:]]
+    # HLT-TREND: device-health attention counts per kept generation, in one scalar pass (capped for huge histories).
+    from apps.inventory.health import attention_counts_by_generation
+
+    health_counts = attention_counts_by_generation(customer_id, kept[-HEALTH_TREND_MAX_POINTS:])
     points = []
-    for (day, _), g in sorted(latest_per_day.items(), key=lambda kv: kv[1].published_at)[-MAX_POINTS:]:
+    for g in kept:
+        day = g.published_at.date().isoformat()
         evaluation = ComplianceEvaluation.objects.filter(generation=g, is_current=True).first()
         sw = evaluation.summary if evaluation else {}
         outdated_devices = (
@@ -81,6 +89,8 @@ def trend_points(customer_id: Any, days: int) -> dict[str, Any]:
                     .distinct()
                     .count(),
                 },
+                # None when this point is outside the health-trend window (very long histories).
+                "health": health_counts.get(g.id),
             }
         )
     by_status = dict(

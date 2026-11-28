@@ -5,6 +5,7 @@ import { Tabs } from "../../components/Tabs";
 import { InvestigationDeviceLink } from "../../components/InvestigationDeviceLink";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { DataTable } from "../../components/DataTable";
+import { SavedViews, SavedViewChips } from "../inventory/SavedViews";
 import { EmptyState, QueryBoundary } from "../../components/States";
 import { Badge, Field, Notice, PageHeader, statusTone } from "../../components/ui";
 import { api } from "../../lib/api";
@@ -14,6 +15,7 @@ import {
   CAP,
   UPDATE_STATUS_LABEL,
   type Customer,
+  type ListLayout,
   type DeviceOsUpdateRow,
   type DevicePatchStatus,
   type OsUpdateSummary,
@@ -135,8 +137,11 @@ function DeviceStatusList({ customer }: { customer: Customer }) {
 }
 
 function View({ customer }: { customer: Customer }) {
-  const { filters, update } = useUrlFilters({ kb: "", state: "available", severity: "", status: "", search: "", view: "" });
+  const { filters, update } = useUrlFilters({ kb: "", state: "available", severity: "", status: "", search: "", view: "", sv: "" });
   const { kb, state, severity, search } = filters;
+  // os_updates saved views store kb/state/severity only (no free-text search or column layout, per the backend).
+  const loadUpdateView = (f: Record<string, string>, _layout: ListLayout, id: string) =>
+    update({ kb: "", state: "", severity: "", search: "", ...f, sv: id, view: "records" });
   const status = STATUSES.includes(filters.status as UpdateStatus) ? filters.status : "";
   const active = filters.view || (status ? "coverage" : "records");
   const summary = useQuery({ queryKey: ["os-updates", customer.id, "summary"], queryFn: ({ signal }) => api.get<OsUpdateSummary>(`/customers/${customer.id}/os-updates/summary/`, undefined, signal) });
@@ -145,14 +150,18 @@ function View({ customer }: { customer: Customer }) {
     <QueryBoundary query={summary} isEmpty={(s) => s.devices_total === 0} empty={<EmptyState title="No devices in the current dataset." />}>{(s) => <Summary s={s} onStatus={(status) => update({ status, view: "coverage" })} />}</QueryBoundary>
     <Tabs label="Windows update workspace" active={active} onChange={(view) => update({ view })} tabs={[
       { id: "records", label: "Update records", content: <section className="space-y-3">
-        <div className="list-workspace flex flex-wrap items-end gap-3">
-          <Field label="Search updates">{(id) => <input id={id} className="input w-64" type="search" value={search} maxLength={100} placeholder="Title, KB or device" onChange={(event) => update({ search: event.target.value }, true)} />}</Field>
-          <Field label="KB">{(id) => <input id={id} className="input w-32" value={kb} maxLength={12} placeholder="KB5099001" onChange={(event) => update({ kb: event.target.value }, true)} />}</Field>
-          <Field label="State">{(id) => <select id={id} className="input" value={state} onChange={(event) => update({ state: event.target.value })}><option value="available">Available</option><option value="installed">Installed</option><option value="">All</option></select>}</Field>
-          <Field label="Severity">{(id) => <select id={id} className="input" value={severity} onChange={(event) => update({ severity: event.target.value })}><option value="">All severities</option>{["Critical", "Important", "Moderate", "Low", "Unspecified"].map((item) => <option key={item}>{item}</option>)}</select>}</Field>
-          <button type="button" className="btn-secondary" onClick={() => update({ kb: "", state: "", severity: "", search: "" })}>Clear filters</button>
-          {customer.my_capabilities.includes(CAP.export) ? <ExportButton customer={customer} reportType="os_updates" label="Export update records" filters={{ kb, state, severity, search }} /> : null}
+        <div className="list-workspace space-y-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Search updates">{(id) => <input id={id} className="input w-64" type="search" value={search} maxLength={100} placeholder="Title, KB or device" onChange={(event) => update({ search: event.target.value, sv: "" }, true)} />}</Field>
+            <Field label="KB">{(id) => <input id={id} className="input w-32" value={kb} maxLength={12} placeholder="KB5099001" onChange={(event) => update({ kb: event.target.value, sv: "" }, true)} />}</Field>
+            <Field label="State">{(id) => <select id={id} className="input" value={state} onChange={(event) => update({ state: event.target.value, sv: "" })}><option value="available">Available</option><option value="installed">Installed</option><option value="">All</option></select>}</Field>
+            <Field label="Severity">{(id) => <select id={id} className="input" value={severity} onChange={(event) => update({ severity: event.target.value, sv: "" })}><option value="">All severities</option>{["Critical", "Important", "Moderate", "Low", "Unspecified"].map((item) => <option key={item}>{item}</option>)}</select>}</Field>
+            <button type="button" className="btn-secondary" onClick={() => update({ kb: "", state: "", severity: "", search: "", sv: "" })}>Clear filters</button>
+            {customer.my_capabilities.includes(CAP.export) ? <ExportButton customer={customer} reportType="os_updates" label="Export update records" filters={{ kb, state, severity, search }} /> : null}
+          </div>
+          <SavedViews customer={customer} viewType="os_updates" current={{ kb, state, severity }} selectedId={filters.sv} onLoad={loadUpdateView} />
         </div>
+        <SavedViewChips customer={customer} viewType="os_updates" selectedId={filters.sv} onApply={(v) => loadUpdateView(v.filters, {}, v.id)} onClear={() => update({ sv: "" }, false, false)} />
         <p className="text-xs text-slate-500">Device-by-update records. One device may appear for several updates.</p>
         <UpdateRows customer={customer} kb={kb} state={state} severity={severity} searchText={search} />
       </section> },

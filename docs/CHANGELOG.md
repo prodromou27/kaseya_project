@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-29 - group-move script, quick views, health trends
+
+**MOV-03 - apply a device-list move from an allowlisted workstation.** On **Group moves -> Move a list**, after a check an administrator can **Download move script (Python)** to run the documented `PUT /api/v3/devices/{id}/move` writes from a workstation the proxy/WAF allows (the WAF-blocked case). Same safety as the custom field script: the token is prompted at run time (or from `VSA_TOKEN_ID`/`VSA_TOKEN_SECRET`), never written to the file; TLS on; reads the current group first (idempotent) and reads back to confirm. Needs the move-apply permission; audited.
+
+**Quick views - saved filters as one-click chips.** Saved views now show as a row of **Quick views** chips above the Devices, Software (Installations) and Windows updates (Update records) lists; clicking one applies it, and the active chip is highlighted. Software and Windows-updates lists also gain the full saved-views editor (the backend already supported those view types).
+
+**HLT-TREND - device health over time.** Each history point now carries per-day attention counts for the three dashboard health dimensions (offline/stale, disk critical, antivirus issues). A new **Device health over time** chart on the Device health page plots them (30 days / 90 days / 1 year). Computed in one scalar pass per generation, capped to the most recent 180 points for very long histories.
+
 ## VP-01 - 2026-11-29 - visual polish (Gentelella-inspired)
 
 - Collapsible **icon-rail sidebar**: a Collapse/Expand control shrinks the menu to a 64px icon rail with hover tooltips; the choice is remembered per browser. The active page keeps its accent bar and highlight.

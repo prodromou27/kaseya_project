@@ -5,6 +5,7 @@ import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
 import { EmptyState, QueryBoundary } from "../../components/States";
+import { TrendChart } from "../../components/TrendChart";
 import { Badge, Field, Notice, PageHeader, statusTone } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
@@ -17,6 +18,7 @@ import {
   type HealthSummary,
   type HealthThresholdsRow,
   type Paginated,
+  type TrendResponse,
 } from "../../lib/types";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { useOneStep } from "../../lib/auth";
@@ -200,6 +202,39 @@ function Devices({ customer, summary, filter, setFilter }: {
   );
 }
 
+/** HLT-TREND: how many devices needed attention per day for the three dashboard health dimensions. */
+function HealthTrend({ customer }: { customer: Customer }) {
+  const [days, setDays] = useState(90);
+  const query = useQuery({
+    queryKey: ["trends", customer.id, days],
+    queryFn: ({ signal }) => api.get<TrendResponse>(`/customers/${customer.id}/trends/`, { days }, signal),
+  });
+  const points = (query.data?.points ?? []).filter((p) => p.health);
+  return (
+    <section aria-labelledby="health-trend-h" className="rounded-xl border border-slate-200 bg-white p-4 shadow-card">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="health-trend-h" className="text-sm font-semibold text-slate-900">Device health over time</h2>
+        <div className="segmented" role="group" aria-label="Health trend range">
+          {[[30, "30 days"], [90, "90 days"], [365, "1 year"]].map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(Number(value))}>{label}</button>
+          ))}
+        </div>
+      </div>
+      {query.isError ? <p role="alert" className="text-sm text-red-700">{describeError(query.error)}</p>
+        : points.length === 0 ? <p className="py-4 text-center text-sm text-slate-500">No health history in this range yet. It builds up with each sync.</p>
+        : <TrendChart
+            title="Devices needing attention"
+            unit="devices, per the day's published snapshot"
+            xLabels={points.map((p) => points.some((other) => other.source !== p.source) ? `${p.day} / ${p.source}` : p.day)}
+            series={[
+              { key: "offline", label: "Offline / stale", values: points.map((p) => p.health?.offline ?? null) },
+              { key: "disk", label: "Disk critical", values: points.map((p) => p.health?.disk_critical ?? null) },
+              { key: "antivirus", label: "Antivirus issues", values: points.map((p) => p.health?.antivirus ?? null) },
+            ]} />}
+    </section>
+  );
+}
+
 function View({ customer }: { customer: Customer }) {
   const { filters: filter, update, reset } = useUrlFilters({
     connectivity: "", agent_installed: "", agent_version: "", disk: "", antivirus: "", firewall: "",
@@ -225,6 +260,7 @@ function View({ customer }: { customer: Customer }) {
               ))}
             </div>
           )}
+          {s.devices > 0 ? <HealthTrend customer={customer} /> : null}
           <Devices customer={customer} summary={s} filter={filter} setFilter={setFilter} />
           <h2 className="pt-2 text-sm font-semibold text-slate-900">By group</h2>
           <DataTable caption="Attention by group" rows={s.by_group} getRowId={(r) => `${r.instance_id ?? ""}-${r.group_external_id}-${r.group_name}`} emptyTitle="No groups."

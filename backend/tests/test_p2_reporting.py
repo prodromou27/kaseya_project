@@ -468,6 +468,10 @@ def test_trends_from_retained_generations_with_identity(world, env):
     assert pts[0]["generation_id"] == str(first.id) and pts[0]["data_basis"] == "fixture"
     assert pts[1]["software"]["eligible"] == 6 and pts[1]["software"]["algorithm_version"]
     assert pts[1]["os_updates"]["devices_with_critical"] == 6
+    # HLT-TREND: each point carries per-day device-health attention counts for the three dashboard dimensions.
+    assert pts[1]["health"]["devices"] == 6
+    assert set(pts[1]["health"]) == {"devices", "offline", "disk_critical", "antivirus"}
+    assert all(0 <= pts[1]["health"][k] <= 6 for k in ("offline", "disk_critical", "antivirus"))
     assert world.client(world.engineer_a).get(f"/api/v1/customers/{world.customer_b.id}/trends/").status_code == 404
     assert (
         world.client(world.engineer_a)

@@ -174,6 +174,7 @@ class GroupMoveViewSet(CustomerScopedMixin, mixins.ListModelMixin, mixins.Retrie
             "verify": Cap.CUSTOMER_APPROVE_MOVE,
             "move_now": Cap.CUSTOMER_APPROVE_MOVE,
             "check_list": Cap.CUSTOMER_PROPOSE_MOVE,
+            "list_script": Cap.CUSTOMER_APPROVE_MOVE,
         }.get(self.action, Cap.CUSTOMER_READ)
         return super().get_customer()
 
@@ -277,6 +278,50 @@ class GroupMoveViewSet(CustomerScopedMixin, mixins.ListModelMixin, mixins.Retrie
             raise ValidationError({"target_group": "Choose the group to move the devices to."}) from exc
         records = move_lists.records_from(request.data, request.FILES)
         return Response(move_lists.check(customer, request.user, target, records))
+
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.BINARY})
+    @action(detail=False, methods=["post"], url_path="list-script")
+    def list_script(self, request: Any, **kwargs: Any) -> Response:
+        """MOV-03: a stand-alone Python script that moves this list's devices to the group, to run from a workstation
+        the proxy/WAF allows. The API token is never written into the file (prompted or from the environment)."""
+        from django.http import HttpResponse
+
+        from apps.audit.services import record_event
+
+        from . import move_script
+
+        customer = self.get_customer()
+        try:
+            target = serializers.UUIDField().run_validation(request.data.get("target_group"))
+        except serializers.ValidationError as exc:
+            raise ValidationError({"target_group": "Choose the group to move the devices to."}) from exc
+        records = move_lists.records_from(request.data, request.FILES)
+        result = move_lists.check(customer, request.user, target, records)
+        from .models import GroupNode
+        from .queries import current_generations
+
+        node = (
+            GroupNode.objects.filter(customer=customer, pk=target, generation__in=current_generations(customer.id))
+            .select_related("generation__integration_instance")
+            .first()
+        )
+        base_url = node.generation.integration_instance.base_url if node else ""
+        body = move_script.render_for(base_url, result)
+        record_event(
+            action="group_move.list_script_exported",
+            outcome="success",
+            actor=request.user,
+            customer=customer,
+            target_type="group_node",
+            target_id=str(result["target"]["id"]),
+            request=request,
+            metadata={"group": result["target"]["name"], "devices": move_script.move_count(result)},
+        )
+        stamp = timezone.now().strftime("%Y%m%d-%H%M")
+        resp = HttpResponse(body, content_type="text/x-python; charset=utf-8")
+        resp["Content-Disposition"] = f'attachment; filename="move-devices-{stamp}.py"'
+        resp["X-Content-Type-Options"] = "nosniff"
+        return resp
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=["get"])

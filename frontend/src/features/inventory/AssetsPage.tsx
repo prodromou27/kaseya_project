@@ -13,7 +13,7 @@ import { formatUtc } from "../../lib/format";
 import type { AssetRow, Customer, ListLayout, Paginated } from "../../lib/types";
 import { ExportButton } from "../reports/ExportButton";
 import { DataSources } from "./DataSources";
-import { SavedViews } from "./SavedViews";
+import { SavedViews, SavedViewChips } from "./SavedViews";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { CONDITIONS } from "../customfields/CustomFieldCondition";
 import { advancedParams, ADVANCED_KEYS, CF_KEYS, describeFilter, DeviceFilters, EMPTY_ADVANCED, FILTER_LABELS } from "./DeviceFilters";
@@ -62,6 +62,9 @@ function AssetTable({ customer }: { customer: Customer }) {
   const condition = advancedParams({ ...reportFilters, ...Object.fromEntries(CF_KEYS.map((k, i) => [k, cfValues.split("\u0000")[i] ?? ""])) });
   const requestFilters = { ...plainFilters, ...condition, search };
   const exportFilters = { ...plainFilters, ...condition };
+  const loadView = (f: Record<string, string>, savedLayout: ListLayout, id: string) =>
+    update({ ...DEFAULT_FILTERS, ...f, page_size: String(savedLayout.page_size ?? pageSize), view: id,
+      columns: (savedLayout.columns ?? DEFAULT_COLUMNS).join(","), density: savedLayout.density ?? "compact" });
   const query = useQuery({
     queryKey: ["assets", customer.id, requestFilters, page, pageSize],
     queryFn: ({ signal }) => api.get<Paginated<AssetRow>>(`/customers/${customer.id}/assets/`, { ...requestFilters, page, page_size: pageSize }, signal),
@@ -125,13 +128,11 @@ function AssetTable({ customer }: { customer: Customer }) {
         </div>
         <label className="list-label">Last-seen window (days)<select className="input" value={filters.offline_days} onChange={(event) => set("offline_days", event.target.value)}>{Array.from(new Set([1, 7, 14, 30, 90, Number(filters.offline_days)])).filter((day) => Number.isInteger(day) && day >= 1 && day <= 365).sort((a, b) => a - b).map((day) => <option key={day} value={day}>{day} days</option>)}</select></label>
       </div></details>
-      <SavedViews customer={customer} viewType="assets" current={exportFilters} layout={{ ...layout, page_size: pageSize }} selectedId={view} onLoad={(f, savedLayout, id) => {
-        update({ ...DEFAULT_FILTERS, ...f, page_size: String(savedLayout.page_size ?? pageSize), view: id,
-          columns: (savedLayout.columns ?? DEFAULT_COLUMNS).join(","), density: savedLayout.density ?? "compact" });
-      }} />
+      <SavedViews customer={customer} viewType="assets" current={exportFilters} layout={{ ...layout, page_size: pageSize }} selectedId={view} onLoad={loadView} />
       </div>
       {facets.isError ? <p role="alert" className="mt-2 text-xs text-red-700">Filter options could not load. <button type="button" className="underline" onClick={() => void facets.refetch()}>Retry filters</button></p> : null}
     </div>
+    <SavedViewChips customer={customer} viewType="assets" selectedId={view} onApply={(v) => loadView(v.filters, v.layout ?? {}, v.id)} onClear={() => update({ view: "" }, false, false)} />
     {active.length ? <div className="flex flex-wrap items-center gap-2" aria-label="Active device filters">{active.map(([key, value]) => <button key={key} type="button" className="filter-chip" aria-label={`Remove ${labels[key] ?? key} filter`} onClick={() => remove(key)}><span className="text-slate-500">{labels[key] ?? key}:</span> {describe(key, value)} <span aria-hidden="true">&times;</span></button>)}</div> : null}
     {query.isError && page > 1 ? <button type="button" className="btn-secondary" onClick={() => setPage(1)}>Return to first page</button> : null}
     <QueryBoundary query={query}>{(data) => <DataTable key={`${page}:${JSON.stringify(requestFilters)}:${pageSize}`} columnChooser selectable caption={`${customer.code} assets`} columns={columns} rows={data.results} total={data.count}

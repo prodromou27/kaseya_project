@@ -2873,6 +2873,44 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/{customer_pk}/group-moves/list-script/:
+    post:
+      operationId: customers_group_moves_list_script_create
+      description: |-
+        MOV-03: a stand-alone Python script that moves this list's devices to the group, to run from a workstation
+        the proxy/WAF allows. The API token is never written into the file (prompted or from the environment).
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/customers/{customer_pk}/group-moves/move-now/:
     post:
       operationId: customers_group_moves_move_now_create

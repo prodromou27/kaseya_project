@@ -24,6 +24,7 @@ const trends: TrendResponse = {
     day: "2026-11-13", as_of: "2026-11-13T10:00:00Z", source: "VSA", generation_id: "g1", data_basis: "live", devices: 40,
     software: { evaluation_id: "e", catalog_revision_ids: [], algorithm_version: "v", current: 90, outdated: 12, comparable: 102, eligible: 110, devices_with_outdated: 9 },
     os_updates: { devices_reporting: 38, devices_not_reporting: 2, devices_with_available: 20, devices_with_critical: 7 },
+    health: { devices: 40, offline: 5, disk_critical: 2, antivirus: 3 },
   }],
 };
 

@@ -120,3 +120,34 @@ def test_admin_list_check_allows_one_step_moves_and_each_move_uses_the_normal_st
         url(world, "move-now"), {"asset": row["asset_id"], "target_group": target.id.hex}, format="json"
     )
     assert moved.status_code == 200 and moved.json()["execution"]["state"] == "succeeded"
+
+
+def test_export_move_script_has_no_token_keeps_tls_and_lists_only_movable_devices(world, enabled, single_admin):  # noqa: F811
+    target, _inside, outside = setup_list(world)
+    url = f"/api/v1/customers/{world.customer_a.id}/group-moves/list-script/"
+    text = "\n".join([outside[0].hostname, outside[1].hostname, "GHOST-PC-404"])
+    resp = world.client(world.admin_a).post(url, {"text": text, "target_group": str(target.id)}, format="json")
+    assert resp.status_code == 200
+    assert resp["Content-Type"] == "text/x-python; charset=utf-8"
+    assert resp["Content-Disposition"].endswith('.py"')
+    body = resp.content.decode()
+    # Only the two in-VSA devices are in the script; the ghost and the token are not.
+    assert outside[0].asset.external_id in body and outside[1].asset.external_id in body
+    assert "GHOST-PC-404" not in body
+    assert f'"target_group_id": "{target.external_id}"' in body
+    assert "getpass.getpass(" in body and 'os.environ.get("VSA_TOKEN_SECRET"' in body
+    assert "verify=True" in body and "verify=False" not in body
+    assert "/api/v3/devices/" in body and "/move" in body
+    assert "Authorization" not in body
+    event = AuditEvent.objects.filter(action="group_move.list_script_exported").latest("created_at")
+    assert event.metadata["devices"] == 2
+
+
+def test_export_move_script_requires_apply_permission(world, demo):  # noqa: F811
+    target, _inside, outside = setup_list(world)
+    url = f"/api/v1/customers/{world.customer_a.id}/group-moves/list-script/"
+    body = {"text": outside[0].hostname, "target_group": str(target.id)}
+    # An engineer may propose/suggest but not apply, so cannot export a runnable mover.
+    assert world.client(world.engineer_a).post(url, body, format="json").status_code in (403, 404)
+    # Another customer's user cannot reach this customer's groups.
+    assert world.client(world.engineer_b).post(url, body, format="json").status_code in (403, 404)

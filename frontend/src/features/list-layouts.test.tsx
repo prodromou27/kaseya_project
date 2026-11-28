@@ -77,3 +77,17 @@ it("recovers a server-rejected out-of-range page without discarding filters", as
   expect(await screen.findByRole("table", { name: "ACME assets" })).toBeInTheDocument();
   expect(calls.some((call) => call.url.includes("offline=true") && !call.url.includes("page=999"))).toBe(true);
 });
+
+it("shows saved views as one-click quick chips and applies one on click", async () => {
+  const { calls } = setup();
+  renderApp("/assets");
+  await screen.findByRole("table", { name: "ACME assets" });
+  const chips = await screen.findByRole("group", { name: "Quick views" });
+  const chip = within(chips).getByRole("button", { name: "My investigation" });
+  await userEvent.click(chip);
+  await waitFor(() => expect(chip).toHaveAttribute("aria-pressed", "true"));
+  await waitFor(() => expect(calls.some((c) => c.url.includes("/assets/?") && c.url.includes("offline=true"))).toBe(true));
+  // Clicking the active chip clears the selection.
+  await userEvent.click(chip);
+  await waitFor(() => expect(chip).toHaveAttribute("aria-pressed", "false"));
+});

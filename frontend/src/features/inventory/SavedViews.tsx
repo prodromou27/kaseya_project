@@ -5,6 +5,33 @@ import { api, describeError } from "../../lib/api";
 import { useMe } from "../../lib/auth";
 import type { Customer, ListLayout, Paginated, SavedViewRow } from "../../lib/types";
 
+/** One-click chips for the user's saved views on a list. Hidden when there are none; the active view is highlighted. */
+export function SavedViewChips({ customer, viewType, selectedId = "", onApply, onClear }: {
+  customer: Customer; viewType: "assets" | "software" | "os_updates"; selectedId?: string;
+  onApply: (view: SavedViewRow) => void; onClear: () => void;
+}) {
+  const views = useQuery({
+    queryKey: ["saved-views", customer.id, viewType],
+    queryFn: () => api.get<Paginated<SavedViewRow>>(`/customers/${customer.id}/saved-views/`, { view_type: viewType, page_size: 200 }),
+  });
+  const rows = views.data?.results ?? [];
+  if (!rows.length) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Quick views">
+      <span className="text-xs font-medium text-slate-500">Quick views</span>
+      {rows.map((view) => {
+        const active = view.id === selectedId;
+        return (
+          <button key={view.id} type="button" className="list-preset" aria-pressed={active}
+            onClick={() => (active ? onClear() : onApply(view))}>
+            {view.name}{view.shared ? " (shared)" : ""}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Named layouts reuse the existing customer/private-owner/shared-view permission contract. */
 export function SavedViews({ customer, viewType, current, layout, selectedId = "", onLoad }: {
   customer: Customer; viewType: "assets" | "software" | "os_updates";
