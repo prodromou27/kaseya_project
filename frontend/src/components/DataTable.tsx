@@ -107,7 +107,7 @@ export function DataTable<T>({
       <div className="max-h-[60vh] overflow-auto" role="region" aria-label={`${caption} table`} tabIndex={0}>
         <table className="min-w-full text-left text-sm">
           <caption className="sr-only">{caption}</caption>
-          <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
+          <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
                 {selectable ? <th scope="col" className="w-10 px-3 py-2">

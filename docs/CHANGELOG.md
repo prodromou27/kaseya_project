@@ -1,5 +1,15 @@
 # Changelog
 
+## VP-01 - 2026-11-29 - visual polish (Gentelella-inspired)
+
+- Collapsible **icon-rail sidebar**: a Collapse/Expand control shrinks the menu to a 64px icon rail with hover tooltips; the choice is remembered per browser. The active page keeps its accent bar and highlight.
+- **⌘K / Ctrl-K** jumps to the device search, with a small ⌘K hint shown in the field.
+- **Cards** gain a faint layered shadow (hairline border + soft drop) so panels read as gently raised.
+- **KPI tiles** get tinted icon squares (sky for neutral, amber when attention is needed).
+- **Table headers** are now uppercase, tracked and muted on a faint header row.
+- **Segmented control** for the dashboard History range (30 days / 90 days / 1 year).
+- Accent stays sky blue; no structural or data changes.
+
 ## CFA-12 - 2026-11-27 - export a script to apply custom field writes from an allowlisted workstation
 
 - When a custom field job has devices VSA X did not apply (a proxy/WAF answering OK), an administrator can **Download apply script (Python)** from the job. The script applies the remaining writes with the documented VSA X API (`assign` / `updateAssigned`), reads each device's value first (idempotent, safe to re-run) and reads it back to confirm.

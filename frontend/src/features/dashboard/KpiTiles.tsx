@@ -41,10 +41,13 @@ function TileCard({ tile, empty = false }: { tile: Tile; empty?: boolean }) {
   return (
     <Link
       to={tile.to}
-      className={`flex min-w-0 flex-col gap-0.5 rounded-xl border bg-white px-3 py-2.5 shadow-sm transition-colors duration-150 hover:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-500 ${attention ? "border-amber-200" : "border-slate-200"}`}
+      className={`flex min-w-0 flex-col gap-0.5 rounded-xl border bg-white px-3 py-2.5 shadow-card transition-colors duration-150 hover:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-500 ${attention ? "border-amber-200" : "border-slate-200"}`}
     >
-      <span className="flex items-start justify-between gap-1.5 text-xs font-medium leading-4 text-slate-700">
-        <span className="flex min-w-0 items-start gap-1.5"><span className={`mt-px ${attention ? "text-amber-700" : "text-slate-400"}`}>{tile.icon}</span><span className="truncate" title={tile.label}>{tile.label}</span></span>
+      <span className="flex items-start justify-between gap-2 text-xs font-medium leading-4 text-slate-700">
+        <span className="flex min-w-0 items-center gap-2">
+          <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${attention ? "bg-amber-50 text-amber-700" : "bg-sky-50 text-sky-700"}`}>{tile.icon}</span>
+          <span className="truncate" title={tile.label}>{tile.label}</span>
+        </span>
         <TileStatus tile={tile} empty={empty} />
       </span>
       <span className={`text-2xl font-semibold tabular-nums tracking-tight ${attention ? "text-amber-800" : "text-slate-900"}`}>{tile.value ?? "—"}</span>

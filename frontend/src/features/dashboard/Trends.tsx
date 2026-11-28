@@ -14,17 +14,14 @@ export function Trends({ customer }: { customer: Customer }) {
     queryFn: ({ signal }) => api.get<TrendResponse>(`/customers/${customer.id}/trends/`, { days }, signal),
   });
   return (
-    <section aria-labelledby="trend-h" className="h-full rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section aria-labelledby="trend-h" className="h-full rounded-xl border border-slate-200 bg-white p-4 shadow-card">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 id="trend-h" className="text-sm font-semibold text-slate-900">History</h2>
-        <label className="flex items-center gap-2 text-xs text-slate-600">
-          Range
-          <select className="input py-1" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            <option value={30}>30 days</option>
-            <option value={90}>90 days</option>
-            <option value={365}>1 year</option>
-          </select>
-        </label>
+        <div className="segmented" role="group" aria-label="History range">
+          {[[30, "30 days"], [90, "90 days"], [365, "1 year"]].map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(Number(value))}>{label}</button>
+          ))}
+        </div>
       </div>
       <QueryBoundary query={query} isEmpty={(d) => d.points.length === 0}
         empty={<p className="py-4 text-center text-sm text-slate-500">No history in this range yet. It builds up with each sync.</p>}>

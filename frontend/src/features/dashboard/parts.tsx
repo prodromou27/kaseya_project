@@ -18,7 +18,7 @@ export function Go({ customer, to, children, className = "text-sky-800 hover:und
 
 export function Panel({ title, action, children, className = "" }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className={`flex h-full min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm ${className}`}>
+    <section aria-label={title} className={`flex h-full min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-card ${className}`}>
       <div className="mb-2 flex items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
         {action ? <span className="shrink-0 text-xs">{action}</span> : null}

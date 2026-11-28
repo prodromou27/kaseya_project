@@ -71,7 +71,19 @@ function readOpen(): string[] {
   }
 }
 
-function MainNav({ onNavigate }: { onNavigate: () => void }) {
+/** One navigation link. In rail mode (desktop collapsed) it shows only the icon, centred, with a hover tooltip. */
+function NavRow({ item, here, railed, onNavigate }: { item: NavItem; here: boolean; railed: boolean; onNavigate: () => void }) {
+  return (
+    <NavLink to={item.to} end={item.to === "/"} onClick={onNavigate} title={railed ? item.label : undefined} className={({ isActive }) =>
+      `nav-item rail-item relative flex items-center gap-2.5 rounded-md py-1.5 text-[13px] ${railed ? "md:justify-center md:gap-0 md:px-2 px-3" : "px-3"} ${isActive ? "bg-white/10 font-medium text-white before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-sky-400" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>
+      <span className={here ? "text-sky-300" : "text-slate-400"}>{item.icon}</span>
+      <span className={railed ? "md:hidden" : ""}>{item.label}</span>
+      {railed ? <span className="rail-tip hidden md:block">{item.label}</span> : null}
+    </NavLink>
+  );
+}
+
+function MainNav({ onNavigate, railed, onToggleRail }: { onNavigate: () => void; railed: boolean; onToggleRail: () => void }) {
   const me = useMe();
   const { pathname } = useLocation();
   const [search, setSearch] = useState("");
@@ -82,54 +94,53 @@ function MainNav({ onNavigate }: { onNavigate: () => void }) {
     return next;
   });
   const here = (item: NavItem) => isHere(item, pathname);
+  const hide = railed ? "md:hidden" : "";
   const visible = NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) =>
     (!item.adminOnly || me.is_super_admin) && `${group.label} ${item.label}`.toLowerCase().includes(search.trim().toLowerCase()),
   ) })).filter((group) => group.items.length);
   return (
     <nav aria-label="Main" className="flex h-full flex-col gap-4 px-3 py-4">
-      <div className="flex items-center gap-2.5 px-2">
-        <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500 text-sm font-bold text-white">O</span>
-        <span className="leading-tight">
+      <div className={`flex items-center gap-2.5 px-2 ${railed ? "md:justify-center md:px-0" : ""}`}>
+        <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-sm font-bold text-white">O</span>
+        <span className={`leading-tight ${hide}`}>
           <span className="block text-[15px] font-semibold tracking-tight text-white">Odyssey</span>
           <span className="block text-[11px] text-slate-400">Kaseya analytics</span>
         </span>
       </div>
       <label className="sr-only" htmlFor="nav-search">Find a page</label>
-      <input id="nav-search" type="search" placeholder="Find a page…" maxLength={80} className="mx-1 min-w-0 rounded-md border border-slate-700/80 bg-slate-800/70 px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <input id="nav-search" type="search" placeholder="Find a page…" maxLength={80} className={`mx-1 min-w-0 rounded-md border border-slate-700/80 bg-slate-800/70 px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 ${hide}`} value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="space-y-3">
         {visible.map((group) => {
-          const links = (
-            <ul className="space-y-0.5">
-              {group.items.map((item) => <li key={item.to}>
-                <NavLink to={item.to} end={item.to === "/"} onClick={onNavigate} className={({ isActive }) =>
-                  `nav-item relative flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[13px] ${isActive ? "bg-white/10 font-medium text-white before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-sky-400" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>
-                  <span className={here(item) ? "text-sky-300" : "text-slate-400"}>{item.icon}</span>{item.label}
-                </NavLink>
-              </li>)}
-            </ul>
-          );
+          const links = <ul className="space-y-0.5">{group.items.map((item) => <li key={item.to}><NavRow item={item} here={here(item)} railed={railed} onNavigate={onNavigate} /></li>)}</ul>;
           if (!group.folded) {
             return (
               <section key={group.label} aria-label={group.label}>
-                <h2 className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">{group.label}</h2>
+                <h2 className={`mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500 ${hide}`}>{group.label}</h2>
                 {links}
               </section>
             );
           }
-          const open = Boolean(search.trim()) || group.items.some(here) || opened.includes(group.label);
+          const open = Boolean(search.trim()) || group.items.some(here) || opened.includes(group.label) || railed;
           return (
             <details key={group.label} aria-label={group.label} open={open} className="group/fold"
               onToggle={(e) => { const now = (e.currentTarget as HTMLDetailsElement).open; if (now !== open) toggle(group.label, now); }}>
-              <summary className="mb-1 flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500 hover:text-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400">
+              <summary className={`mb-1 flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500 hover:text-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 ${hide}`}>
                 {group.label}<span aria-hidden="true" className="transition-transform group-open/fold:rotate-90">›</span>
               </summary>
               {links}
             </details>
           );
         })}
-        {!visible.length ? <p className="px-3 text-xs text-slate-400">No matching pages.</p> : null}
+        {!visible.length ? <p className={`px-3 text-xs text-slate-400 ${hide}`}>No matching pages.</p> : null}
       </div>
-      <p className="mt-auto border-t border-slate-800 px-3 pt-3 text-[10px] leading-relaxed text-slate-400">VSA source access is read-only.<br />Customer permissions apply to every view.</p>
+      <div className="mt-auto space-y-3">
+        <p className={`border-t border-slate-800 px-3 pt-3 text-[10px] leading-relaxed text-slate-400 ${hide}`}>VSA source access is read-only.<br />Customer permissions apply to every view.</p>
+        <button type="button" onClick={onToggleRail} aria-pressed={railed} title={railed ? "Expand menu" : "Collapse menu"}
+          className={`hidden w-full items-center gap-2 rounded-md px-3 py-1.5 text-[11px] font-medium text-slate-400 hover:bg-white/5 hover:text-white md:flex ${railed ? "md:justify-center md:px-2" : ""}`}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 transition-transform ${railed ? "rotate-180" : ""}`}><path d="M15 6l-6 6 6 6" /></svg>
+          <span className={railed ? "md:hidden" : ""}>Collapse menu</span>
+        </button>
+      </div>
     </nav>
   );
 }
@@ -172,7 +183,8 @@ function DeviceSearch() {
         if (hit) go(hit);
       }}>
       <label className="sr-only" htmlFor="global-device-search">Find a device in any of your customers</label>
-      <input id="global-device-search" className="input w-full md:w-64" type="search" placeholder="Find a device (name, serial, ID)…" maxLength={100}
+      <kbd aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-400 lg:block">⌘K</kbd>
+      <input id="global-device-search" className="input w-full md:w-64 lg:pr-10" type="search" placeholder="Find a device (name, serial, ID)…" maxLength={100}
         role="combobox" aria-expanded={open && results.length > 0} aria-controls="device-search-results" aria-autocomplete="list"
         aria-activedescendant={open && results[active] ? `device-hit-${results[active].asset_id}` : undefined}
         value={search} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
@@ -203,24 +215,38 @@ function DeviceSearch() {
   );
 }
 
+const RAIL_KEY = "okp.navRail";
+
 export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [railed, setRailed] = useState(() => {
+    try { return window.localStorage.getItem(RAIL_KEY) === "1"; } catch { return false; }
+  });
   const menuButton = useRef<HTMLButtonElement>(null);
+  const toggleRail = () => setRailed((on) => {
+    const next = !on;
+    try { window.localStorage.setItem(RAIL_KEY, next ? "1" : "0"); } catch { /* per-browser convenience only */ }
+    return next;
+  });
   useEffect(() => {
-    if (!menuOpen) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { setMenuOpen(false); menuButton.current?.focus(); }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && menuOpen) { setMenuOpen(false); menuButton.current?.focus(); }
+      // ⌘K / Ctrl-K jumps to the device search, like the command palette in most dashboards.
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        document.getElementById("global-device-search")?.focus();
+      }
     };
-    document.addEventListener("keydown", close);
-    return () => document.removeEventListener("keydown", close);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, [menuOpen]);
   return (
     <div className="min-h-screen bg-canvas text-slate-800">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:p-2">Skip to content</a>
-      <aside id="main-nav" className={`${menuOpen ? "block" : "hidden"} fixed inset-y-0 left-0 z-30 w-60 overflow-y-auto bg-slate-900 shadow-xl md:block md:shadow-none`}>
-        <MainNav onNavigate={() => setMenuOpen(false)} />
+      <aside id="main-nav" className={`${menuOpen ? "block" : "hidden"} fixed inset-y-0 left-0 z-30 w-60 overflow-y-auto overflow-x-hidden bg-slate-900 shadow-xl transition-[width] duration-200 md:block md:shadow-none ${railed ? "md:w-16" : "md:w-60"}`}>
+        <MainNav onNavigate={() => setMenuOpen(false)} railed={railed} onToggleRail={toggleRail} />
       </aside>
-      <div className="min-w-0 md:ml-60">
+      <div className={`min-w-0 transition-[margin] duration-200 ${railed ? "md:ml-16" : "md:ml-60"}`}>
         <header className="sticky top-0 z-20 flex min-h-14 flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-2 backdrop-blur lg:px-6">
           <button ref={menuButton} type="button" className="btn-secondary z-40 md:hidden" aria-expanded={menuOpen} aria-controls="main-nav" onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? "Close menu" : "Menu"}</button>
           <CustomerSelector />
