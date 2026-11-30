@@ -1,5 +1,14 @@
 # Changelog
 
+## PFL-01 - 2026-11-30 - patch failures (OS and third-party): status, charts, search, reports
+
+- **Patch policies -> Patch failures** tab: OS and third-party patch failures reported by VSA X notifications (the vendor confirmed patch failure alerts are notifications). Shows totals, devices affected, OS vs third-party, notification coverage, a failures-per-day chart, affected devices by patch policy, the devices with the most failures and the most common failure messages; a searchable list (type, period, message text, patch policy) with export, saved views and quick-view chips, and a link to the same devices in Devices.
+- **Devices -> More filters -> Patch failures** (any / OS / third-party / none), combinable with every other filter and saved views.
+- **Reports -> Patch failures (OS and third-party)**: CSV/Excel/PDF, schedulable, with the device's patch policy.
+- The portal keeps reading notifications **per device** (`/api/v3/devices/{id}/notifications`) - the same records as `/api/v3/notifications`, which stays unused because it cannot be limited to one organisation on a shared tenant. A notification is a patch failure when its (redacted) text names a patch/update and a failure; OS when it names a Windows update (KB, cumulative/security/feature update, ...). The exact VSA X wording must be confirmed on the live tenant.
+- Charts: end-of-line labels no longer overlap when lines end at the same value.
+- API: `/customers/{id}/patch-failures/` (+ `summary/`), `patch_failure` device filter, saved-view type `patch_failures` (migration `reporting 0005`), report type `patch_failures`.
+
 ## RET-01 - 2026-11-30 - data retention
 
 - **Settings -> Monitoring & data -> Data retention**: a super admin sets how long old inventory snapshots keep their full per-device detail (default 90 days; 0 = keep everything). A daily job removes the device observations of snapshots older than the window to save space; the snapshot and its summary stay, and the **current** snapshot and any snapshot a report pinned are never touched. History and trends older than the window disappear. "Prune now" runs it on demand.

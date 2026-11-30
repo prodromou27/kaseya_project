@@ -97,6 +97,8 @@ class AssetFilters(serializers.Serializer):
         max_length=255,
         help_text=f"Policy name, {NO_POLICY} (none or not reported) or {UNKNOWN_POLICY}.",
     )
+    # PFL-01: devices with patch-failure notifications (any / OS / third-party), or "none" (collected, no failures).
+    patch_failure = serializers.ChoiceField(choices=["any", "os", "third_party", "none"], required=False)
     asset_ids = serializers.CharField(
         required=False, max_length=19000, help_text="Comma-separated device UUIDs, at most 500."
     )
@@ -225,6 +227,18 @@ def _software_and_patching(qs: QuerySet, filters: dict[str, Any]) -> QuerySet:
             qs = qs.filter(~Exists(states.exclude(patch_state="unknown")))
         else:
             qs = qs.filter(Exists(states.filter(patch_state="assigned", patch_policy_name__iexact=policy)))
+    if wanted := filters.get("patch_failure"):
+        from apps.inventory.models import DeviceDetailFetch, DeviceNotification
+        from apps.patching import failures
+
+        mine = DeviceNotification.objects.filter(fetch__observation=OuterRef("pk"))
+        if wanted == "none":
+            read = DeviceDetailFetch.objects.filter(
+                observation=OuterRef("pk"), kind="notifications", status__in=("collected", "carried_forward")
+            )
+            qs = qs.filter(Exists(read), ~Exists(mine.filter(failures.failure_q())))
+        else:
+            qs = qs.filter(Exists(mine.filter(failures.failure_q("" if wanted == "any" else wanted))))
     return qs
 
 

@@ -4252,6 +4252,91 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/{customer_pk}/patch-failures/:
+    get:
+      operationId: customers_patch_failures_list
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: query
+        name: asset
+        schema:
+          type: string
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: days
+        schema:
+          type: string
+      - in: query
+        name: kind
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: policy
+        schema:
+          type: string
+      - in: query
+        name: q
+        schema:
+          type: string
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPatchFailureList'
+          description: ''
+  /api/v1/customers/{customer_pk}/patch-failures/summary/:
+    get:
+      operationId: customers_patch_failures_summary_retrieve
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: days
+        schema:
+          type: integer
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/customers/{customer_pk}/patch-policies/devices/:
     get:
       operationId: customers_patch_policies_devices_retrieve
@@ -9406,6 +9491,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OnboardingUpload'
+    PaginatedPatchFailureList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PatchFailure'
     PaginatedProductList:
       type: object
       required:
@@ -9705,6 +9813,50 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/User'
+    PatchFailure:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset:
+          type: string
+          format: uuid
+          readOnly: true
+        hostname:
+          type: string
+          readOnly: true
+        kind:
+          type: string
+          readOnly: true
+        priority:
+          type: string
+          readOnly: true
+        occurred_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        occurred_raw:
+          type: string
+          readOnly: true
+        message:
+          type: string
+          readOnly: true
+        patch_policy:
+          type: string
+          readOnly: true
+      required:
+      - asset
+      - hostname
+      - id
+      - kind
+      - message
+      - occurred_at
+      - occurred_raw
+      - patch_policy
+      - priority
     PatchedBaseline:
       type: object
       properties:
@@ -10942,6 +11094,7 @@ components:
       - lifecycle
       - os_update_coverage
       - os_updates
+      - patch_failures
       - patch_policy_coverage
       - security_observations
       - server_owner_patching
@@ -10962,6 +11115,7 @@ components:
         * `lifecycle` - lifecycle
         * `os_update_coverage` - os_update_coverage
         * `os_updates` - os_updates
+        * `patch_failures` - patch_failures
         * `patch_policy_coverage` - patch_policy_coverage
         * `security_observations` - security_observations
         * `server_owner_patching` - server_owner_patching
@@ -11737,11 +11891,13 @@ components:
       - assets
       - software
       - os_updates
+      - patch_failures
       type: string
       description: |-
         * `assets` - Assets
         * `software` - Software versions
         * `os_updates` - Windows updates
+        * `patch_failures` - Patch failures
     WriteCredential:
       type: object
       description: Optional separate VSA X write token. Write-only; encrypted; never

@@ -636,6 +636,48 @@ def _notification_rows(customer: Any, filters: dict[str, Any], pins: dict[str, A
         ]
 
 
+class PatchFailureFilters(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=["os", "third_party"], required=False)
+    q = serializers.CharField(required=False, allow_blank=True, max_length=100)
+    days = serializers.IntegerField(required=False, min_value=1, max_value=366)
+    policy = serializers.CharField(required=False, allow_blank=True, max_length=255)
+
+
+def _patch_failure_rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any]) -> Iterator[list[Any]]:
+    """PFL-01: patch-failure notifications (OS / third-party) of the pinned snapshot."""
+    from apps.inventory.models import DeviceNotification
+    from apps.patching import failures
+
+    qs = DeviceNotification.objects.filter(customer=customer, generation_id__in=pins["generation_ids"]).filter(
+        failures.failure_q(filters.get("kind", ""))
+    )
+    if filters.get("q"):
+        qs = qs.filter(message__icontains=filters["q"])
+    if filters.get("days"):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        qs = qs.filter(occurred_at__gte=timezone.now() - timedelta(days=filters["days"]))
+    if filters.get("policy"):
+        qs = qs.filter(asset_id__in=failures.assets_with_policy(customer.id, filters["policy"]))
+    qs = qs.select_related("asset", "fetch__observation", "generation").order_by("-occurred_at", "id")
+    rows = list(qs.iterator(chunk_size=2000))
+    policies = failures.policy_by_asset(customer.id, list({n.asset_id for n in rows}))
+    for n in rows:
+        kind = failures.classify(n.message) or "third_party"
+        yield [
+            n.asset.external_id,
+            n.fetch.observation.hostname,
+            failures.KIND_LABEL[kind],
+            n.priority,
+            n.occurred_at.isoformat() if n.occurred_at else (n.occurred_raw or "unknown"),
+            policies.get(str(n.asset_id), ""),
+            n.message,
+            n.generation.published_at.isoformat(),
+        ]
+
+
 class ChangeFilters(serializers.Serializer):
     kind = serializers.ChoiceField(
         choices=[
@@ -1178,6 +1220,30 @@ REPORT_TYPES: dict[str, ReportType] = {
         pin=_pin_generations,
         limitations="Only devices within the per-sync notification budget are collected; a device with no rows may "
         "not have been collected. Messages are redacted (credentials, e-mail addresses, DOMAIN\\user) before storage.",
+    ),
+    "patch_failures": ReportType(
+        key="patch_failures",
+        title="Patch failures (OS and third-party)",
+        description="VSA X notifications that report a failed OS or third-party patch, with the device's assigned "
+        "patch policy.",
+        formats=ALL_FORMATS,
+        required_capabilities=SNAPSHOT_CAPS,
+        filter_serializer=PatchFailureFilters,
+        columns=(
+            "device_id",
+            "hostname",
+            "patch_type",
+            "priority",
+            "occurred_utc",
+            "patch_policy",
+            "message_redacted",
+            "source_as_of_utc",
+        ),
+        rows=_patch_failure_rows,
+        pin=_pin_generations,
+        limitations="Detected from the notification text (a patch or update and a failure); OS when a Windows "
+        "update is named, otherwise third-party. Only devices whose notifications were collected are covered, and "
+        "only notifications inside the retention window are kept.",
     ),
     "inventory_changes": ReportType(
         key="inventory_changes",

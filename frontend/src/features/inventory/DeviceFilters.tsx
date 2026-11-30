@@ -11,7 +11,7 @@ import { conditionParams, CustomFieldCondition, type CfCondition } from "../cust
  */
 export const ADVANCED_KEYS = [
   "manufacturer", "model", "os_version", "agent_version", "domain", "tag", "role",
-  "software", "software_presence", "software_outdated", "missing_updates", "patch_policy",
+  "software", "software_presence", "software_outdated", "missing_updates", "patch_policy", "patch_failure",
 ] as const;
 export const CF_SUFFIXES = ["", "_2", "_3"] as const;
 export const CF_KEYS = CF_SUFFIXES.flatMap((s) => [`custom_field${s}`, `custom_field_state${s}`, `custom_field_value${s}`]);
@@ -24,13 +24,14 @@ export const UNKNOWN_POLICY = "__unknown__";
 export const FILTER_LABELS: Record<string, string> = {
   manufacturer: "Manufacturer", model: "Model", os_version: "OS version", agent_version: "Agent", domain: "Domain", tag: "Tag",
   role: "Role", software: "Program", software_presence: "Program is", software_outdated: "Outdated software",
-  missing_updates: "Missing updates", patch_policy: "Patch policy",
+  missing_updates: "Missing updates", patch_policy: "Patch policy", patch_failure: "Patch failures",
   custom_field: "Custom field", custom_field_2: "Custom field 2", custom_field_3: "Custom field 3",
 };
 export function describeFilter(key: string, value: string): string {
   if (key === "patch_policy") return value === NO_POLICY ? "none / not reported" : value === UNKNOWN_POLICY ? "not collected" : value;
   if (key === "software_outdated") return value === "true" ? "yes" : "none";
   if (key === "missing_updates") return value === "none" ? "none missing" : value;
+  if (key === "patch_failure") return ({ any: "any", os: "OS", third_party: "third-party", none: "none" } as Record<string, string>)[value] ?? value;
   return value.replace(/_/g, " ");
 }
 
@@ -118,6 +119,8 @@ export function DeviceFilters({ customer, values, onChange }: { customer: Custom
           <Choice label="Outdated software" value={v("software_outdated")} options={[["true", "Has outdated software"], ["false", "Nothing outdated"]]} onChange={set("software_outdated")} />
           <Choice label="Missing OS updates" value={v("missing_updates")}
             options={[["critical", "Critical missing"], ["important", "Important missing"], ["any", "Any update missing"], ["none", "None missing"]]} onChange={set("missing_updates")} />
+          <Choice label="Patch failures" value={v("patch_failure")}
+            options={[["any", "Any patch failure"], ["os", "OS patch failed"], ["third_party", "Third-party patch failed"], ["none", "No patch failures"]]} onChange={set("patch_failure")} />
           <Choice label="Patch policy" value={v("patch_policy")}
             options={[...(f.patch_policy ?? []), [NO_POLICY, "No policy / not reported"], [UNKNOWN_POLICY, "Not collected"]]} onChange={set("patch_policy")} />
         </div>

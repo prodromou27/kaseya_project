@@ -38,6 +38,22 @@ export function TrendChart({
   const n = xLabels.length;
   const x = (i: number) => M.left + (n <= 1 ? innerW / 2 : (i * innerW) / (n - 1));
   const y = (v: number) => M.top + innerH - (v / max) * innerH;
+  // End-of-line labels: nudge them apart when two lines end at (nearly) the same height.
+  const labelY: Record<number, number> = {};
+  {
+    const ends = series
+      .map((s, si) => {
+        const idx = s.values.map((v, i) => (v === null ? -1 : i)).filter((i) => i >= 0).at(-1);
+        return idx === undefined ? null : { si, py: y(s.values[idx] as number) };
+      })
+      .filter((e): e is { si: number; py: number } => e !== null)
+      .sort((a, b) => a.py - b.py);
+    ends.forEach((e, k) => {
+      const prev = ends[k - 1];
+      if (prev && e.py - prev.py < 11) e.py = prev.py + 11;
+      labelY[e.si] = e.py;
+    });
+  }
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(t * max));
 
   const onMove = (e: PointerEvent<SVGRectElement>) => {
@@ -140,7 +156,7 @@ export function TrendChart({
                     );
                   })}
                   {last ? (
-                    <text x={last.px + 6} y={last.py + 3} fontSize={10} fill="#334155">
+                    <text x={last.px + 6} y={(labelY[si] ?? last.py) + 3} fontSize={10} fill="#334155">
                       {s.label}: {last.v}
                     </text>
                   ) : null}

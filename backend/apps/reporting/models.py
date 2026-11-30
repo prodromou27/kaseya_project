@@ -101,6 +101,7 @@ class SavedView(models.Model):
         ASSETS = "assets", "Assets"
         SOFTWARE = "software", "Software versions"
         OS_UPDATES = "os_updates", "Windows updates"
+        PATCH_FAILURES = "patch_failures", "Patch failures"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT, related_name="saved_views")

@@ -5,9 +5,11 @@ import { api, describeError } from "../../lib/api";
 import { useMe } from "../../lib/auth";
 import type { Customer, ListLayout, Paginated, SavedViewRow } from "../../lib/types";
 
+export type SavedViewType = "assets" | "software" | "os_updates" | "patch_failures";
+
 /** One-click chips for the user's saved views on a list. Hidden when there are none; the active view is highlighted. */
 export function SavedViewChips({ customer, viewType, selectedId = "", onApply, onClear }: {
-  customer: Customer; viewType: "assets" | "software" | "os_updates"; selectedId?: string;
+  customer: Customer; viewType: SavedViewType; selectedId?: string;
   onApply: (view: SavedViewRow) => void; onClear: () => void;
 }) {
   const views = useQuery({
@@ -34,7 +36,7 @@ export function SavedViewChips({ customer, viewType, selectedId = "", onApply, o
 
 /** Named layouts reuse the existing customer/private-owner/shared-view permission contract. */
 export function SavedViews({ customer, viewType, current, layout, selectedId = "", onLoad }: {
-  customer: Customer; viewType: "assets" | "software" | "os_updates";
+  customer: Customer; viewType: SavedViewType;
   current: Record<string, string>; layout?: ListLayout; selectedId?: string;
   onLoad: (filters: Record<string, string>, layout: ListLayout, id: string) => void;
 }) {

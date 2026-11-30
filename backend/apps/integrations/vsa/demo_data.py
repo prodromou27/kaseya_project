@@ -254,6 +254,27 @@ def _notifications(index: int, name: str) -> list[dict[str, Any]]:
         )
     if index % 40 == 0:
         rows.append({"Id": 1, "Message": "Very old event", "DateTime": "2025-01-01T00:00:00Z", "Priority": "normal"})
+    # PFL-01 demo: fictional OS and third-party patch failure alerts spread over the last days (fixture only).
+    if index % 8 == 0:
+        rows.append(
+            {
+                "Id": 7000 + index,
+                "Message": f"DEMO: Installation of 2026-11 Cumulative Update for Windows (KB5099{index % 10:03d}) "
+                f"failed with error 0x80070643 on '{name}'.",
+                "DateTime": (FIXTURE_NOW - timedelta(days=index % 9, hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "Priority": "elevated",
+            }
+        )
+    if index % 12 == 0:
+        rows.append(
+            {
+                "Id": 8000 + index,
+                "Message": f"DEMO: Third-party patch for DEMO Google Chrome could not be installed on '{name}' "
+                "(exit code 1603).",
+                "DateTime": (FIXTURE_NOW - timedelta(days=index % 6, hours=5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "Priority": "elevated",
+            }
+        )
     return rows
 
 

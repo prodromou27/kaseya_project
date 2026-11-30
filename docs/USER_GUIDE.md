@@ -466,3 +466,18 @@ To avoid typos when assigning a custom field, a super administrator can give a *
 `Ring 2`, `TBD`), then **Save values**. After that, everywhere you set that field - Device assignments, Placeholder for
 all devices, and the device page - you pick the value from a **dropdown** instead of typing it, and the portal rejects
 any value that is not on the list. Leave the list empty to go back to free text.
+
+## Patch failures (PFL-01)
+
+**Patch policies -> Patch failures** shows OS and third-party patch failures that VSA X reported as device
+notifications: how many, on how many devices, per day, per patch policy, the devices with the most failures and the most
+common failure messages. Below that, search the failures by type (All / OS / Third-party), period, message text (for
+example a KB number, a product such as Chrome, or an error code like 0x80070643) and patch policy; save the search as a
+view (it then appears as a quick-view chip), export it, or press **Open these devices in Devices** to combine it with
+any other device filter. **Devices -> More filters -> Patch failures** offers the same as a device filter, and
+**Reports -> Patch failures (OS and third-party)** produces a CSV, Excel or PDF that can be scheduled.
+
+A notification counts as a patch failure when its text names a patch or update and a failure; it is "OS" when it names
+a Windows update (KB number, cumulative/security/feature update, ...), otherwise "third-party". Only devices whose
+notifications were collected are covered (see "Notifications collected"), and notifications are kept for the
+notification window (14 days by default).

@@ -20,6 +20,9 @@ import {
   type PolicySummary,
 } from "../../lib/types";
 import { PolicyDefinitionView } from "./PolicyDefinitionView";
+import { PatchFailures } from "./PatchFailures";
+import { Tabs } from "../../components/Tabs";
+import { useUrlFilters } from "../../lib/useUrlFilters";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { useOneStep } from "../../lib/auth";
 
@@ -211,12 +214,22 @@ function View({ customer }: { customer: Customer }) {
   );
 }
 
+function Workspace({ customer }: { customer: Customer }) {
+  const { filters, update } = useUrlFilters({ tab: "overview" });
+  return (
+    <Tabs label="Patch policies" active={filters.tab === "failures" ? "failures" : "overview"} onChange={(tab) => update({ tab }, true)} tabs={[
+      { id: "overview", label: "Policies & drift", content: <View customer={customer} /> },
+      { id: "failures", label: "Patch failures", content: <PatchFailures customer={customer} /> },
+    ]} />
+  );
+}
+
 export function PatchPoliciesPage() {
   const { selected } = useCustomers();
   return (
     <>
-      <PageHeader title="Patch policies" subtitle="Assigned VSA X Patch Management policies, their configuration, and drift from the approved expectation." />
-      {!selected ? <SelectCustomer /> : <View customer={selected} />}
+      <PageHeader title="Patch policies" subtitle="Assigned VSA X Patch Management policies, drift from the approved expectation, and OS / third-party patch failures." />
+      {!selected ? <SelectCustomer /> : <Workspace key={selected.id} customer={selected} />}
     </>
   );
 }
