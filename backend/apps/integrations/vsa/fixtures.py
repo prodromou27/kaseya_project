@@ -73,6 +73,30 @@ DOC_RATE_LIMITS: dict[str, Any] = {
 FIXTURE_MOVES: dict[tuple[str, str], tuple[str, str]] = {}
 # CFA fixture state: (integration id, field id, device id) -> device-level value written through the portal.
 FIXTURE_CUSTOM_FIELDS: dict[tuple[str, str, str], str] = {}
+
+
+def _in_scope(device: dict[str, Any], criteria: list[dict[str, Any]]) -> bool:
+    """Fixture-only evaluation of the documented scope criteria types (VSA X evaluates the real ones)."""
+    by_type: dict[str, list[str]] = {}
+    for c in criteria:
+        by_type.setdefault(str(c.get("Type")), []).append(str(c.get("Identifier")))
+    tags = set(device.get("Tags") or [])
+    text = f"{device.get('Name', '')} {device.get('Description', '')}".casefold()
+    context = [
+        str(device.get(key)) in by_type.get(kind, [])
+        for kind, key in (("Organization", "OrganizationId"), ("Site", "SiteId"), ("Group", "GroupId"))
+    ]
+    checks = [
+        not any(by_type.get(k) for k in ("Organization", "Site", "Group")) or any(context),
+        all(w.casefold() in text for w in by_type.get("Description contains", [])),
+        not by_type.get("Device Type")
+        or str(device.get("Type", "")).casefold() in {t.casefold() for t in by_type["Device Type"]},
+        set(by_type.get("Tag all matching", [])) <= tags,
+        not by_type.get("Tag at least one matching") or bool(tags & set(by_type["Tag at least one matching"])),
+    ]
+    return all(checks)
+
+
 _USAGE_FILTER = re.compile(r"UsageContextType eq 'Device'(?: and ContextItemId eq '([A-Za-z0-9-]{1,64})')?")
 _ID_FILTER = re.compile(r"Id eq ([0-9]{1,18})")
 
@@ -356,6 +380,11 @@ class FixtureVsaTransport:
                 (d for d in self.devices if str(d.get("OrganizationId")) == flt.group(1)),
                 key=lambda d: str(d.get("Identifier", "")),
             )
+            if "scopeId" in params:
+                scope = next((x for x in self.automation.get("scopes", []) if str(x["Id"]) == params["scopeId"]), None)
+                if scope is None:
+                    return FakeResponse(404)
+                rows = [d for d in rows if _in_scope(d, scope.get("Criteria") or [])]
             return self._list(rows, skip, top, total=params.get("$count") == "true")
         top = min(top, 100)
         if path == "/api/v3/sites":

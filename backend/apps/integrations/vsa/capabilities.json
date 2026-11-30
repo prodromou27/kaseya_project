@@ -131,6 +131,10 @@
       "status": "docs-verified 2026-11-16 (https://api.vsax.net/, full reference re-read); NOT live-tested; used by GR-01 (CustomField* criterion values not stored)",
       "response": "Id, Name, Description, UpdatedAt, Criteria[Type, Identifier, CustomField*], TotalDevices; usage: UsageContextType (Workflow|Task), ContextItemId"
     },
+    "GET /api/v3/devices?scopeId=": {
+      "status": "docs-verified 2026-11-30 (https://api.vsax.net/#get-all-devices: scopeId 'Returns devices only from the specified Scope'); NOT live-tested; used by SCP-02 together with $filter=OrganizationId eq <org> so only the customer's devices are read",
+      "response": "Identifier (members of the scope)"
+    },
     "GET /api/v3/environment": {
       "status": "docs-verified 2026-11-16 (https://api.vsax.net/, full reference re-read); NOT live-tested; not used",
       "response": "ProductVersion, CustomerId, CustomerName, ServerType, Language, License"

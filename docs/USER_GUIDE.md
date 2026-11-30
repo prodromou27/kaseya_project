@@ -482,10 +482,20 @@ a Windows update (KB number, cumulative/security/feature update, ...), otherwise
 notifications were collected are covered (see "Notifications collected"), and notifications are kept for the
 notification window (14 days by default).
 
-## Device scopes (SCP-01)
+## Device scopes (SCP-01, SCP-02)
 
-**Patching & software -> Device scopes** holds named device sets that mirror your VSA X scopes, such as **_Ring0**.
-VSA X has no API for scopes, so create each one here with the same rules you use in VSA X (**New device scope**):
+**Patching & software -> Device scopes** lists your **VSA X device scopes**, such as **_Ring0** (badge **VSA X**). They
+are read from VSA X on every sync, and VSA X itself says which devices each contains, so the devices match VSA X exactly.
+A scope appears for a customer when it contains at least one of the customer's devices; its rules are shown read-only -
+change them in VSA X. Scopes deleted in VSA X disappear after the next sync.
+
+Select a scope to see its **patch status**: devices Failed / Pending / Up to date / Not reported (same meaning as in the
+patch status report below), OS updates pending, patch failures, outdated third-party programs, and the devices that need
+attention first. The links open the scope's devices, its patch failures or its full patch report. You can also pick
+**Device scope** on Devices (More filters), Patch failures, Patch report and Reports.
+
+For a device set that does not exist in VSA X, engineers and administrators can press **New portal scope** (badge
+**Portal**) and use the same kind of rules as VSA X:
 
 | Section | A device matches when |
 |---|---|
@@ -495,14 +505,8 @@ VSA X has no API for scopes, so create each one here with the same rules you use
 | Custom field rules | the rules match (**Match all** by default, otherwise any); only approved custom fields |
 | Context | it is in one of the chosen sites or agent groups |
 
-Every section you fill in must match; empty sections do not restrict. The preview shows how many devices match before you
-save, and the scope updates itself after every sync. Check the device count against VSA X the first time.
-
-Select a scope to see its **patch status**: devices Failed / Pending / Up to date / Not reported (same meaning as in the
-patch status report below), OS updates pending, patch failures, outdated third-party programs, and the devices that need
-attention first. The links open the scope's devices, its patch failures or its full patch report. You can also pick
-**Device scope** on Devices (More filters), Patch failures, Patch report and Reports. Engineers and administrators
-create and edit scopes; viewers can use them.
+Every section you fill in must match; empty sections do not restrict. The preview shows how many devices match before
+you save.
 
 ## Patch status report (PRP-01)
 

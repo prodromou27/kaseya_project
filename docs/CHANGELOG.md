@@ -1,5 +1,13 @@
 # Changelog
 
+## SCP-02 - 2026-11-30 - VSA X device scopes imported with their exact devices
+
+- The VSA X API does document scopes (https://api.vsax.net/#scopes): `GET /api/v3/scopes`, `/scopes/{id}` (rules) and `GET /api/v3/devices?scopeId=` ("devices only from the specified Scope"). SCP-01 wrongly assumed there was no API.
+- Every sync now reads the VSA X scopes and asks VSA X which of the customer's devices each contains (`scopeId` plus `OrganizationId` filter: nothing of another customer is read). **Device scopes** lists them with a **VSA X** badge, their VSA X rules and exact members; they are read-only (change them in VSA X). `_Ring0` appears by itself after the next sync.
+- Shared tenant: a scope is shown to a customer only when it contains at least one of that customer's devices; rules are shown without other customers' organisation/site/group IDs or custom-field values. Scopes removed in VSA X, or no longer holding any of the customer's devices, disappear on the next sync.
+- Patch status, and the Device scope filter on Devices, Patch failures, Patch report and Reports, work the same for VSA X scopes. Portal-defined scopes remain for sets that do not exist in VSA X.
+- Cost: one `GET /devices?scopeId=` per scope per sync, at most `SCOPE_MEMBERS_BUDGET` (default 25) per sync, oldest first. Migration `inventory 0019`.
+
 ## SCP-01 - 2026-11-30 - device scopes (e.g. _Ring0) with patch status
 
 - **Patching & software -> Device scopes**: re-create a VSA X device scope (VSA X has no API for scopes) with the same sections - **Tags** (any / match all), **System type** (Windows, Windows workstation, Windows server, Linux, Mac), **Name or description contains**, **Custom field rules** (any / match all; approved fields only) and **Context** (sites, agent groups). A live preview shows how many devices match. Scopes update themselves after every sync. Every filled-in section must match (VSA X does not document how sections combine).

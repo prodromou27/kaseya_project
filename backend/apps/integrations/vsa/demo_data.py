@@ -554,6 +554,17 @@ def _automation(rng: random.Random, assets: list[dict[str, Any]]) -> dict[str, A
                 "Criteria": [{"Type": "Group", "Identifier": "20012"}],
                 "TotalDevices": 12,
             },
+            {
+                "Id": 73,
+                "Name": "_Ring0",
+                "Description": "Pilot ring - patched first (fixture)",
+                "UpdatedAt": "2026-11-01T08:00:00Z",
+                "Criteria": [
+                    {"Type": "Organization", "Identifier": "1001"},
+                    {"Type": "Description contains", "Identifier": "WS00"},
+                ],
+                "TotalDevices": 8,
+            },
         ],
         "scope_usage": {
             "71": [

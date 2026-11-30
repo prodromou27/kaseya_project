@@ -10,7 +10,8 @@ VSA X documents a device scope as a set of "groups, tags, and device types" that
 * **Context** - the device is in one of the chosen sites or agent groups.
 
 VSA X does not say how the sections combine; the portal requires every section that is filled in (AND), and an empty
-section does not restrict. VSA X has no API for scopes, so a scope is re-created here, never read from VSA X.
+section does not restrict. Scopes defined in VSA X are imported with their exact members instead (SCP-02,
+``scope_sync``); rules here are for sets that do not exist in VSA X.
 """
 
 from __future__ import annotations
@@ -125,11 +126,20 @@ def filter_by_criteria(qs: QuerySet, criteria: dict[str, Any]) -> QuerySet:
     return qs
 
 
+def filter_scope(qs: QuerySet, scope: Any) -> QuerySet:
+    """Devices of a scope: VSA X scopes by the members VSA X reported, portal scopes by their rules."""
+    from .models import DeviceScopeMember
+
+    if scope.source == "vsa":
+        return qs.filter(asset_id__in=DeviceScopeMember.objects.filter(scope=scope).values("asset_id"))
+    return filter_by_criteria(qs, scope.criteria)
+
+
 def apply(qs: QuerySet, scope_id: Any) -> QuerySet:
     """Restrict to a saved scope (an unknown scope selects nothing)."""
     from .models import DeviceScope
 
-    scope = DeviceScope.objects.filter(pk=scope_id).only("criteria").first()
+    scope = DeviceScope.objects.filter(pk=scope_id).only("criteria", "source").first()
     if scope is None:
         return qs.none()
-    return filter_by_criteria(qs, scope.criteria)
+    return filter_scope(qs, scope)

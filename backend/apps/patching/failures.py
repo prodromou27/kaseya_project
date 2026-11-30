@@ -93,7 +93,7 @@ def assets_in_scope(customer_id: Any, scope_id: Any) -> QuerySet[Any]:
     scope = DeviceScope.objects.filter(customer_id=customer_id, pk=scope_id).first()
     if scope is None:
         return current_observations(customer_id).none().values("asset_id")
-    return scopes.filter_by_criteria(current_observations(customer_id), scope.criteria).values("asset_id")
+    return scopes.filter_scope(current_observations(customer_id), scope).values("asset_id")
 
 
 def assets_with_policy(customer_id: Any, policy: str) -> QuerySet[Any]:

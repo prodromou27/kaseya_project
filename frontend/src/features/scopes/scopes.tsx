@@ -9,8 +9,10 @@ export type ScopeCriteria = {
   tags: string[]; tags_match_all: boolean; system_types: string[]; description_contains: string[];
   custom_fields: ScopeRule[]; custom_fields_match_all: boolean; sites: string[]; groups: string[];
 };
+export type VsaRule = { type: string; identifier: string; label: string };
 export type DeviceScope = {
   id: string; name: string; description: string; criteria: ScopeCriteria;
+  source: "vsa" | "portal"; vsa_criteria: VsaRule[]; synced_at: string | null;
   created_by: string | null; updated_by: string | null; updated_at: string; device_count: number;
 };
 export type ScopePatchStatus = {
@@ -46,7 +48,7 @@ export function DeviceScopeSelect({ customer, value, onChange, id, label, classN
   const select = (
     <select id={id} className={className} value={value} disabled={scopes.isPending} onChange={(e) => onChange(e.target.value)}>
       <option value="">{list.length || scopes.isPending ? "Any device scope" : "No device scopes yet"}</option>
-      {list.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.device_count})</option>)}
+      {list.map((s) => <option key={s.id} value={s.id}>{s.name}{s.source === "portal" ? " (portal)" : ""} ({s.device_count})</option>)}
       {value && !scopes.isPending && !list.some((s) => s.id === value) ? <option value={value}>Deleted scope</option> : null}
     </select>
   );

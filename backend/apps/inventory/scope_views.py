@@ -11,7 +11,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -31,15 +31,38 @@ class DeviceScopeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = DeviceScope
-        fields = ["id", "name", "description", "criteria", "created_by", "updated_by", "updated_at", "device_count"]
-        read_only_fields = ["id", "created_by", "updated_by", "updated_at", "device_count"]
+        fields = [
+            "id",
+            "name",
+            "description",
+            "source",
+            "criteria",
+            "vsa_criteria",
+            "synced_at",
+            "created_by",
+            "updated_by",
+            "updated_at",
+            "device_count",
+        ]
+        read_only_fields = [
+            "id",
+            "source",
+            "vsa_criteria",
+            "synced_at",
+            "created_by",
+            "updated_by",
+            "updated_at",
+            "device_count",
+        ]
 
     def get_device_count(self, obj: DeviceScope) -> int:
-        return scopes.filter_by_criteria(current_observations(obj.customer_id), obj.criteria).count()
+        return scopes.filter_scope(current_observations(obj.customer_id), obj).count()
 
     def validate_name(self, value: str) -> str:
         if not value.strip():
             raise serializers.ValidationError("Enter a name, e.g. _Ring0.")
+        if len(value.strip()) > 120:
+            raise serializers.ValidationError("Use at most 120 characters.")
         return value.strip()
 
     def validate_criteria(self, value: Any) -> dict[str, Any]:
@@ -71,7 +94,11 @@ class CustomerDeviceScopeViewSet(
     def get_queryset(self) -> QuerySet[DeviceScope]:
         if getattr(self, "swagger_fake_view", False):
             return DeviceScope.objects.none()
-        return DeviceScope.objects.filter(customer=self.get_customer()).select_related("created_by", "updated_by")
+        return (
+            DeviceScope.objects.filter(customer=self.get_customer())
+            .select_related("created_by", "updated_by")
+            .order_by("-source", "name")  # VSA X scopes first
+        )
 
     def get_serializer_context(self) -> dict[str, Any]:
         return {**super().get_serializer_context(), "customer": self.get_customer()}
@@ -100,11 +127,18 @@ class CustomerDeviceScopeViewSet(
         self._audit("created", scope, criteria=scope.criteria)
 
     def perform_update(self, serializer: DeviceScopeSerializer) -> None:
+        self._portal_only(serializer.instance)
         before = serializer.instance.criteria
         scope = self._save(serializer, updated_by=self.request.user)
         self._audit("updated", scope, before=before, after=scope.criteria)
 
+    @staticmethod
+    def _portal_only(scope: DeviceScope) -> None:
+        if scope.source == DeviceScope.Source.VSA:
+            raise PermissionDenied("This scope comes from VSA X and is read-only here; change it in VSA X.")
+
     def perform_destroy(self, instance: DeviceScope) -> None:
+        self._portal_only(instance)
         self._audit("deleted", instance, criteria=instance.criteria)
         instance.delete()
 

@@ -317,6 +317,18 @@ class VsaXAdapter:
             rows.extend(page.records)
         return rows
 
+    def list_scope_devices(self, scope_id: str, organization_id: str) -> list[str]:
+        """SCP-02 (docs-verified 2026-11-30, https://api.vsax.net/#get-all-devices): ``GET /api/v3/devices?scopeId=``
+        "Returns devices only from the specified Scope"; also filtered to one organisation (shared tenant)."""
+        if not _ORG_ID.fullmatch(scope_id or ""):
+            raise ValueError("Unsafe scope identifier.")
+        org = validate_org_id(organization_id)
+        ids: list[str] = []
+        params = {"scopeId": scope_id, "$filter": f"OrganizationId eq {org}", "$orderby": "Identifier"}
+        for page in self._paged("/api/v3/devices", params, DEVICE_PAGE_SIZE, max_pages=50, max_retries=DETAIL_RETRIES):
+            ids.extend(str(r["Identifier"])[:128] for r in page.records if isinstance(r, dict) and r.get("Identifier"))
+        return ids
+
     def list_scripts(self) -> list[dict[str, Any]]:
         """``GET /api/v3/automation/scripts`` - tenant-wide script catalog (names only; bodies are not requested)."""
         rows: list[dict[str, Any]] = []

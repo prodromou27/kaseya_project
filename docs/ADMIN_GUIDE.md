@@ -51,6 +51,11 @@ Government/CYTA and other restricted customers require specific approval, potent
 6. Test one pilot customer against VSA UI results and confirm installed software/version consistency.
 7. Enable the schedule only after signed-off validation.
 
+**Device scopes (SCP-02).** Each sync also reads the VSA X scopes (`GET /api/v3/scopes`) and, for at most
+`SCOPE_MEMBERS_BUDGET` scopes (default 25, oldest first), the customer's devices in each (`GET /api/v3/devices?scopeId=`
+with the customer's organisation filter). The token needs read access to scopes. Lower the budget if the device
+endpoint's 3600 requests/hour limit is tight; set it to 0 to stop refreshing members.
+
 If a connector reports unauthorized or TLS failures: suspend only that integration, preserve last published data, and show stale status. Do not disable TLS verification.
 
 ## 5. IT Glue integration

@@ -7,7 +7,8 @@ import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
 const base = `/api/v1/customers/${customerA.id}`;
 const caps = { ...customerA, my_capabilities: ["customer.read", "customer.export", "customer.sync"] };
 const ring0 = {
-  id: "s1", name: "_Ring0", description: "pilot devices", device_count: 3, created_by: "a@x", updated_by: null, updated_at: "2026-11-30T10:00:00Z",
+  id: "s1", name: "_Ring0", description: "pilot devices", device_count: 3, source: "vsa", synced_at: "2026-11-30T09:00:00Z",
+  vsa_criteria: [{ type: "Tag at least one matching", identifier: "Ring0", label: "Ring0" }, { type: "Organization", identifier: "", label: "" }], created_by: "a@x", updated_by: null, updated_at: "2026-11-30T10:00:00Z",
   criteria: { tags: ["Ring0"], tags_match_all: false, system_types: [], description_contains: [], custom_fields: [], custom_fields_match_all: true, sites: [], groups: [] },
 };
 const facets = { tag: ["Pilot", "Ring0"], sites: [], groups: [] };
@@ -29,12 +30,15 @@ describe("device scopes (SCP-01)", () => {
     renderApp("/device-scopes");
     const status = await screen.findByRole("region", { name: "Patch status of _Ring0" });
     expect(within(status).getByText("PC4")).toBeInTheDocument();
-    expect(screen.getByText("Tags (any): Ring0")).toBeInTheDocument();
+    expect(screen.getByText("Tag at least one matching: Ring0")).toBeInTheDocument();
+    expect(screen.getByText("Organization: another customer's")).toBeInTheDocument();
+    expect(screen.getByText(/From VSA X, members updated/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument(); // read-only
     expect(within(status).getByRole("link", { name: "Patch failures" })).toHaveAttribute("href", "/patch-policies?tab=failures&device_scope=s1");
     expect(within(status).getByRole("link", { name: "Open the devices" })).toHaveAttribute("href", "/assets?device_scope=s1");
   });
 
-  it("creates a scope from the VSA sections with a live preview", async () => {
+  it("creates a portal scope from the VSA-style sections with a live preview", async () => {
     window.sessionStorage.setItem("okp.selectedCustomer", customerA.id);
     const { calls } = mockFetch({
       "GET /api/v1/auth/me/": { body: makeMe() },
@@ -43,11 +47,11 @@ describe("device scopes (SCP-01)", () => {
       [`GET ${base}/assets/facets/`]: { body: facets },
       [`GET ${base}/custom-field-allowlist/`]: { body: [] },
       [`POST ${base}/device-scopes/preview/`]: { body: { device_count: 2, sample: ["PC1", "PC2"] } },
-      [`POST ${base}/device-scopes/`]: { status: 201, body: { ...ring0, id: "s2" } },
+      [`POST ${base}/device-scopes/`]: { status: 201, body: { ...ring0, id: "s2", source: "portal" } },
     } as never);
     renderApp("/device-scopes");
-    await userEvent.click(await screen.findByRole("button", { name: "New device scope" }));
-    const form = screen.getByRole("form", { name: "New device scope" });
+    await userEvent.click(await screen.findByRole("button", { name: "New portal scope" }));
+    const form = screen.getByRole("form", { name: "New portal scope" });
     await userEvent.type(within(form).getByLabelText("Name"), "_Ring0");
     await userEvent.click(within(form).getByRole("checkbox", { name: "Ring0" }));
     await userEvent.click(within(form).getByRole("checkbox", { name: "Windows workstation" }));

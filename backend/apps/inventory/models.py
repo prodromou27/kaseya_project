@@ -585,19 +585,35 @@ class ScopeCustomField(models.Model):
 
 
 class DeviceScope(models.Model):
-    """SCP-01: a named, self-updating device set that mirrors a VSA X device scope (e.g. ``_Ring0``).
+    """SCP-01: a named device set - a VSA X device scope (e.g. ``_Ring0``) or one defined in the portal.
 
-    VSA X does not expose its scopes through the API, so the rule is re-created here with the same building blocks as
-    the VSA scope editor (tags, system type, name/description contains, custom field rules, sites and groups) and is
-    evaluated against the current inventory every time it is used.
+    * ``source="vsa"``: imported read-only on every sync (``GET /api/v3/scopes`` and, for its members,
+      ``GET /api/v3/devices?scopeId=`` limited to the customer's organisation), so VSA X decides membership.
+    * ``source="portal"``: rules built from the same blocks as the VSA scope editor (tags, system type, name or
+      description contains, custom field rules, sites and groups), evaluated against the current inventory.
     """
+
+    class Source(models.TextChoices):
+        PORTAL = "portal", "Portal"
+        VSA = "vsa", "VSA X"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT, related_name="device_scopes")
-    name = models.CharField(max_length=120)
+    source = models.CharField(max_length=8, choices=Source.choices, default=Source.PORTAL)
+    integration_instance = models.ForeignKey(
+        "integrations.IntegrationInstance", null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    external_id = models.CharField(max_length=20, blank=True)
+    name = models.CharField(max_length=255)
     description = models.CharField(max_length=500, blank=True)
     criteria = models.JSONField(default=dict)
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    vsa_criteria = models.JSONField(
+        default=list, help_text="VSA X rules [{type, identifier}] for display; other customers' IDs and values removed"
+    )
+    synced_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
@@ -606,7 +622,32 @@ class DeviceScope(models.Model):
 
     class Meta:
         ordering = ["name"]
-        constraints = [models.UniqueConstraint(fields=["customer", "name"], name="inventory_device_scope_name_unique")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["customer", "name"],
+                condition=models.Q(source="portal"),
+                name="inventory_device_scope_name_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["customer", "integration_instance", "external_id"],
+                condition=models.Q(source="vsa"),
+                name="inventory_device_scope_vsa_unique",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.name
+
+
+class DeviceScopeMember(models.Model):
+    """SCP-02: a device VSA X reports in an imported scope (refreshed on sync)."""
+
+    scope = models.ForeignKey(DeviceScope, on_delete=models.CASCADE, related_name="members")
+    customer = models.ForeignKey("customers.Customer", on_delete=models.CASCADE, related_name="+")
+    asset = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["scope", "asset"], name="inventory_scope_member_unique")]
+
+    def __str__(self) -> str:
+        return f"{self.scope_id}:{self.asset_id}"

@@ -8,10 +8,11 @@ import { Badge, Field, Notice, PageHeader, type Tone } from "../../components/ui
 import { api, describeError } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
 import { CAP, type Customer } from "../../lib/types";
+import { formatUtc } from "../../lib/format";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { CustomFieldCondition, NO_CONDITION } from "../customfields/CustomFieldCondition";
-import { EMPTY_CRITERIA, SYSTEM_TYPES, useDeviceScopes, type DeviceScope, type ScopeCriteria, type ScopePatchStatus } from "./scopes";
+import { EMPTY_CRITERIA, SYSTEM_TYPES, useDeviceScopes, type DeviceScope, type ScopeCriteria, type ScopePatchStatus, type VsaRule } from "./scopes";
 
 type SiteFacet = { generation__integration_instance_id: string; site_external_id: string; site_name: string };
 type GroupFacet = { generation__integration_instance_id: string; group_external_id: string; group_name: string; site_name: string };
@@ -30,6 +31,16 @@ function useFacets(customer: Customer) {
     queryKey: ["assets", customer.id, "facets"],
     queryFn: ({ signal }) => api.get<Facets>(`/customers/${customer.id}/assets/facets/`, undefined, signal),
   });
+}
+
+/** VSA X rules as VSA X reports them (other customers' IDs and custom-field values are not shown). */
+function describeVsaRules(rules: VsaRule[]): string[] {
+  const groups = new Map<string, string[]>();
+  for (const r of rules) {
+    const value = r.type.toLowerCase().includes("custom") ? "(rule)" : r.label || r.identifier || "another customer's";
+    groups.set(r.type, [...(groups.get(r.type) ?? []), value]);
+  }
+  return [...groups].map(([type, values]) => `${type}: ${values.join(", ")}`);
 }
 
 /** One line per filled-in section, in VSA X's words. */
@@ -194,9 +205,9 @@ function Editor({ customer, scope, onDone }: { customer: Customer; scope: Device
   const groupOptions = (f.groups ?? []).map((g): [string, string] => [g.group_external_id, `${g.group_name || g.group_external_id} · ${g.site_name}`]);
   const rules = c.custom_fields.length ? c.custom_fields : [{ ...{ field: "", state: "missing", value: "" } }];
   return (
-    <form aria-label={scope ? `Edit ${scope.name}` : "New device scope"} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-card"
+    <form aria-label={scope ? `Edit ${scope.name}` : "New portal scope"} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-card"
       onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-      <h2 className="text-sm font-semibold text-slate-900">{scope ? `Edit ${scope.name}` : "New device scope"}</h2>
+      <h2 className="text-sm font-semibold text-slate-900">{scope ? `Edit ${scope.name}` : "New portal scope"}</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Name">{(id) => <input id={id} className="input w-full" maxLength={120} required value={name} placeholder="_Ring0" onChange={(e) => setName(e.target.value)} />}</Field>
         <Field label="Description (optional)">{(id) => <input id={id} className="input w-full" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
@@ -259,7 +270,7 @@ function Workspace({ customer }: { customer: Customer }) {
   const canEdit = customer.my_capabilities.includes(CAP.sync);
   const list = scopes.data ?? [];
   const selected = list.find((s) => s.id === filters.scope) ?? (filters.edit ? null : list[0] ?? null);
-  const editing = filters.edit === "new" ? null : list.find((s) => s.id === filters.edit);
+  const editing = filters.edit === "new" ? null : list.find((s) => s.id === filters.edit && s.source === "portal");
   const remove = useMutation({
     mutationFn: (s: DeviceScope) => api.del(`/customers/${customer.id}/device-scopes/${s.id}/`),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["device-scopes", customer.id] }); update({ scope: "", edit: "" }); },
@@ -267,15 +278,16 @@ function Workspace({ customer }: { customer: Customer }) {
   return (
     <div className="space-y-4">
       <Notice tone="info">
-        VSA X has no API for device scopes, so a scope is re-created here with the same rules (Tags, System type, Name or
-        description contains, Custom field rules, Context). It updates itself after every sync. Every section you fill in
-        must match; a section left empty does not restrict.
+        Your VSA X device scopes (e.g. _Ring0) are read from VSA X on every sync, with exactly the devices VSA X puts in
+        them - change them in VSA X. A scope appears here when it contains at least one of this customer&apos;s devices.
+        For a set that does not exist in VSA X, create a portal scope with the same kind of rules (Tags, System type,
+        Name or description contains, Custom field rules, Context).
       </Notice>
       <QueryBoundary query={scopes}>
         {() => (
           <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
             <nav aria-label="Device scopes" className="space-y-2">
-              {canEdit ? <button type="button" className="btn-primary w-full" onClick={() => update({ edit: "new" })}>New device scope</button> : null}
+              {canEdit ? <button type="button" className="btn-primary w-full" onClick={() => update({ edit: "new" })}>New portal scope</button> : null}
               {list.length === 0 ? <p className="text-sm text-slate-500">No device scopes yet.</p> : (
                 <ul className="space-y-1">
                   {list.map((s) => (
@@ -283,7 +295,10 @@ function Workspace({ customer }: { customer: Customer }) {
                       <button type="button" aria-current={selected?.id === s.id && !filters.edit ? "true" : undefined}
                         className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm ${selected?.id === s.id && !filters.edit ? "border-sky-300 bg-sky-50" : "border-slate-200 bg-white hover:border-sky-200"}`}
                         onClick={() => update({ scope: s.id, edit: "" })}>
-                        <span className="truncate font-medium text-slate-900">{s.name}</span>
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate font-medium text-slate-900">{s.name}</span>
+                          <span className="nowrap shrink-0"><Badge tone={s.source === "vsa" ? "info" : "neutral"}>{s.source === "vsa" ? "VSA X" : "Portal"}</Badge></span>
+                        </span>
                         <span className="ml-2 shrink-0 text-xs tabular-nums text-slate-500">{s.device_count} devices</span>
                       </button>
                     </li>
@@ -300,11 +315,17 @@ function Workspace({ customer }: { customer: Customer }) {
                     <div>
                       <h2 className="text-base font-semibold text-slate-900">{selected.name}</h2>
                       {selected.description ? <p className="text-sm text-slate-600">{selected.description}</p> : null}
+                      {selected.source === "vsa" ? (
+                        <p className="mt-1 text-xs text-slate-500">
+                          From VSA X{selected.synced_at ? `, members updated ${formatUtc(selected.synced_at)}` : ""} - read-only here.
+                        </p>
+                      ) : null}
                       <ul className="mt-1 space-y-0.5 text-xs text-slate-600">
-                        {describeCriteria({ ...EMPTY_CRITERIA, ...selected.criteria }, facets.data ?? {}).map((line) => <li key={line}>{line}</li>)}
+                        {(selected.source === "vsa" ? describeVsaRules(selected.vsa_criteria) : describeCriteria({ ...EMPTY_CRITERIA, ...selected.criteria }, facets.data ?? {}))
+                          .map((line) => <li key={line}>{line}</li>)}
                       </ul>
                     </div>
-                    {canEdit ? (
+                    {canEdit && selected.source === "portal" ? (
                       <div className="flex gap-2">
                         <button type="button" className="btn-secondary" onClick={() => update({ edit: selected.id })}>Edit</button>
                         <button type="button" className="btn-danger" disabled={remove.isPending}
@@ -316,9 +337,9 @@ function Workspace({ customer }: { customer: Customer }) {
                   <PatchStatus customer={customer} scope={selected} />
                 </div>
               ) : (
-                <EmptyState title="Create your first device scope">
-                  For example <strong>_Ring0</strong>: the pilot devices that get patches first. Then check its patch status here, and
-                  pick it on Devices, Patch failures, the Patch report and Reports.
+                <EmptyState title="No device scopes yet">
+                  VSA X scopes such as <strong>_Ring0</strong> appear after the next sync of this customer. Then check their patch
+                  status here, and pick them on Devices, Patch failures, the Patch report and Reports.
                 </EmptyState>
               )}
             </div>
@@ -333,7 +354,7 @@ export function DeviceScopesPage() {
   const { selected } = useCustomers();
   return (
     <>
-      <PageHeader title="Device scopes" subtitle="Named device sets mirroring your VSA X scopes (e.g. _Ring0) - with the patch status of each." />
+      <PageHeader title="Device scopes" subtitle="Your VSA X device scopes (e.g. _Ring0) and portal-defined device sets - with the patch status of each." />
       {!selected ? <SelectCustomer /> : <Workspace key={selected.id} customer={selected} />}
     </>
   );

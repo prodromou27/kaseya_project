@@ -7864,11 +7864,24 @@ components:
           readOnly: true
         name:
           type: string
-          maxLength: 120
+          maxLength: 255
         description:
           type: string
           maxLength: 500
+        source:
+          allOf:
+          - $ref: '#/components/schemas/DeviceScopeSourceEnum'
+          readOnly: true
         criteria: {}
+        vsa_criteria:
+          readOnly: true
+          description: VSA X rules [{type, identifier}] for display; other customers'
+            IDs and values removed
+        synced_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         created_by:
           type: string
           format: email
@@ -7889,8 +7902,19 @@ components:
       - device_count
       - id
       - name
+      - source
+      - synced_at
       - updated_at
       - updated_by
+      - vsa_criteria
+    DeviceScopeSourceEnum:
+      enum:
+      - portal
+      - vsa
+      type: string
+      description: |-
+        * `portal` - Portal
+        * `vsa` - VSA X
     Exception:
       type: object
       properties:
@@ -8644,7 +8668,7 @@ components:
         only_if_empty:
           type: boolean
         source:
-          $ref: '#/components/schemas/SourceEnum'
+          $ref: '#/components/schemas/JobSourceEnum'
         source_label:
           type: string
           readOnly: true
@@ -8737,6 +8761,20 @@ components:
       - source_label
       - state_label
       - writes
+    JobSourceEnum:
+      enum:
+      - selection
+      - list
+      - import
+      - device
+      - retry
+      type: string
+      description: |-
+        * `selection` - Selected devices
+        * `list` - Pasted list
+        * `import` - Imported file
+        * `device` - Device page
+        * `retry` - Retry of failed devices
     JobStateEnum:
       enum:
       - draft
@@ -10277,11 +10315,24 @@ components:
           readOnly: true
         name:
           type: string
-          maxLength: 120
+          maxLength: 255
         description:
           type: string
           maxLength: 500
+        source:
+          allOf:
+          - $ref: '#/components/schemas/DeviceScopeSourceEnum'
+          readOnly: true
         criteria: {}
+        vsa_criteria:
+          readOnly: true
+          description: VSA X rules [{type, identifier}] for display; other customers'
+            IDs and values removed
+        synced_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         created_by:
           type: string
           format: email
@@ -11743,20 +11794,6 @@ components:
       description: |-
         * `collected` - Collected
         * `not_collected` - Not collected (section absent)
-    SourceEnum:
-      enum:
-      - selection
-      - list
-      - import
-      - device
-      - retry
-      type: string
-      description: |-
-        * `selection` - Selected devices
-        * `list` - Pasted list
-        * `import` - Imported file
-        * `device` - Device page
-        * `retry` - Retry of failed devices
     SourceMapping:
       type: object
       properties:

@@ -264,6 +264,8 @@ SYNC_REQUEUE_AFTER_MINUTES = env_int("SYNC_REQUEUE_AFTER_MINUTES", 10)
 DATA_STALE_AFTER_HOURS = env_int("DATA_STALE_AFTER_HOURS", 26)
 # SCR-01: device x script-collector pairs read per sync (2 GET calls each); oldest values first.
 SCRIPT_RESULTS_BUDGET = env_int("SCRIPT_RESULTS_BUDGET", 200)
+# SCP-02: VSA X scopes whose members are refreshed per sync (one GET /devices?scopeId= each, oldest first).
+SCOPE_MEMBERS_BUDGET = env_int("SCOPE_MEMBERS_BUDGET", 25)
 # PERF-01: per-device detail calls only when needed (apps/integrations/freshness.py). A device is fetched again when
 # its last collection is older than the interval and it was seen online since; offline devices wait, but never
 # longer than DETAIL_REFRESH_MAX_HOURS. New devices and "Refresh details now" are fetched on the next sync.

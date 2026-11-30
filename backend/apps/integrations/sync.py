@@ -243,6 +243,14 @@ def _collect_tenant_context(run: SyncRun, adapter: VsaXAdapter) -> None:
             SyncRun.objects.filter(pk=run.pk).update(api_requests=F("api_requests") + calls)
     except Exception:
         logger.exception("script_value_collection_failed", extra={"sync_run_id": str(run.id)})
+    try:
+        from apps.inventory.scope_sync import sync_vsa_scopes
+
+        calls = sync_vsa_scopes(run, adapter, int(getattr(settings, "SCOPE_MEMBERS_BUDGET", 25)))
+        if calls:
+            SyncRun.objects.filter(pk=run.pk).update(api_requests=F("api_requests") + calls)
+    except Exception:
+        logger.exception("vsa_scope_sync_failed", extra={"sync_run_id": str(run.id)})
 
 
 def _begin(run_id: str) -> SyncRun:
