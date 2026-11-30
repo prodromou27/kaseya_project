@@ -67,6 +67,8 @@ the token id, then the secret (hidden as you type). Just run it:
 
 (To run unattended you may instead set VSA_TOKEN_ID and VSA_TOKEN_SECRET in the environment first.)
 
+It connects directly to the API host and ignores any HTTP proxy configured on this machine (trust_env is off).
+
 Requires: Python 3.8+ and the "requests" library (pip install requests).
 TLS verification is always on. Do not edit this script to turn it off or to route around the firewall; run it from a
 host the firewall permits, or ask your security team to allowlist the portal's calls.
@@ -100,6 +102,10 @@ def ask_token():
 
 
 AUTH = ask_token()
+# Connect straight to the API host: ignore any system/environment HTTP proxy configured on this workstation.
+SESSION = requests.Session()
+SESSION.trust_env = False
+SESSION.proxies = {"http": None, "https": None}
 HEADERS = {"Accept": "application/json", "Content-Type": "application/json"}
 TIMEOUT = 30
 BASE = CONFIG["base_url"]
@@ -108,7 +114,7 @@ GROUP_ID = int(CONFIG["target_group_id"])
 
 def current_group(device):
     url = "%s/api/v3/devices/%s" % (BASE, device)
-    resp = requests.get(url, headers={"Accept": "application/json"}, auth=AUTH, timeout=TIMEOUT, verify=True)
+    resp = SESSION.get(url, headers={"Accept": "application/json"}, auth=AUTH, timeout=TIMEOUT, verify=True)
     resp.raise_for_status()
     data = (resp.json() or {}).get("Data") or {}
     return str(data.get("GroupId") or ""), str(data.get("GroupName") or "")
@@ -116,7 +122,7 @@ def current_group(device):
 
 def move(device):
     url = "%s/api/v3/devices/%s/move" % (BASE, device)
-    resp = requests.put(url, json={"GroupId": GROUP_ID}, headers=HEADERS, auth=AUTH, timeout=TIMEOUT, verify=True)
+    resp = SESSION.put(url, json={"GroupId": GROUP_ID}, headers=HEADERS, auth=AUTH, timeout=TIMEOUT, verify=True)
     ctype = resp.headers.get("Content-Type", "")
     documented = False
     try:

@@ -734,6 +734,7 @@ def test_export_apply_script_has_no_token_keeps_tls_and_lists_unapplied_devices(
     assert "getpass.getpass(" in body and "input(" in body
     assert "VSA_TOKEN_ID" in body and "VSA_TOKEN_SECRET" in body
     assert "verify=True" in body and "verify=False" not in body
+    assert "trust_env = False" in body  # ignores the machine's own HTTP proxy
     # No hardcoded auth header or stored credential reference: the token comes only from the prompt / environment.
     assert "Authorization" not in body
     assert 'os.environ.get("VSA_TOKEN_SECRET"' in body

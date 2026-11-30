@@ -137,6 +137,7 @@ def test_export_move_script_has_no_token_keeps_tls_and_lists_only_movable_device
     assert f'"target_group_id": "{target.external_id}"' in body
     assert "getpass.getpass(" in body and 'os.environ.get("VSA_TOKEN_SECRET"' in body
     assert "verify=True" in body and "verify=False" not in body
+    assert "trust_env = False" in body  # ignores the machine's own HTTP proxy
     assert "/api/v3/devices/" in body and "/move" in body
     assert "Authorization" not in body
     event = AuditEvent.objects.filter(action="group_move.list_script_exported").latest("created_at")

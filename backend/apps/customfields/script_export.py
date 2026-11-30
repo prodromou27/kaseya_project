@@ -82,6 +82,8 @@ saved to disk. Just run it:
 (If you would rather not be prompted - e.g. to run it unattended - you may instead set VSA_TOKEN_ID and
 VSA_TOKEN_SECRET in the environment first; the script uses those when they are present.)
 
+It connects directly to the API host and ignores any HTTP proxy configured on this machine (trust_env is off).
+
 Requires: Python 3.8+ and the "requests" library (pip install requests).
 TLS verification is always on. Do not edit this script to turn it off or to route around the firewall; instead run it
 from a host the firewall permits, or ask your security team to allowlist the portal's calls.
@@ -116,6 +118,10 @@ def ask_token():
 
 
 AUTH = ask_token()
+# Connect straight to the API host: ignore any system/environment HTTP proxy configured on this workstation.
+SESSION = requests.Session()
+SESSION.trust_env = False
+SESSION.proxies = {"http": None, "https": None}
 HEADERS = {"Accept": "application/json", "Content-Type": "application/json"}
 TIMEOUT = 30
 BASE = CONFIG["base_url"]
@@ -126,7 +132,7 @@ def current_value(route, device):
     """Return (assigned, value) for this device, or (None, None) if the field itself was not found on this route."""
     url = "%s/api/v3/%s/%s/usage" % (BASE, route, FIELD)
     flt = "UsageContextType eq 'Device' and ContextItemId eq '%s'" % device
-    resp = requests.get(url, params={"$filter": flt}, headers={"Accept": "application/json"},
+    resp = SESSION.get(url, params={"$filter": flt}, headers={"Accept": "application/json"},
                         auth=AUTH, timeout=TIMEOUT, verify=True)
     if resp.status_code == 404:
         return None, None
@@ -143,7 +149,7 @@ def write_value(route, device, value, assigned):
     method = "PUT" if assigned else "POST"
     url = "%s/api/v3/%s/%s/%s" % (BASE, route, FIELD, op)
     body = {"ContextType": "Device", "ContextItemId": device, "UseDefaultValue": False, "Value": value}
-    resp = requests.request(method, url, json=body, headers=HEADERS, auth=AUTH, timeout=TIMEOUT, verify=True)
+    resp = SESSION.request(method, url, json=body, headers=HEADERS, auth=AUTH, timeout=TIMEOUT, verify=True)
     ctype = resp.headers.get("Content-Type", "")
     documented = False
     try:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-30 - exported scripts ignore the machine's proxy
+
+- The apply scripts (custom field CFA-12 and group move MOV-03) now use a `requests` session with `trust_env = False` and no proxies, so they connect straight to the VSA X API host and ignore any HTTP proxy configured on the workstation (system or environment). Helpful when a client-side proxy, not the server, is intercepting the write. TLS stays on; nothing else changes.
+
 ## 2026-11-29 - group-move script, quick views, health trends
 
 **MOV-03 - apply a device-list move from an allowlisted workstation.** On **Group moves -> Move a list**, after a check an administrator can **Download move script (Python)** to run the documented `PUT /api/v3/devices/{id}/move` writes from a workstation the proxy/WAF allows (the WAF-blocked case). Same safety as the custom field script: the token is prompted at run time (or from `VSA_TOKEN_ID`/`VSA_TOKEN_SECRET`), never written to the file; TLS on; reads the current group first (idempotent) and reads back to confirm. Needs the move-apply permission; audited.
