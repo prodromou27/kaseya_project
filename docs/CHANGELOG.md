@@ -1,5 +1,12 @@
 # Changelog
 
+## PRP-01 - 2026-11-30 - full patch status report per device scope
+
+- **Patch policies -> Patch report**: pick a scope (whole customer, a site, a group; workstations, servers or both) and create **Patch status by device** in Excel, PDF or CSV. **Devices -> Patch report** does the same for whatever the device list is filtered to (any filter or saved view). Also under **Reports** (with site and group pickers) and schedulable with "Send this report regularly".
+- One row per device: OS updates installed (and the latest install date) and pending (Critical / Important), OS and third-party patch failures, outdated third-party software, patch policy and an overall status - **Failed**, **Pending**, **Up to date** or **Not reported** (update data not collected; never counted as up to date).
+- The report opens with the scope, a summary by status and totals per site and per group (with a compliance %). Excel adds sheets listing every pending update, installed update and patch failure; PDF adds the failures and uses a compact device table.
+- Report infrastructure: report types can add sections (Excel sheets / PDF sections) and offer a curated filter list; Reports page site/group filters are chosen from lists for every device-scoped report; PDF column headers wrap at word boundaries.
+
 ## PFL-01 - 2026-11-30 - patch failures (OS and third-party): status, charts, search, reports
 
 - **Patch policies -> Patch failures** tab: OS and third-party patch failures reported by VSA X notifications (the vendor confirmed patch failure alerts are notifications). Shows totals, devices affected, OS vs third-party, notification coverage, a failures-per-day chart, affected devices by patch policy, the devices with the most failures and the most common failure messages; a searchable list (type, period, message text, patch policy) with export, saved views and quick-view chips, and a link to the same devices in Devices.

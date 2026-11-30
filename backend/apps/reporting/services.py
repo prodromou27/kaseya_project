@@ -147,6 +147,21 @@ def _render(report_type: ReportType, run: ReportRun, pins: dict[str, Any]) -> tu
         "Records included": str(len(rows)),
         "Limitations": limitations or "none",
     }
+    if report_type.sections is not None:
+        from .renderers import render_sectioned
+
+        sections = report_type.sections(run.customer, run.filters, pins, rows)
+        content = render_sectioned(
+            run.format,
+            title,
+            provenance,
+            columns,
+            rows,
+            sections,
+            report_type.main_name,
+            pdf_columns=report_type.extra.get("pdf_columns", ()),
+        )
+        return content, len(rows)
     renderer = RENDERERS[run.format]
     return renderer(title, provenance, columns, rows), len(rows)
 

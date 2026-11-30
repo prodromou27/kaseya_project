@@ -18,6 +18,7 @@ from rest_framework import serializers
 
 from apps.accounts.roles import Cap
 from apps.inventory.filters import AssetFilters, filter_inventory
+from apps.patching import patch_report
 
 ALL_FORMATS = ("csv", "xlsx", "pdf")
 
@@ -45,6 +46,11 @@ class ReportType:
     # True when rows are evaluated at generation time rather than read from pinned snapshot tables; such rows are
     # frozen with the run so regeneration reproduces them (CRM-03).
     evaluated_live: Callable[[dict[str, Any]], bool] | None = None
+    # PRP-01: extra tables (Excel sheets / PDF sections) computed from the same run, and the main table's name.
+    sections: Callable[[Any, dict[str, Any], dict[str, Any], list[list[Any]]], list[Any]] | None = None
+    main_name: str = "Records"
+    # Filters offered in the Reports page form (all filter_serializer fields are still accepted, e.g. from Devices).
+    ui_filters: tuple[str, ...] = ()
 
 
 class ScopedAssetFilterMixin:
@@ -1220,6 +1226,28 @@ REPORT_TYPES: dict[str, ReportType] = {
         pin=_pin_generations,
         limitations="Only devices within the per-sync notification budget are collected; a device with no rows may "
         "not have been collected. Messages are redacted (credentials, e-mail addresses, DOMAIN\\user) before storage.",
+    ),
+    "patch_status": ReportType(
+        key="patch_status",
+        title="Patch status by device",
+        description="Full patch report for a device scope (customer, site, group or any device filters): OS updates "
+        "installed and pending, OS and third-party patch failures, outdated third-party software and the patch "
+        "policy per device, with totals by status, site and group. Excel adds the pending, installed and failure "
+        "lists.",
+        formats=ALL_FORMATS,
+        required_capabilities=SNAPSHOT_CAPS,
+        filter_serializer=AssetFilters,
+        columns=patch_report.COLUMNS,
+        rows=patch_report.rows,
+        sections=patch_report.sections,
+        main_name="Devices",
+        extra={"pdf_columns": patch_report.PDF_COLUMNS},
+        pin=_pin_software,
+        ui_filters=("site", "group_id", "instance", "role", "os", "patch_policy", "patch_failure", "missing_updates"),
+        limitations="Status per device: Failed = a patch failure alert; Pending = OS updates available or outdated "
+        "third-party software; Up to date = update data collected and nothing pending; Not reported = OS update data "
+        "not collected (never counted as up to date). Failures are VSA X notifications matched on their text and only "
+        "cover devices whose notifications were collected. Installed dates are the vendor value without a timezone.",
     ),
     "patch_failures": ReportType(
         key="patch_failures",

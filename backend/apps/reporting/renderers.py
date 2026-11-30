@@ -12,6 +12,7 @@ from __future__ import annotations
 import csv
 import io
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 from xml.sax.saxutils import escape
 
@@ -33,6 +34,20 @@ CONTENT_TYPES = {
     "pdf": "application/pdf",
 }
 PDF_MAX_ROWS = 5000
+
+
+@dataclass(frozen=True)
+class Section:
+    """An extra table in a report: a sheet in Excel, a headed section in PDF (``place`` before/after the main table;
+    ``pdf=False`` keeps a long detail list out of the PDF)."""
+
+    name: str
+    columns: tuple[str, ...]
+    rows: list[list[Any]]
+    place: str = "after"
+    pdf: bool = True
+
+
 BRAND = "Odyssey Kaseya Analytics & Reporting Portal"
 
 
@@ -137,8 +152,17 @@ def _p(text: Any, style: ParagraphStyle) -> Paragraph:
     return Paragraph(escape(str("" if text is None else text)), style)
 
 
-def render_pdf(title: str, provenance: dict[str, str], columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> bytes:
-    if len(rows) > PDF_MAX_ROWS:
+def render_pdf(
+    title: str,
+    provenance: dict[str, str],
+    columns: Sequence[str],
+    rows: Sequence[Sequence[Any]],
+    *,
+    before: Sequence[Section] = (),
+    after: Sequence[Section] = (),
+    main_heading: str = "",
+) -> bytes:
+    if any(len(r) > PDF_MAX_ROWS for r in [rows, *[sec.rows for sec in (*before, *after)]]):
         raise RenderLimitError("too_many_rows_for_pdf")
     styles = getSampleStyleSheet()
     small = ParagraphStyle("small", parent=styles["BodyText"], fontSize=7, leading=8.5)
@@ -189,10 +213,12 @@ def render_pdf(title: str, provenance: dict[str, str], columns: Sequence[str], r
         )
     )
     story += [prov_table, PageBreak()]
-    if rows:
-        width = (landscape(A4)[0] - 24 * mm) / max(len(columns), 1)
-        data = [[_p(c, head) for c in columns]] + [[_p(v, small) for v in row] for row in rows]
-        table = LongTable(data, repeatRows=1, colWidths=[width] * len(columns))
+    heading = ParagraphStyle("section", parent=styles["Heading2"], fontSize=12, spaceAfter=2 * mm)
+
+    def table_for(cols: Sequence[str], data_rows: Sequence[Sequence[Any]]) -> Any:
+        width = (landscape(A4)[0] - 24 * mm) / max(len(cols), 1)
+        data = [[_p(str(c).replace("_", " "), head) for c in cols]] + [[_p(v, small) for v in row] for row in data_rows]
+        table = LongTable(data, repeatRows=1, colWidths=[width] * len(cols))
         table.setStyle(
             TableStyle(
                 [
@@ -203,11 +229,51 @@ def render_pdf(title: str, provenance: dict[str, str], columns: Sequence[str], r
                 ]
             )
         )
-        story.append(table)
-    else:
-        story.append(_p("No records match this report's filters.", body))
+        return table
+
+    for sec in before:
+        story += [_p(sec.name, heading), table_for(sec.columns, sec.rows) if sec.rows else _p("None.", body)]
+        story.append(Spacer(1, 6 * mm))
+    if before:
+        story.append(PageBreak())
+    if main_heading:
+        story.append(_p(main_heading, heading))
+    story.append(table_for(columns, rows) if rows else _p("No records match this report's filters.", body))
+    for sec in after:
+        story += [PageBreak(), _p(sec.name, heading)]
+        story.append(table_for(sec.columns, sec.rows) if sec.rows else _p("None.", body))
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
     return out.getvalue()
 
 
 RENDERERS = {"csv": render_csv, "xlsx": render_xlsx, "pdf": render_pdf}
+
+
+def render_sectioned(
+    fmt: str,
+    title: str,
+    provenance: dict[str, str],
+    columns: Sequence[str],
+    rows: Sequence[Sequence[Any]],
+    sections: Sequence[Section],
+    main_name: str,
+    pdf_columns: Sequence[str] = (),
+) -> bytes:
+    """A report with extra parts (PRP-01): Excel gets one sheet per part, PDF gets headed sections around the main
+    table, CSV stays the main table only (one table per file)."""
+    if fmt == "csv":
+        return render_csv(title, provenance, columns, rows)
+    before = [sec for sec in sections if sec.place == "before"]
+    after = [sec for sec in sections if sec.place == "after"]
+    if fmt == "xlsx":
+        sheets: list[tuple[str, Sequence[str], Sequence[Sequence[Any]]]] = [("Report", (), ())]
+        sheets += [(sec.name, sec.columns, sec.rows) for sec in before]
+        sheets.append((main_name, columns, rows))
+        sheets += [(sec.name, sec.columns, sec.rows) for sec in after]
+        return render_xlsx_sheets(title, provenance, sheets)
+    if pdf_columns:  # a narrower main table fits a landscape page; Excel/CSV keep every column
+        keep = [list(columns).index(c) for c in pdf_columns]
+        columns, rows = list(pdf_columns), [[r[i] for i in keep] for r in rows]
+    return render_pdf(
+        title, provenance, columns, rows, before=before, after=[sec for sec in after if sec.pdf], main_heading=main_name
+    )

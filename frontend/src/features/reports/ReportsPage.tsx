@@ -21,6 +21,7 @@ import {
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { CustomReportBuilder } from "./CustomReportBuilder";
+import { ScopePicker } from "./ScopePicker";
 import { LatestRun, RepeatReport, WEEKDAYS } from "./ReportFollowUp";
 
 
@@ -61,8 +62,10 @@ function OwnerGroupSelect({ id, customer, value, onChange }: { id: string; custo
 }
 
 function FilterInputs({ template, value, onChange, customer }: { template: ReportTemplate; value: Record<string, string>; onChange: (v: Record<string, string>) => void; customer: Customer }) {
-  const entries = Object.entries(template.filters);
-  if (entries.length === 0) return <p className="text-xs text-slate-500">This report has no filters.</p>;
+  const scoped = "site" in template.filters || "group_id" in template.filters;
+  // Site / group are picked from lists (with their VSA instance) instead of typed IDs.
+  const entries = Object.entries(template.filters).filter(([name]) => !scoped || !["site", "group_id", "instance"].includes(name));
+  if (entries.length === 0 && !scoped) return <p className="text-xs text-slate-500">This report has no filters.</p>;
   const active = entries.filter(([name]) => (value[name] ?? "") !== "").length;
   return (
     <details className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
@@ -70,6 +73,10 @@ function FilterInputs({ template, value, onChange, customer }: { template: Repor
         Filters <span className="font-normal text-slate-500">({active ? `${active} set` : "optional, all devices by default"})</span>
       </summary>
     <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {scoped ? (
+        <ScopePicker customer={customer} value={{ site: value.site ?? "", group_id: value.group_id ?? "", instance: value.instance ?? "" }}
+          onChange={(next) => onChange({ ...value, ...next })} />
+      ) : null}
       {entries.map(([name, f]) => (
         <Field key={name} label={filterLabel(name)}>
           {(id) => name === "owner_group" ? (

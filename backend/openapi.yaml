@@ -11096,6 +11096,7 @@ components:
       - os_updates
       - patch_failures
       - patch_policy_coverage
+      - patch_status
       - security_observations
       - server_owner_patching
       - software_compliance
@@ -11117,6 +11118,7 @@ components:
         * `os_updates` - os_updates
         * `patch_failures` - patch_failures
         * `patch_policy_coverage` - patch_policy_coverage
+        * `patch_status` - patch_status
         * `security_observations` - security_observations
         * `server_owner_patching` - server_owner_patching
         * `software_compliance` - software_compliance

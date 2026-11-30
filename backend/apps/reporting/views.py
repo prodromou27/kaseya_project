@@ -231,6 +231,8 @@ class ReportTemplatesView(APIView):
         for rt in REPORT_TYPES.values():
             fields = {}
             for name, f in rt.filter_serializer().fields.items():
+                if rt.ui_filters and name not in rt.ui_filters:
+                    continue
                 info: dict[str, Any] = {"type": type(f).__name__, "required": f.required}
                 if hasattr(f, "choices") and isinstance(f.choices, dict):
                     info["choices"] = list(f.choices)

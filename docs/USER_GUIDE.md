@@ -481,3 +481,23 @@ A notification counts as a patch failure when its text names a patch or update a
 a Windows update (KB number, cumulative/security/feature update, ...), otherwise "third-party". Only devices whose
 notifications were collected are covered (see "Notifications collected"), and notifications are kept for the
 notification window (14 days by default).
+
+## Patch status report (PRP-01)
+
+**Patch policies -> Patch report**: choose the scope - all devices, a site or a group, and workstations, servers or
+both - then the format (Excel, PDF or CSV) and press **Create report**. For any other scope, filter the device list on
+**Devices** (any filter or saved view) and press **Patch report** there. To receive it regularly, pick **Patch status by
+device** under **Reports** and use **Send this report regularly**.
+
+Each device gets one row: OS updates installed (with the latest install date) and pending (Critical / Important), OS and
+third-party patch failures, outdated third-party software, its patch policy and an overall status:
+
+| Status | Meaning |
+|---|---|
+| Failed | at least one OS or third-party patch failure alert |
+| Pending | no failure, but OS updates available or outdated third-party software |
+| Up to date | OS update data collected and nothing pending or failed |
+| Not reported | OS update data was not collected for the device - never counted as up to date |
+
+The report starts with the scope, a summary by status and totals per site and per group (with a compliance %). The
+Excel file also lists every pending update, installed update and patch failure; the PDF lists the failures.
