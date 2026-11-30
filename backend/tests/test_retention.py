@@ -17,7 +17,7 @@ from .test_p2_reporting import devices, do_sync, env  # noqa: F401
 pytestmark = pytest.mark.django_db
 
 
-def _old_and_current(world, env):
+def _old_and_current(world, env):  # noqa: F811
     """Two snapshots for customer A: an old superseded one and the current one."""
     assert do_sync(env["ma"], world.engineer_a, devices(11, "a", 4)).state == "completed"
     gens = DatasetGeneration.objects.filter(customer=world.customer_a, dataset="vsa_assets").order_by("created_at")
@@ -26,7 +26,7 @@ def _old_and_current(world, env):
     return old, current
 
 
-def test_prune_removes_old_snapshot_telemetry_keeps_current(world, env):
+def test_prune_removes_old_snapshot_telemetry_keeps_current(world, env):  # noqa: F811
     old, current = _old_and_current(world, env)
     assert AssetObservation.objects.filter(generation=old).exists()
     result = retention.run_retention()
@@ -39,7 +39,7 @@ def test_prune_removes_old_snapshot_telemetry_keeps_current(world, env):
     assert current.pruned_at is None
 
 
-def test_pinned_snapshot_is_not_pruned(world, env):
+def test_pinned_snapshot_is_not_pruned(world, env):  # noqa: F811
     from apps.reporting.models import ReportRun
 
     old, _ = _old_and_current(world, env)
@@ -55,7 +55,7 @@ def test_pinned_snapshot_is_not_pruned(world, env):
     assert old.pruned_at is None and AssetObservation.objects.filter(generation=old).exists()
 
 
-def test_retention_zero_keeps_everything(world, env):
+def test_retention_zero_keeps_everything(world, env):  # noqa: F811
     old, _ = _old_and_current(world, env)
     RetentionPolicy.objects.update_or_create(id=1, defaults={"generation_retention_days": 0})
     assert retention.run_retention()["pruned"] == 0
@@ -63,8 +63,8 @@ def test_retention_zero_keeps_everything(world, env):
     assert old.pruned_at is None and AssetObservation.objects.filter(generation=old).exists()
 
 
-def test_pruned_snapshot_is_dropped_from_trends(world, env):
-    old, _ = _old_and_current(world, env)
+def test_pruned_snapshot_is_dropped_from_trends(world, env):  # noqa: F811
+    _old_and_current(world, env)
     before = (
         world.client(world.engineer_a).get(f"/api/v1/customers/{world.customer_a.id}/trends/", {"days": 365}).json()
     )
@@ -73,7 +73,7 @@ def test_pruned_snapshot_is_dropped_from_trends(world, env):
     assert len(after["points"]) == len(before["points"]) - 1
 
 
-def test_retention_setting_is_super_admin_only_and_audited(world, env):
+def test_retention_setting_is_super_admin_only_and_audited(world, env):  # noqa: F811
     url = "/api/v1/retention/"
     assert world.client(world.engineer_a).get(url).status_code in (403, 404)
     admin = world.client(world.super_admin)
