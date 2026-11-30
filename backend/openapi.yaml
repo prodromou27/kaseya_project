@@ -6380,6 +6380,61 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedReportRunList'
           description: ''
+  /api/v1/retention/:
+    get:
+      operationId: retention_list
+      description: 'RET-01: how long old dataset snapshots keep their per-device telemetry
+        (super admin).'
+      tags:
+      - retention
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Retention'
+          description: ''
+    post:
+      operationId: retention_create
+      description: 'RET-01: how long old dataset snapshots keep their per-device telemetry
+        (super admin).'
+      tags:
+      - retention
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Retention'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Retention'
+          description: ''
+  /api/v1/retention/run/:
+    post:
+      operationId: retention_run_create
+      description: Prune now (also runs daily on a schedule).
+      tags:
+      - retention
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/roles/:
     get:
       operationId: roles_list
@@ -10939,6 +10994,38 @@ components:
         * `skipped` - Skipped
         * `cancelled` - Cancelled
         * `not_run` - Not run
+    Retention:
+      type: object
+      properties:
+        generation_retention_days:
+          type: integer
+          maximum: 3650
+          minimum: 0
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_by:
+          type: string
+          nullable: true
+          readOnly: true
+        last_run_at:
+          type: string
+          format: date-time
+          readOnly: true
+        last_pruned_count:
+          type: integer
+          readOnly: true
+        prunable_now:
+          type: integer
+          readOnly: true
+      required:
+      - generation_retention_days
+      - last_pruned_count
+      - last_run_at
+      - prunable_now
+      - updated_at
+      - updated_by
     Review:
       type: object
       properties:

@@ -184,6 +184,9 @@ class DatasetGeneration(models.Model):
     validation_hash = models.CharField(max_length=64, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     published_at = models.DateTimeField(null=True, blank=True)
+    # RET-01: set when the bulk per-device telemetry of this old snapshot was pruned by retention. The lightweight
+    # generation row is kept; pruned snapshots are excluded from history/trends.
+    pruned_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -343,3 +346,30 @@ class ConnectorHost(models.Model):
 
     def __str__(self) -> str:
         return f"{self.provider}: {self.hostname}"
+
+
+class RetentionPolicy(models.Model):
+    """RET-01: how long old dataset snapshots keep their per-device telemetry. A single row (super admin edits it).
+
+    0 means keep everything (never prune). A background job prunes snapshots older than this, never the current one
+    and never one a report pinned.
+    """
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    generation_retention_days = models.PositiveIntegerField(default=90)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    last_pruned_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(id=1), name="integrations_retention_singleton")]
+
+    def __str__(self) -> str:
+        return f"retention {self.generation_retention_days}d"
+
+    @classmethod
+    def get(cls) -> RetentionPolicy:
+        return cls.objects.get_or_create(id=1)[0]

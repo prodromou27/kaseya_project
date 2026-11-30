@@ -32,6 +32,7 @@ def trend_points(customer_id: Any, days: int) -> dict[str, Any]:
             state__in=["published", "superseded"],
             published_at__gte=since,
             mapping__mapping_status="approved",
+            pruned_at__isnull=True,  # RET-01: a pruned old snapshot has no per-device detail to chart
         )
         .select_related("integration_instance")
         .order_by("published_at")[: MAX_POINTS * 4]

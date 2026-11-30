@@ -249,6 +249,12 @@ CELERY_BEAT_SCHEDULE["vsa-application-catalog"] = {
     "schedule": 24 * 3600.0,
 }
 CELERY_TASK_ROUTES["apps.software.tasks.update_vsa_catalog"] = {"queue": "maintenance"}
+# RET-01: prune the bulk telemetry of old snapshots past the admin-configured retention window (daily).
+CELERY_BEAT_SCHEDULE["prune-old-snapshots"] = {
+    "task": "apps.integrations.tasks.prune_old_snapshots",
+    "schedule": 24 * 3600.0,
+}
+CELERY_TASK_ROUTES["apps.integrations.tasks.prune_old_snapshots"] = {"queue": "maintenance"}
 CELERY_TASK_ROUTES["apps.customfields.tasks.*"] = {"queue": "sync_vsa"}
 SYNC_MAX_DROP_RATIO = float(env_str("SYNC_MAX_DROP_RATIO", "0.5"))
 # Approving a source mapping creates a sync schedule with this interval (editable under Admin -> Sync schedules).

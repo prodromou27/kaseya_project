@@ -24,3 +24,14 @@ def run_sync(run_id: str) -> str:
         # Rate limited / vendor unavailable: resume from the checkpoint later (bounded by MAX_ATTEMPTS).
         run_sync.apply_async((run_id,), countdown=min(300 * run.attempts, 1800))
     return run.state
+
+
+@shared_task(name="apps.integrations.tasks.prune_old_snapshots", acks_late=True, max_retries=0)
+def prune_old_snapshots() -> dict[str, int]:
+    """RET-01: delete the per-device telemetry of snapshots past the configured retention window."""
+    from . import retention
+
+    result = retention.run_retention()
+    if result["pruned"]:
+        logger.info("retention_pruned", extra=result)
+    return result

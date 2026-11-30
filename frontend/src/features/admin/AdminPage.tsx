@@ -20,6 +20,7 @@ import { CredentialForm, credentialLabel, useProviders } from "./CredentialForm"
 import { EditIntegrationForm } from "./EditIntegrationForm";
 import { LifecycleCatalogPanel } from "./LifecycleCatalogPanel";
 import { SystemStatusPanel } from "./SystemStatusPanel";
+import { RetentionPanel } from "./RetentionPanel";
 import { ScriptCollectorsPanel } from "./ScriptCollectorsPanel";
 import { mappingColumns } from "../customers/MappingsPanel";
 
@@ -402,8 +403,9 @@ export function AdminPage() {
     { id: "people", label: "People & access", hint: "Portal users and their roles.", tabs: [
       { id: "users", label: "Users", content: <UsersPanel /> },
     ] },
-    { id: "monitoring", label: "Monitoring", hint: "Live system health and the audit trail.", tabs: [
+    { id: "monitoring", label: "Monitoring & data", hint: "System health, data retention and the audit trail.", tabs: [
       { id: "status", label: "System status", content: <SystemStatusPanel /> },
+      { id: "retention", label: "Data retention", content: <RetentionPanel /> },
       { id: "audit", label: "Audit log", content: <AuditTable path="/audit-events/" caption="System audit events" /> },
     ] },
   ];

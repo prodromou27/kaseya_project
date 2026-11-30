@@ -1,5 +1,10 @@
 # Changelog
 
+## RET-01 - 2026-11-30 - data retention
+
+- **Settings -> Monitoring & data -> Data retention**: a super admin sets how long old inventory snapshots keep their full per-device detail (default 90 days; 0 = keep everything). A daily job removes the device observations of snapshots older than the window to save space; the snapshot and its summary stay, and the **current** snapshot and any snapshot a report pinned are never touched. History and trends older than the window disappear. "Prune now" runs it on demand.
+- Pruned snapshots are excluded from history/trends. Deletion is PROTECT-safe across observations, software, compliance, patch and OS-update rows. New endpoint `/retention/` (super admin, audited); migration `0017`; Celery beat task `prune_old_snapshots`.
+
 ## 2026-11-30 - simpler Settings
 
 - Settings grouped into four areas — **Connections & sync**, **Catalogs**, **People & access**, **Monitoring** — instead of one long row of ten tabs. Each area shows its own sub-tabs with a one-line description. Deep links (`?tab=…`) and every panel are unchanged.

@@ -810,3 +810,74 @@ class ConnectorHostViewSet(
             metadata={"provider": instance.provider, "hostname": instance.hostname},
         )
         instance.delete()
+
+
+class RetentionSerializer(serializers.Serializer):
+    generation_retention_days = serializers.IntegerField(min_value=0, max_value=3650)
+    updated_at = serializers.DateTimeField(read_only=True)
+    updated_by = serializers.SerializerMethodField()
+    last_run_at = serializers.DateTimeField(read_only=True)
+    last_pruned_count = serializers.IntegerField(read_only=True)
+    prunable_now = serializers.SerializerMethodField()
+
+    def get_updated_by(self, obj: Any) -> str | None:
+        return obj.updated_by.email if obj.updated_by else None
+
+    def get_prunable_now(self, obj: Any) -> int:
+        from . import retention
+
+        return retention.prunable_generations(obj.generation_retention_days).count()
+
+
+class RetentionView(viewsets.ViewSet):
+    """RET-01: how long old dataset snapshots keep their per-device telemetry (super admin)."""
+
+    permission_classes = [IsSystemAdmin]
+
+    @extend_schema(responses={200: RetentionSerializer})
+    def list(self, request: Request) -> Response:
+        from .models import RetentionPolicy
+
+        return Response(RetentionSerializer(RetentionPolicy.get()).data)
+
+    @extend_schema(request=RetentionSerializer, responses={200: RetentionSerializer})
+    def create(self, request: Request) -> Response:
+        from .models import RetentionPolicy
+
+        policy = RetentionPolicy.get()
+        data = RetentionSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        before = policy.generation_retention_days
+        policy.generation_retention_days = data.validated_data["generation_retention_days"]
+        policy.updated_by = request.user
+        policy.save(update_fields=["generation_retention_days", "updated_by", "updated_at"])
+        record_event(
+            action="retention.updated",
+            outcome="success",
+            actor=request.user,
+            target_type="retention_policy",
+            target_id="1",
+            request=request,
+            metadata={"before_days": before, "after_days": policy.generation_retention_days},
+        )
+        return Response(RetentionSerializer(policy).data)
+
+    @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=["post"], url_path="run")
+    def run(self, request: Request) -> Response:
+        """Prune now (also runs daily on a schedule)."""
+        from . import retention
+
+        result = retention.run_retention()
+        record_event(
+            action="retention.pruned",
+            outcome="success",
+            actor=request.user,
+            target_type="retention_policy",
+            target_id="1",
+            request=request,
+            metadata=result,
+        )
+        from .models import RetentionPolicy
+
+        return Response({**result, **RetentionSerializer(RetentionPolicy.get()).data})
