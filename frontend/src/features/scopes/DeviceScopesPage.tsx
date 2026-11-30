@@ -21,7 +21,7 @@ type Facets = { tag?: string[]; sites?: SiteFacet[]; groups?: GroupFacet[] };
 const STATUS_TONE: Record<string, Tone> = { Failed: "bad", Pending: "warn", "Up to date": "good", "Not reported": "neutral" };
 const STATUS_HINT: Record<string, string> = {
   Failed: "patch failure alert",
-  Pending: "updates waiting",
+  Pending: "approved updates waiting",
   "Up to date": "nothing pending",
   "Not reported": "no update data",
 };
@@ -98,8 +98,13 @@ function PatchStatus({ customer, scope }: { customer: Customer; scope: DeviceSco
             </div>
           ) : null}
           <p className="text-sm text-slate-700">
-            <strong className="tabular-nums">{s.updates_pending}</strong> OS updates pending (<strong className="tabular-nums">{s.pending_critical}</strong> critical) ·{" "}
+            <strong className="tabular-nums">{s.updates_pending}</strong> approved OS updates pending (<strong className="tabular-nums">{s.pending_critical}</strong> critical) ·{" "}
             <strong className="tabular-nums">{s.patch_failures}</strong> patch failures · <strong className="tabular-nums">{s.third_party_outdated}</strong> outdated third-party programs
+            {s.updates_optional ? <> · <strong className="tabular-nums">{s.updates_optional}</strong> optional OS updates</> : null}
+          </p>
+          <p className="text-xs text-slate-500">
+            Pending = OS updates the device&apos;s patch policy approves (Critical and Important when unknown) are waiting.
+            Optional updates and outdated third-party programs are shown but do not make a device Pending.
           </p>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             <Link className="text-sky-800 underline" to={`/assets?${q}`}>Open the devices</Link>

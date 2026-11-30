@@ -121,3 +121,29 @@ def test_pdf_renders_and_templates_offer_scope_filters(world, synced, django_cap
         f"/api/v1/customers/{world.customer_a.id}/reports/", {"report_type": "patch_status", "format": "csv"}
     )
     assert resp.status_code == 404
+
+
+def test_only_policy_approved_updates_make_a_device_pending(world, vsa, django_capture_on_commit_callbacks):  # noqa: F811
+    from apps.patching.patch_report import approved_severities
+
+    _, mapping = vsa
+    data = [
+        device(1, available=[upd("5099101", "Unspecified"), upd("5099102", "Moderate")]),  # optional only
+        device(2, available=[upd("5099103", "Critical")]),
+    ]
+    r = run(mapping, world.engineer_a, FixtureVsaTransport(data))
+    assert r.state == "completed", r.error_code
+    header, rows = _csv(world, django_capture_on_commit_callbacks)
+    col = {name: i for i, name in enumerate(header)}
+    by_host = {r[col["hostname"]]: r for r in rows}
+    assert by_host["PC1"][col["patch_status"]] == "Up to date"
+    assert (by_host["PC1"][col["os_updates_pending"]], by_host["PC1"][col["os_updates_optional"]]) == ("0", "2")
+    assert by_host["PC2"][col["patch_status"]] == "Pending"
+    # The policy's approve rules decide (documented OsRules shape).
+    rules = [
+        {"Field": "SEVERITY", "Operator": "CONTAINS", "Severity": "CRITICAL", "Action": "APPROVE_AND_INSTALL"},
+        {"Field": "SEVERITY", "Operator": "CONTAINS", "Severity": "OPTIONAL", "Action": "SKIP_AND_REVIEW"},
+    ]
+    assert approved_severities(rules) == {"critical"}
+    assert approved_severities([]) == {"critical", "important"}
+    assert approved_severities([{**rules[1], "Action": "APPROVE_AND_INSTALL"}]) == {"*"}

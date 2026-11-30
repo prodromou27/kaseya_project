@@ -4,8 +4,11 @@ One row per device: OS updates installed and pending (by severity), OS and third
 third-party software, the assigned patch policy and an overall status:
 
 * **Failed** - at least one OS or third-party patch failure alert (VSA X notification) in the snapshot;
-* **Pending** - no failure, but OS updates available or outdated third-party software;
-* **Up to date** - OS update data was collected and nothing is pending or failed;
+* **Pending** - no failure, but OS updates the device's patch policy approves are available (the policy's
+  ``APPROVE...`` severity rules; Critical and Important when the policy is unknown);
+* **Up to date** - OS update data was collected and no approved update is pending or failed. Optional updates the
+  policy skips (drivers, optional, feature updates) and outdated third-party programs (portal catalog) are counted in
+  their own columns but do not make a device Pending.
 * **Not reported** - OS update data was not collected for the device (never counted as up to date).
 
 Extra parts (Excel sheets, PDF sections): the scope, a summary by status, per-site and per-group totals, and the detail
@@ -35,6 +38,7 @@ COLUMNS = (
     "os_updates_pending",
     "pending_critical",
     "pending_important",
+    "os_updates_optional",
     "os_patch_failures",
     "third_party_outdated",
     "third_party_failures",
@@ -58,6 +62,25 @@ PDF_COLUMNS = (
     "last_failure_utc",
 )
 STATUSES = ("Failed", "Pending", "Up to date", "Not reported")
+DEFAULT_APPROVED = frozenset({"critical", "important"})
+
+
+def approved_severities(os_rules: Any) -> frozenset[str]:
+    """Severities a VSA X patch policy installs: ``OsRules`` with ``Field=SEVERITY`` and an ``APPROVE...`` action
+    (documented example: CRITICAL/IMPORTANT -> APPROVE_AND_INSTALL, OPTIONAL -> SKIP_AND_REVIEW). ``OPTIONAL``
+    approved means every severity. No usable rule -> Critical and Important."""
+    found = {
+        str(r.get("Severity") or "").casefold()
+        for r in os_rules or []
+        if isinstance(r, dict)
+        and str(r.get("Field") or "").upper() == "SEVERITY"
+        and str(r.get("Action") or "").upper().startswith("APPROVE")
+    } - {""}
+    if "optional" in found:
+        return frozenset({"*"})
+    return frozenset(found) or DEFAULT_APPROVED
+
+
 _STATUS_COL = COLUMNS.index("patch_status")
 
 
@@ -80,13 +103,14 @@ def rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any]) -> list[l
     from apps.software.models import ComplianceResult
 
     from . import failures
-    from .models import AppliedPolicyObservation, DeviceOsUpdate, PatchObservation, UpdateStatus
+    from .models import AppliedPolicyObservation, DeviceOsUpdate, PatchObservation, PatchPolicyDefinition, UpdateStatus
 
     scope = _scope(customer, filters, pins)
     ids = scope.values("id")
     obs = list(
         scope.values(
             "id",
+            "generation_id",
             "asset_id",
             "asset__external_id",
             "hostname",
@@ -136,6 +160,18 @@ def rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any]) -> list[l
         .values_list("installation__observation_id")
         .annotate(n=Count("id"))
     )
+    rules = {
+        (gen, pid): approved_severities(r)
+        for gen, pid, r in PatchPolicyDefinition.objects.filter(
+            generation_id__in={o["generation_id"] for o in obs}, status="collected"
+        ).values_list("generation_id", "policy_id", "os_rules")
+    }
+    approved = {
+        oid: rules.get((gen, pid), DEFAULT_APPROVED) if state == "assigned" else DEFAULT_APPROVED
+        for oid, gen, pid, state in AppliedPolicyObservation.objects.filter(observation_id__in=ids).values_list(
+            "observation_id", "generation_id", "patch_policy_id", "patch_state"
+        )
+    }
     policy = {
         oid: (
             name if state == "assigned" else {"explicit_none": "No policy", "not_reported": "No policy"}.get(state, "")
@@ -151,10 +187,12 @@ def rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any]) -> list[l
         oid = o["id"]
         c, sev, f = counts.get(oid, Counter()), pending_sev.get(oid, Counter()), fails.get(oid, Counter())
         collected = read.get(oid) in (UpdateStatus.COLLECTED, UpdateStatus.CARRIED_FORWARD)
-        pending, tp_outdated = c["available"], outdated.get(oid, 0)
+        allowed = approved.get(oid, DEFAULT_APPROVED)
+        pending = c["available"] if "*" in allowed else sum(n for s, n in sev.items() if s in allowed)
+        optional, tp_outdated = c["available"] - pending, outdated.get(oid, 0)
         if f["os"] or f["third_party"]:
             status = "Failed"
-        elif pending or tp_outdated:
+        elif pending:
             status = "Pending"
         elif collected:
             status = "Up to date"
@@ -180,6 +218,7 @@ def rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any]) -> list[l
                 pending,
                 sev["critical"],
                 sev["important"],
+                optional,
                 f["os"],
                 tp_outdated,
                 f["third_party"],

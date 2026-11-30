@@ -17,9 +17,10 @@ export function PatchReport({ customer }: { customer: Customer }) {
       <div>
         <h2 className="text-sm font-semibold text-slate-900">Patch status report</h2>
         <p className="mt-1 text-sm text-slate-600">
-          One row per device with OS updates installed and pending (Critical, Important), OS and third-party patch failures,
-          outdated third-party software, the patch policy and an overall status: <strong>Failed</strong>,{" "}
-          <strong>Pending</strong>, <strong>Up to date</strong> or <strong>Not reported</strong>. The report starts with the
+          One row per device with OS updates installed and pending (Critical, Important, optional), OS and third-party patch
+          failures, outdated third-party software, the patch policy and an overall status: <strong>Failed</strong>,{" "}
+          <strong>Pending</strong> (updates the patch policy approves are waiting), <strong>Up to date</strong> or{" "}
+          <strong>Not reported</strong>. Optional updates and outdated third-party programs do not make a device Pending. The report starts with the
           scope, a summary by status and totals per site and group; <strong>Excel</strong> also lists every pending update,
           installed update and patch failure, <strong>PDF</strong> the failures.
         </p>

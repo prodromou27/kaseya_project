@@ -178,6 +178,7 @@ class CustomerDeviceScopeViewSet(
                 "by_status": {s: status[s] for s in patch_report.STATUSES},
                 "compliance_pct": round(100 * status["Up to date"] / known) if known else None,
                 "updates_pending": sum(r[col["os_updates_pending"]] for r in rows),
+                "updates_optional": sum(r[col["os_updates_optional"]] for r in rows),
                 "pending_critical": sum(r[col["pending_critical"]] for r in rows),
                 "patch_failures": sum(r[col["os_patch_failures"]] + r[col["third_party_failures"]] for r in rows),
                 "third_party_outdated": sum(r[col["third_party_outdated"]] for r in rows),

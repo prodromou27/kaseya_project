@@ -1,5 +1,11 @@
 # Changelog
 
+## PRP-02 - 2026-11-30 - patch status follows the patch policy
+
+- **Pending** now means: OS updates that the device's VSA X patch policy approves are waiting (the policy's `OsRules` with `Field=SEVERITY` and an `APPROVE...` action; Critical and Important when the policy is unknown). Before, any available update - drivers, optional and feature updates included - or any program the portal catalog considers outdated made a device Pending, so almost every device was Pending.
+- Optional OS updates (new column `os_updates_optional`) and outdated third-party programs are still reported, but no longer change the status. Applies to the patch status report, Device scopes and the scope patch status.
+- `manage.py patch_status_check --customer CODE [--scope NAME] [--probe-scopes]` explains the counts (why each device has its status, top pending updates and outdated programs, failure patterns) and tests the VSA X scope import.
+
 ## SCP-02 - 2026-11-30 - VSA X device scopes imported with their exact devices
 
 - The VSA X API does document scopes (https://api.vsax.net/#scopes): `GET /api/v3/scopes`, `/scopes/{id}` (rules) and `GET /api/v3/devices?scopeId=` ("devices only from the specified Scope"). SCP-01 wrongly assumed there was no API.

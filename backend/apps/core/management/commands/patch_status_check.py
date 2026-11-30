@@ -59,15 +59,18 @@ class Command(BaseCommand):
                     "Failed: " + " + ".join(k.replace("_patch_failures", "").replace("_failures", "") for k in kinds)
                 ] += 1
             elif r[col["patch_status"]] == "Pending":
-                os_p, tp = r[col["os_updates_pending"]], r[col["third_party_outdated"]]
-                crit = r[col["pending_critical"]] + r[col["pending_important"]]
-                if os_p and tp:
-                    why["Pending: OS updates AND outdated third-party"] += 1
-                elif os_p:
-                    level = "incl. critical/important" if crit else "none critical/important"
-                    why[f"Pending: OS updates only ({level})"] += 1
-                else:
-                    why["Pending: outdated third-party software only (no OS update pending)"] += 1
+                level = "incl. critical" if r[col["pending_critical"]] else "no critical"
+                why[f"Pending: approved OS updates waiting ({level})"] += 1
+            elif r[col["patch_status"]] == "Up to date":
+                extra = [
+                    label
+                    for key, label in (
+                        ("os_updates_optional", "optional OS updates"),
+                        ("third_party_outdated", "outdated third-party"),
+                    )
+                    if r[col[key]]
+                ]
+                why["Up to date" + (f" (but {' and '.join(extra)}, not counted)" if extra else "")] += 1
         out("\nWhy:")
         for reason, n in why.most_common():
             out(f"  {n:>5}  {reason}")

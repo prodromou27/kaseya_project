@@ -521,8 +521,8 @@ third-party patch failures, outdated third-party software, its patch policy and 
 | Status | Meaning |
 |---|---|
 | Failed | at least one OS or third-party patch failure alert |
-| Pending | no failure, but OS updates available or outdated third-party software |
-| Up to date | OS update data collected and nothing pending or failed |
+| Pending | no failure, but OS updates the device's patch policy approves are waiting (the policy's approve rules by severity; Critical and Important when the policy is not known) |
+| Up to date | OS update data collected and no approved update pending or failed - optional updates (drivers, optional, feature) and outdated third-party programs are listed in their own columns but do not count |
 | Not reported | OS update data was not collected for the device - never counted as up to date |
 
 The report starts with the scope, a summary by status and totals per site and per group (with a compliance %). The

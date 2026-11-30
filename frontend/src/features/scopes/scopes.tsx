@@ -18,7 +18,7 @@ export type DeviceScope = {
 export type ScopePatchStatus = {
   scope: string; devices: number;
   by_status: Record<"Failed" | "Pending" | "Up to date" | "Not reported", number>;
-  compliance_pct: number | null; updates_pending: number; pending_critical: number; patch_failures: number; third_party_outdated: number;
+  compliance_pct: number | null; updates_pending: number; updates_optional?: number; pending_critical: number; patch_failures: number; third_party_outdated: number;
   attention: { hostname: string; status: string; pending: number; critical: number; failures: number; patch_policy: string }[];
 };
 
