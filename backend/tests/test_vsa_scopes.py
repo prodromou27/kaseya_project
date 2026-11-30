@@ -71,3 +71,15 @@ def test_scopes_removed_in_vsa_disappear_on_next_sync(world, demo, monkeypatch):
     assert sync.execute(str(run.id)).state == "completed"
     assert "_Ring0" not in scopes(world)
     assert not DeviceScope.objects.filter(name="_Ring0", source="vsa").exists()
+
+
+def test_patch_status_check_explains_counts(world, demo):  # noqa: F811
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    out = StringIO()
+    call_command("patch_status_check", customer=world.customer_a.code, scope="_Ring0", probe_scopes=True, stdout=out)
+    text = out.getvalue()
+    assert "Patch status of" in text and ": 8 devices" in text
+    assert "imported VSA X scopes:" in text and "_Ring0: 8 devices of this customer" in text

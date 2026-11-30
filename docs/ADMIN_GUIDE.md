@@ -56,6 +56,12 @@ Government/CYTA and other restricted customers require specific approval, potent
 with the customer's organisation filter). The token needs read access to scopes. Lower the budget if the device
 endpoint's 3600 requests/hour limit is tight; set it to 0 to stop refreshing members.
 
+**Checking patch status and scope import.** `python manage.py patch_status_check --customer CODE [--scope NAME]
+[--probe-scopes]` explains why devices are Failed / Pending / Up to date / Not reported (the pending OS updates,
+outdated third-party programs and failure messages behind the counts) and whether VSA X scopes were imported;
+`--probe-scopes` makes read-only GET calls to test the scope import. Only counts, titles and redacted messages are
+printed.
+
 If a connector reports unauthorized or TLS failures: suspend only that integration, preserve last published data, and show stale status. Do not disable TLS verification.
 
 ## 5. IT Glue integration
