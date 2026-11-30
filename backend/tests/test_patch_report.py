@@ -106,6 +106,7 @@ def test_pdf_renders_and_templates_offer_scope_filters(world, synced, django_cap
     assert download(world, world.engineer_a, run_["id"]).startswith(b"%PDF")
     templates = {t["key"]: t for t in world.client(world.engineer_a).get("/api/v1/report-templates/").json()}
     assert set(templates["patch_status"]["filters"]) == {
+        "device_scope",
         "site",
         "group_id",
         "instance",

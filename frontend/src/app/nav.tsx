@@ -46,7 +46,8 @@ export const NAV_GROUPS: { label: string; items: NavItem[]; folded?: boolean }[]
   ] },
   { label: "Patching & software", folded: true, items: [
     { to: "/windows-updates", label: "Windows updates", icon: I.updates }, { to: "/software", label: "Software", icon: I.software },
-    { to: "/patch-policies", label: "Patch policies", icon: I.policy }, { to: "/servers", label: "Servers & owners", icon: I.server },
+    { to: "/patch-policies", label: "Patch policies", icon: I.policy },
+    { to: "/device-scopes", label: "Device scopes", icon: I.devices }, { to: "/servers", label: "Servers & owners", icon: I.server },
     { to: "/lifecycle", label: "Lifecycle", icon: I.lifecycle }, { to: "/compliance", label: "Compliance", icon: I.compliance },
   ] },
   { label: "Inventory & network", folded: true, items: [

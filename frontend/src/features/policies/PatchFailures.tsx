@@ -12,6 +12,7 @@ import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { SavedViewChips, SavedViews } from "../inventory/SavedViews";
 import { ExportButton } from "../reports/ExportButton";
+import { DeviceScopeSelect } from "../scopes/scopes";
 
 type Kind = "os" | "third_party";
 type FailureRow = {
@@ -31,7 +32,7 @@ type FailureSummary = {
 
 export const KIND_LABEL: Record<Kind, string> = { os: "OS", third_party: "Third-party" };
 const KIND_TONE: Record<Kind, "info" | "warn"> = { os: "info", third_party: "warn" };
-const FILTER_DEFAULTS = { kind: "", q: "", days: "", policy: "", sv: "" };
+const FILTER_DEFAULTS = { kind: "", q: "", days: "", policy: "", device_scope: "", sv: "" };
 
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
@@ -49,19 +50,20 @@ export function PatchFailures({ customer }: { customer: Customer }) {
   const kind = filters.kind === "os" || filters.kind === "third_party" ? filters.kind : "";
   const q = useDebouncedValue(filters.q);
   const summary = useQuery({
-    queryKey: ["patch-failures", customer.id, "summary", filters.days],
-    queryFn: ({ signal }) => api.get<FailureSummary>(`/customers/${customer.id}/patch-failures/summary/`, filters.days ? { days: filters.days } : undefined, signal),
+    queryKey: ["patch-failures", customer.id, "summary", filters.days, filters.device_scope],
+    queryFn: ({ signal }) => api.get<FailureSummary>(`/customers/${customer.id}/patch-failures/summary/`,
+      Object.fromEntries(Object.entries({ days: filters.days, device_scope: filters.device_scope }).filter(([, v]) => v)), signal),
   });
   const windowDays = summary.data?.window_days ?? 14;
   const days = filters.days || String(windowDays);
-  const params = { kind, q, days, policy: filters.policy };
+  const params = { kind, q, days, policy: filters.policy, device_scope: filters.device_scope };
   const list = useQuery({
     queryKey: ["patch-failures", customer.id, params, page],
     queryFn: ({ signal }) => api.get<Paginated<FailureRow>>(`/customers/${customer.id}/patch-failures/`, { ...params, page }, signal),
     placeholderData: (prev) => prev,
   });
   const set = (next: Partial<typeof FILTER_DEFAULTS>) => update({ ...next, sv: "" });
-  const loadView = (f: Record<string, string>, _layout: unknown, id: string) => update({ kind: "", q: "", days: "", policy: "", ...f, sv: id });
+  const loadView = (f: Record<string, string>, _layout: unknown, id: string) => update({ kind: "", q: "", days: "", policy: "", device_scope: "", ...f, sv: id });
   const dayOptions = Array.from(new Set([1, 7, windowDays])).filter((d) => d <= windowDays);
 
   return (
@@ -150,6 +152,7 @@ export function PatchFailures({ customer }: { customer: Customer }) {
             ))}
           </div>
           <Field label="Search messages">{(id) => <input id={id} className="input w-64" type="search" maxLength={100} value={filters.q} placeholder="e.g. KB5034441, Chrome, 0x80070643" onChange={(e) => set({ q: e.target.value })} />}</Field>
+          <Field label="Device scope">{(id) => <DeviceScopeSelect id={id} customer={customer} value={filters.device_scope} onChange={(device_scope) => set({ device_scope })} />}</Field>
           <Field label="Patch policy">{(id) => (
             <select id={id} className="input max-w-56" value={filters.policy} onChange={(e) => set({ policy: e.target.value })}>
               <option value="">All policies</option>
@@ -157,14 +160,14 @@ export function PatchFailures({ customer }: { customer: Customer }) {
               <option value="__none__">No policy / not collected</option>
             </select>
           )}</Field>
-          <button type="button" className="btn-secondary" onClick={() => update({ kind: "", q: "", days: "", policy: "", sv: "" })}>Clear filters</button>
+          <button type="button" className="btn-secondary" onClick={() => update({ kind: "", q: "", days: "", policy: "", device_scope: "", sv: "" })}>Clear filters</button>
           {customer.my_capabilities.includes(CAP.export) ? (
             <ExportButton customer={customer} reportType="patch_failures" label="Export failures"
-              filters={Object.fromEntries(Object.entries({ kind, q: filters.q, days: filters.days, policy: filters.policy }).filter(([, v]) => v))} />
+              filters={Object.fromEntries(Object.entries({ kind, q: filters.q, days: filters.days, policy: filters.policy, device_scope: filters.device_scope }).filter(([, v]) => v))} />
           ) : null}
-          <Link className="text-xs text-sky-800 underline" to={`/assets?patch_failure=${kind || "any"}`}>Open these devices in Devices</Link>
+          <Link className="text-xs text-sky-800 underline" to={`/assets?patch_failure=${kind || "any"}${filters.device_scope ? `&device_scope=${filters.device_scope}` : ""}`}>Open these devices in Devices</Link>
         </div>
-        <SavedViews customer={customer} viewType="patch_failures" current={{ kind, q: filters.q, days: filters.days, policy: filters.policy }} selectedId={filters.sv} onLoad={loadView} />
+        <SavedViews customer={customer} viewType="patch_failures" current={{ kind, q: filters.q, days: filters.days, policy: filters.policy, device_scope: filters.device_scope }} selectedId={filters.sv} onLoad={loadView} />
       </section>
       <SavedViewChips customer={customer} viewType="patch_failures" selectedId={filters.sv} onApply={(v) => loadView(v.filters, {}, v.id)} onClear={() => update({ sv: "" }, false, false)} />
 

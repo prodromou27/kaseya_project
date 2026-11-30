@@ -289,12 +289,13 @@ VIEW_FILTERS: dict[str, dict[str, str]] = {
         "missing_updates": "str",
         "patch_policy": "str",
         "patch_failure": "str",
+        "device_scope": "uuid",
         "software_outdated": "bool_str",
         "offline_days": "str",
     },
     "software": {"state": "str", "product": "uuid", "search": "str", "asset": "uuid"},
     "os_updates": {"state": "str", "severity": "str", "kb": "str", "asset": "uuid"},
-    "patch_failures": {"kind": "str", "q": "str", "days": "str", "policy": "str"},
+    "patch_failures": {"kind": "str", "q": "str", "days": "str", "policy": "str", "device_scope": "uuid"},
 }
 
 

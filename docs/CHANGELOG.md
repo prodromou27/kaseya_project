@@ -1,5 +1,13 @@
 # Changelog
 
+## SCP-01 - 2026-11-30 - device scopes (e.g. _Ring0) with patch status
+
+- **Patching & software -> Device scopes**: re-create a VSA X device scope (VSA X has no API for scopes) with the same sections - **Tags** (any / match all), **System type** (Windows, Windows workstation, Windows server, Linux, Mac), **Name or description contains**, **Custom field rules** (any / match all; approved fields only) and **Context** (sites, agent groups). A live preview shows how many devices match. Scopes update themselves after every sync. Every filled-in section must match (VSA X does not document how sections combine).
+- Each scope shows its **patch status** now: devices Failed / Pending / Up to date / Not reported, compliance %, OS updates pending (critical), patch failures, outdated third-party programs and the devices that need attention, with links to the devices, the patch failures and the full patch report filtered by the scope.
+- **Device scope** filter on Devices (More filters, saved views, exports, "all matching" jobs), Patch policies -> Patch failures (list, charts, export, saved views), Patch report, and Reports (Patch status by device, Patch failures, device reports).
+- Engineers and administrators create and edit scopes; viewers use them. Create / edit / delete are audited.
+- API: `/customers/{id}/device-scopes/` (+ `preview/`, `{id}/patch-status/`), `device_scope` filter on assets, patch failures and reports (migration `inventory 0018`).
+
 ## PRP-01 - 2026-11-30 - full patch status report per device scope
 
 - **Patch policies -> Patch report**: pick a scope (whole customer, a site, a group; workstations, servers or both) and create **Patch status by device** in Excel, PDF or CSV. **Devices -> Patch report** does the same for whatever the device list is filtered to (any filter or saved view). Also under **Reports** (with site and group pickers) and schedulable with "Send this report regularly".

@@ -644,6 +644,7 @@ def _notification_rows(customer: Any, filters: dict[str, Any], pins: dict[str, A
 
 class PatchFailureFilters(serializers.Serializer):
     kind = serializers.ChoiceField(choices=["os", "third_party"], required=False)
+    device_scope = serializers.UUIDField(required=False)
     q = serializers.CharField(required=False, allow_blank=True, max_length=100)
     days = serializers.IntegerField(required=False, min_value=1, max_value=366)
     policy = serializers.CharField(required=False, allow_blank=True, max_length=255)
@@ -667,6 +668,8 @@ def _patch_failure_rows(customer: Any, filters: dict[str, Any], pins: dict[str, 
         qs = qs.filter(occurred_at__gte=timezone.now() - timedelta(days=filters["days"]))
     if filters.get("policy"):
         qs = qs.filter(asset_id__in=failures.assets_with_policy(customer.id, filters["policy"]))
+    if filters.get("device_scope"):
+        qs = qs.filter(asset_id__in=failures.assets_in_scope(customer.id, filters["device_scope"]))
     qs = qs.select_related("asset", "fetch__observation", "generation").order_by("-occurred_at", "id")
     rows = list(qs.iterator(chunk_size=2000))
     policies = failures.policy_by_asset(customer.id, list({n.asset_id for n in rows}))
@@ -1243,7 +1246,17 @@ REPORT_TYPES: dict[str, ReportType] = {
         main_name="Devices",
         extra={"pdf_columns": patch_report.PDF_COLUMNS},
         pin=_pin_software,
-        ui_filters=("site", "group_id", "instance", "role", "os", "patch_policy", "patch_failure", "missing_updates"),
+        ui_filters=(
+            "device_scope",
+            "site",
+            "group_id",
+            "instance",
+            "role",
+            "os",
+            "patch_policy",
+            "patch_failure",
+            "missing_updates",
+        ),
         limitations="Status per device: Failed = a patch failure alert; Pending = OS updates available or outdated "
         "third-party software; Up to date = update data collected and nothing pending; Not reported = OS update data "
         "not collected (never counted as up to date). Failures are VSA X notifications matched on their text and only "

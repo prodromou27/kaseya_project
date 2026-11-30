@@ -97,6 +97,8 @@ class AssetFilters(serializers.Serializer):
         max_length=255,
         help_text=f"Policy name, {NO_POLICY} (none or not reported) or {UNKNOWN_POLICY}.",
     )
+    # SCP-01: a portal device scope (mirror of a VSA X scope such as _Ring0) of this customer.
+    device_scope = serializers.UUIDField(required=False)
     # PFL-01: devices with patch-failure notifications (any / OS / third-party), or "none" (collected, no failures).
     patch_failure = serializers.ChoiceField(choices=["any", "os", "third_party", "none"], required=False)
     asset_ids = serializers.CharField(
@@ -138,6 +140,11 @@ class AssetFilters(serializers.Serializer):
                         {f"custom_field{sfx}": "Values of this field are not collected for this customer. Approve it."}
                     )
 
+        if scope_id := data.get("device_scope"):
+            from .models import DeviceScope
+
+            if not DeviceScope.objects.filter(customer=customer, pk=scope_id).exists():
+                raise serializers.ValidationError({"device_scope": "Device scope not found for this customer."})
         if selected := data.get("asset_ids"):
             ids = selected.split(",")
             if Asset.objects.filter(customer=customer, pk__in=ids).count() != len(ids):
@@ -147,6 +154,10 @@ class AssetFilters(serializers.Serializer):
 def filter_inventory(qs: QuerySet, filters: dict[str, Any], *, as_of: datetime | None = None) -> QuerySet:
     if selected := filters.get("asset_ids"):
         qs = qs.filter(asset_id__in=selected.split(","))
+    if scope_id := filters.get("device_scope"):
+        from . import scopes
+
+        qs = scopes.apply(qs, scope_id)
     search = filters.get("search", "").strip()
     if search:
         cond = Q(hostname__icontains=search) | Q(serial_number__icontains=search) | Q(asset__external_id=search)
@@ -242,16 +253,15 @@ def _software_and_patching(qs: QuerySet, filters: dict[str, Any]) -> QuerySet:
     return qs
 
 
-def _custom_field_condition(qs: QuerySet, filters: dict[str, Any], sfx: str = "") -> QuerySet:
-    """Devices by one custom field, using the values the latest sync stored for each observation.
+def custom_field_q(name: str, state: str = "missing", value: str = "") -> Any:
+    """Condition on one custom field, using the values the latest sync stored for each observation.
 
     "Empty" only counts devices whose custom fields were actually read (collected or carried forward); devices that were
-    not read are found with ``not_read`` and are never reported as empty.
+    not read are found with ``not_read`` and are never reported as empty. Combinable with ``&`` / ``|`` (SCP-01).
     """
     from .models import DeviceCustomField, DeviceDetailFetch
 
-    name = filters[f"custom_field{sfx}"].strip()
-    rows = DeviceCustomField.objects.filter(fetch__observation=OuterRef("pk"), name__iexact=name)
+    rows = DeviceCustomField.objects.filter(fetch__observation=OuterRef("pk"), name__iexact=name.strip())
     filled = Exists(rows.exclude(value__regex=r"^\s*$"))
     read = Exists(
         DeviceDetailFetch.objects.filter(
@@ -260,15 +270,22 @@ def _custom_field_condition(qs: QuerySet, filters: dict[str, Any], sfx: str = ""
             status__in=(DeviceDetailFetch.Status.COLLECTED, DeviceDetailFetch.Status.CARRIED_FORWARD),
         )
     )
-    value = filters.get(f"custom_field_value{sfx}", "").strip()
-    equal = Exists(rows.filter(value__iexact=value))
-    state = filters.get(f"custom_field_state{sfx}", "missing")
-    condition = {
+    equal = Exists(rows.filter(value__iexact=value.strip()))
+    return {
         "missing": read & ~filled,
         "set": filled,
         "equals": equal,
         "not_equals": filled & ~equal,
         "missing_or_equals": read & (~filled | equal),
         "not_read": ~read,
-    }[state]
-    return qs.filter(condition)
+    }[state or "missing"]
+
+
+def _custom_field_condition(qs: QuerySet, filters: dict[str, Any], sfx: str = "") -> QuerySet:
+    return qs.filter(
+        custom_field_q(
+            filters[f"custom_field{sfx}"],
+            filters.get(f"custom_field_state{sfx}", "missing"),
+            filters.get(f"custom_field_value{sfx}", ""),
+        )
+    )

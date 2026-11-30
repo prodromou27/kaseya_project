@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 
+from django.conf import settings
 from django.db import models
 
 
@@ -581,3 +582,31 @@ class ScopeCustomField(models.Model):
 
     def __str__(self) -> str:
         return f"{self.scope_type}:{self.scope_external_id}:{self.name}"
+
+
+class DeviceScope(models.Model):
+    """SCP-01: a named, self-updating device set that mirrors a VSA X device scope (e.g. ``_Ring0``).
+
+    VSA X does not expose its scopes through the API, so the rule is re-created here with the same building blocks as
+    the VSA scope editor (tags, system type, name/description contains, custom field rules, sites and groups) and is
+    evaluated against the current inventory every time it is used.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT, related_name="device_scopes")
+    name = models.CharField(max_length=120)
+    description = models.CharField(max_length=500, blank=True)
+    criteria = models.JSONField(default=dict)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["customer", "name"], name="inventory_device_scope_name_unique")]
+
+    def __str__(self) -> str:
+        return self.name

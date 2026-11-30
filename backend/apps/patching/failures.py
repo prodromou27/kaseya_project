@@ -55,7 +55,14 @@ def failure_q(kind: str = "") -> Q:
 
 
 def failures(
-    customer_id: Any, *, kind: str = "", q: str = "", days: int | None = None, asset: Any = None, policy: str = ""
+    customer_id: Any,
+    *,
+    kind: str = "",
+    q: str = "",
+    days: int | None = None,
+    asset: Any = None,
+    policy: str = "",
+    device_scope: Any = None,
 ) -> QuerySet[Any]:
     """Patch-failure notifications of the customer's current snapshot (customer-scoped)."""
     from apps.inventory.models import DeviceNotification
@@ -72,7 +79,21 @@ def failures(
         qs = qs.filter(asset_id=asset)
     if policy:
         qs = qs.filter(asset_id__in=assets_with_policy(customer_id, policy))
+    if device_scope:
+        qs = qs.filter(asset_id__in=assets_in_scope(customer_id, device_scope))
     return qs
+
+
+def assets_in_scope(customer_id: Any, scope_id: Any) -> QuerySet[Any]:
+    """SCP-01: the devices of a customer's device scope (current inventory)."""
+    from apps.inventory import scopes
+    from apps.inventory.models import DeviceScope
+    from apps.inventory.queries import current_observations
+
+    scope = DeviceScope.objects.filter(customer_id=customer_id, pk=scope_id).first()
+    if scope is None:
+        return current_observations(customer_id).none().values("asset_id")
+    return scopes.filter_by_criteria(current_observations(customer_id), scope.criteria).values("asset_id")
 
 
 def assets_with_policy(customer_id: Any, policy: str) -> QuerySet[Any]:
@@ -113,14 +134,16 @@ def message_pattern(message: str) -> str:
     return _SPACE.sub(" ", _QUOTED.sub("'…'", message or "")).strip()[:200]
 
 
-def summary(customer_id: Any, days: int) -> dict[str, Any]:
+def summary(customer_id: Any, days: int, device_scope: Any = None) -> dict[str, Any]:
     from apps.inventory.models import DeviceDetailFetch
     from apps.inventory.queries import current_generations, current_observations
 
     window = settings.NOTIFICATION_WINDOW_DAYS
     days = max(1, min(days, window))
     rows = list(
-        failures(customer_id, days=days).values("asset_id", "occurred_at", "message", "fetch__observation__hostname")
+        failures(customer_id, days=days, device_scope=device_scope).values(
+            "asset_id", "occurred_at", "message", "fetch__observation__hostname"
+        )
     )
     today = timezone.now().date()
     by_day = {today - timedelta(days=i): {"os": 0, "third_party": 0} for i in range(days - 1, -1, -1)}
@@ -142,17 +165,17 @@ def summary(customer_id: Any, days: int) -> dict[str, Any]:
     for asset in per_device:
         by_policy[policies.get(asset) or ""] += 1
     gens = current_generations(customer_id)
-    collected = (
-        DeviceDetailFetch.objects.filter(
-            customer_id=customer_id,
-            generation__in=gens,
-            kind="notifications",
-            status__in=["collected", "carried_forward"],
-        )
-        .values("asset_id")
-        .distinct()
-        .count()
+    in_scope = current_observations(customer_id)
+    fetches = DeviceDetailFetch.objects.filter(
+        customer_id=customer_id,
+        generation__in=gens,
+        kind="notifications",
+        status__in=["collected", "carried_forward"],
     )
+    if device_scope:
+        in_scope = in_scope.filter(asset_id__in=assets_in_scope(customer_id, device_scope))
+        fetches = fetches.filter(asset_id__in=assets_in_scope(customer_id, device_scope))
+    collected = fetches.values("asset_id").distinct().count()
     return {
         "days": days,
         "window_days": window,
@@ -170,7 +193,7 @@ def summary(customer_id: Any, days: int) -> dict[str, Any]:
             key=lambda x: -x["count"],
         )[:10],
         "by_policy": [{"patch_policy": p, "devices": n} for p, n in by_policy.most_common()],
-        "coverage": {"devices": current_observations(customer_id).count(), "notifications_collected": collected},
+        "coverage": {"devices": in_scope.count(), "notifications_collected": collected},
         "note": "Patch failures are VSA X notifications whose text names a patch or update and a failure; OS when it "
         "names a Windows update (KB, cumulative/security/feature update, ...), otherwise third-party. Only devices "
         "whose notifications were collected are covered.",

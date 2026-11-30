@@ -2461,6 +2461,211 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/{customer_pk}/device-scopes/:
+    get:
+      operationId: customers_device_scopes_list
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeviceScope'
+          description: ''
+    post:
+      operationId: customers_device_scopes_create
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceScope'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceScope'
+          description: ''
+  /api/v1/customers/{customer_pk}/device-scopes/{id}/:
+    get:
+      operationId: customers_device_scopes_retrieve
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this device scope.
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceScope'
+          description: ''
+    patch:
+      operationId: customers_device_scopes_partial_update
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this device scope.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDeviceScope'
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceScope'
+          description: ''
+    delete:
+      operationId: customers_device_scopes_destroy
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this device scope.
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/{customer_pk}/device-scopes/{id}/patch-status/:
+    get:
+      operationId: customers_device_scopes_patch_status_retrieve
+      description: 'Patch status of the scope''s devices now: Failed / Pending / Up
+        to date / Not reported, with totals.'
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this device scope.
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/customers/{customer_pk}/device-scopes/preview/:
+    post:
+      operationId: customers_device_scopes_preview_create
+      description: Which devices a set of rules selects right now (nothing is saved).
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/customers/{customer_pk}/expected-subnets/:
     get:
       operationId: customers_expected_subnets_list
@@ -4271,6 +4476,10 @@ paths:
         required: true
       - in: query
         name: days
+        schema:
+          type: string
+      - in: query
+        name: device_scope
         schema:
           type: string
       - in: query
@@ -7646,6 +7855,42 @@ components:
       - installed_status
       - last_seen_online
       - os_name
+    DeviceScope:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 500
+        criteria: {}
+        created_by:
+          type: string
+          format: email
+          readOnly: true
+        updated_by:
+          type: string
+          format: email
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        device_count:
+          type: integer
+          readOnly: true
+      required:
+      - created_by
+      - device_count
+      - id
+      - name
+      - updated_at
+      - updated_by
     Exception:
       type: object
       properties:
@@ -10022,6 +10267,35 @@ components:
           readOnly: true
         reason:
           type: string
+          readOnly: true
+    PatchedDeviceScope:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 500
+        criteria: {}
+        created_by:
+          type: string
+          format: email
+          readOnly: true
+        updated_by:
+          type: string
+          format: email
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        device_count:
+          type: integer
           readOnly: true
     PatchedIntegrationInstance:
       type: object

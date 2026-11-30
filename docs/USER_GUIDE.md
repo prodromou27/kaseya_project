@@ -482,6 +482,28 @@ a Windows update (KB number, cumulative/security/feature update, ...), otherwise
 notifications were collected are covered (see "Notifications collected"), and notifications are kept for the
 notification window (14 days by default).
 
+## Device scopes (SCP-01)
+
+**Patching & software -> Device scopes** holds named device sets that mirror your VSA X scopes, such as **_Ring0**.
+VSA X has no API for scopes, so create each one here with the same rules you use in VSA X (**New device scope**):
+
+| Section | A device matches when |
+|---|---|
+| Tags | it has any of the tags (**Match all**: every tag) |
+| System type | it is one of the chosen types (Windows, Windows workstation / server, Linux, Mac) |
+| Name or description contains | its name or description contains any of the words |
+| Custom field rules | the rules match (**Match all** by default, otherwise any); only approved custom fields |
+| Context | it is in one of the chosen sites or agent groups |
+
+Every section you fill in must match; empty sections do not restrict. The preview shows how many devices match before you
+save, and the scope updates itself after every sync. Check the device count against VSA X the first time.
+
+Select a scope to see its **patch status**: devices Failed / Pending / Up to date / Not reported (same meaning as in the
+patch status report below), OS updates pending, patch failures, outdated third-party programs, and the devices that need
+attention first. The links open the scope's devices, its patch failures or its full patch report. You can also pick
+**Device scope** on Devices (More filters), Patch failures, Patch report and Reports. Engineers and administrators
+create and edit scopes; viewers can use them.
+
 ## Patch status report (PRP-01)
 
 **Patch policies -> Patch report**: choose the scope - all devices, a site or a group, and workstations, servers or

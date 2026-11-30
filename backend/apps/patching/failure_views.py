@@ -67,12 +67,19 @@ def _params(request: Request) -> dict[str, Any]:
             asset = uuid.UUID(asset)
         except ValueError as exc:
             raise ValidationError({"asset": "Not a valid ID."}) from exc
+    scope = p.get("device_scope", "")
+    if scope:
+        try:
+            scope = uuid.UUID(scope)
+        except ValueError as exc:
+            raise ValidationError({"device_scope": "Not a valid ID."}) from exc
     return {
         "kind": kind,
         "q": p.get("q", "").strip()[:100],
         "days": days_n,
         "asset": asset or None,
         "policy": p.get("policy", "")[:255],
+        "device_scope": scope or None,
     }
 
 
@@ -102,7 +109,7 @@ class CustomerPatchFailureViewSet(CustomerScopedMixin, mixins.ListModelMixin, vi
         return page
 
     @extend_schema(
-        parameters=[OpenApiParameter(n, str) for n in ("kind", "q", "days", "asset", "policy")],
+        parameters=[OpenApiParameter(n, str) for n in ("kind", "q", "days", "asset", "policy", "device_scope")],
         responses={200: PatchFailureSerializer(many=True)},
     )
     def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
@@ -115,4 +122,10 @@ class CustomerPatchFailureViewSet(CustomerScopedMixin, mixins.ListModelMixin, vi
             days = int(request.query_params.get("days") or settings.NOTIFICATION_WINDOW_DAYS)
         except ValueError as exc:
             raise ValidationError({"days": "A number of days."}) from exc
-        return Response(failures.summary(self.get_customer().id, days))
+        scope = request.query_params.get("device_scope") or None
+        if scope:
+            try:
+                scope = uuid.UUID(scope)
+            except ValueError as exc:
+                raise ValidationError({"device_scope": "Not a valid ID."}) from exc
+        return Response(failures.summary(self.get_customer().id, days, device_scope=scope))

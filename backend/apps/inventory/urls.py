@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
-from . import changes_views, details_views, health_views, move_views, network_views, views
+from . import changes_views, details_views, health_views, move_views, network_views, scope_views, views
 
 router = SimpleRouter()
 router.register("assets", views.AssetDetailViewSet, basename="asset")
@@ -24,6 +24,7 @@ nested.register("subnets", network_views.CustomerSubnetViewSet, basename="custom
 nested.register("cleanup", network_views.CustomerCleanupViewSet, basename="customer-cleanup")
 nested.register("scope-custom-fields", network_views.CustomerScopeFieldsViewSet, basename="customer-scope-fields")
 nested.register("group-moves", move_views.GroupMoveViewSet, basename="customer-group-move")
+nested.register("device-scopes", scope_views.CustomerDeviceScopeViewSet, basename="customer-device-scope")
 
 urlpatterns = [
     path("", include(router.urls)),

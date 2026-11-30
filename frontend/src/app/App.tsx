@@ -21,6 +21,7 @@ const GroupsPage = lazy(() => import("../features/groups/GroupsPage").then((modu
 const OnboardingPage = lazy(() => import("../features/onboarding/OnboardingPage").then((module) => ({ default: module.OnboardingPage })));
 const OnboardingRunPage = lazy(() => import("../features/onboarding/OnboardingRunPage").then((module) => ({ default: module.OnboardingRunPage })));
 const PatchPoliciesPage = lazy(() => import("../features/policies/PatchPoliciesPage").then((module) => ({ default: module.PatchPoliciesPage })));
+const DeviceScopesPage = lazy(() => import("../features/scopes/DeviceScopesPage").then((module) => ({ default: module.DeviceScopesPage })));
 const DeviceHealthPage = lazy(() => import("../features/health/DeviceHealthPage").then((module) => ({ default: module.DeviceHealthPage })));
 const ChangesPage = lazy(() => import("../features/changes/ChangesPage").then((module) => ({ default: module.ChangesPage })));
 const NotificationsPage = lazy(() => import("../features/notifications/NotificationsPage").then((module) => ({ default: module.NotificationsPage })));
@@ -77,6 +78,7 @@ export function AppRoutes() {
         <Route path="onboarding" element={<OnboardingPage />} />
         <Route path="onboarding/:runId" element={<OnboardingRunPage />} />
         <Route path="patch-policies" element={<PatchPoliciesPage />} />
+        <Route path="device-scopes" element={<DeviceScopesPage />} />
         <Route path="device-health" element={<DeviceHealthPage />} />
         <Route path="changes" element={<ChangesPage />} />
         <Route path="notifications" element={<NotificationsPage />} />

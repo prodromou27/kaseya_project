@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { CAP, type Customer } from "../../lib/types";
 import { ExportButton } from "../reports/ExportButton";
 import { EMPTY_SCOPE, ScopePicker, type Scope } from "../reports/ScopePicker";
 
-/** PRP-01: the full patch status report for a chosen scope (customer, site or group). */
+/** PRP-01: the full patch status report for a chosen scope (customer, device scope, site or group). */
 export function PatchReport({ customer }: { customer: Customer }) {
-  const [scope, setScope] = useState<Scope>(EMPTY_SCOPE);
+  const [params] = useSearchParams();
+  const [scope, setScope] = useState<Scope>({ ...EMPTY_SCOPE, device_scope: params.get("device_scope") ?? "" });
   const [role, setRole] = useState("");
   const filters = Object.fromEntries(Object.entries({ ...scope, role }).filter(([, v]) => v));
   const canExport = customer.my_capabilities.includes(CAP.export);
@@ -24,7 +25,7 @@ export function PatchReport({ customer }: { customer: Customer }) {
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-3">
-        <ScopePicker customer={customer} value={scope} onChange={setScope} />
+        <ScopePicker customer={customer} value={scope} onChange={setScope} withDeviceScope />
         <label className="list-label">Devices
           <select className="input" value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="">Workstations and servers</option>

@@ -16,6 +16,7 @@ import { DataSources } from "./DataSources";
 import { SavedViews, SavedViewChips } from "./SavedViews";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { CONDITIONS } from "../customfields/CustomFieldCondition";
+import { useScopeName } from "../scopes/scopes";
 import { advancedParams, ADVANCED_KEYS, CF_KEYS, describeFilter, DeviceFilters, EMPTY_ADVANCED, FILTER_LABELS } from "./DeviceFilters";
 
 function DeviceLink({ asset }: { asset: AssetRow }) {
@@ -75,11 +76,12 @@ function AssetTable({ customer }: { customer: Customer }) {
   const clear = () => update({ ...DEFAULT_FILTERS, page_size: String(pageSize), columns: selectedColumns, density });
   const hidden = ["ordering", "offline_days", "software_presence", ...CF_KEYS.filter((k) => !/^custom_field(_\d)?$/.test(k))];
   const active = Object.entries(reportFilters).filter(([key, value]) => value && !hidden.includes(key));
+  const scopeName = useScopeName(customer, (filters as Record<string, string>).device_scope ?? "");
   const group = facets.data?.groups?.find((g) => g.group_external_id === filters.group_id && (!filters.instance || g.generation__integration_instance_id === filters.instance));
   const site = facets.data?.sites?.find((s) => s.site_external_id === filters.site && (!filters.instance || s.generation__integration_instance_id === filters.instance));
   const source = [...(facets.data?.sites ?? []), ...(facets.data?.groups ?? [])].find((row) => row.generation__integration_instance_id === filters.instance);
   const labels: Record<string, string> = { ...FILTER_LABELS, search: "Search", group: "Group", os: "OS", offline: "Last seen", site: "Site", device_type: "Type", group_id: "Group", instance: "Source", organization: "Organization", software_status: "Software" };
-  const describeBase = (key: string, value: string) => key === "group_id" ? group?.group_name || value : key === "site" ? site?.site_name || value : key === "instance" ? source?.generation__integration_instance__name || value : key === "offline" ? value === "true" ? `Over ${filters.offline_days} days / never` : `Within ${filters.offline_days} days` : describeFilter(key, value);
+  const describeBase = (key: string, value: string) => key === "device_scope" ? scopeName || "deleted scope" : key === "group_id" ? group?.group_name || value : key === "site" ? site?.site_name || value : key === "instance" ? source?.generation__integration_instance__name || value : key === "offline" ? value === "true" ? `Over ${filters.offline_days} days / never` : `Within ${filters.offline_days} days` : describeFilter(key, value);
   const describe = (key: string, value: string) => {
     const sfx = key.match(/^custom_field(_\d)?$/)?.[1];
     if (sfx !== undefined || key === "custom_field") {
