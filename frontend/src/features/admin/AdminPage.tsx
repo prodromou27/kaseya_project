@@ -5,7 +5,7 @@ import { Link, useSearchParams } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
 import { EmptyState, QueryBoundary } from "../../components/States";
-import { Tabs } from "../../components/Tabs";
+import { Tabs, type TabDef } from "../../components/Tabs";
 import { Badge, Field, Notice, PageHeader, statusTone } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
 import { useMe } from "../../lib/auth";
@@ -385,26 +385,41 @@ export function AdminPage() {
       </>
     );
   }
+  // Grouped into a few areas so the settings are not one long row of tabs. The open panel still lives in ?tab=<id>,
+  // and each panel keeps its own tab, so deep links and existing flows are unchanged.
+  const groups: { id: string; label: string; hint: string; tabs: TabDef[] }[] = [
+    { id: "connections", label: "Connections & sync", hint: "VSA X servers, what they may read, and how often they sync.", tabs: [
+      { id: "integrations", label: "Integrations", content: <IntegrationsPanel /> },
+      { id: "mappings", label: "Approvals", content: <MappingReviewPanel /> },
+      { id: "sync-schedules", label: "Sync schedules", content: <SyncSchedulesPanel /> },
+      { id: "quarantine", label: "Sync quarantine", content: <QuarantinePanel /> },
+      { id: "scripts", label: "Script collectors", content: <ScriptCollectorsPanel /> },
+    ] },
+    { id: "catalogs", label: "Catalogs", hint: "Reference data for software versions and hardware lifecycle.", tabs: [
+      { id: "catalog", label: "Software catalog", content: <CatalogPanel /> },
+      { id: "lifecycle", label: "Lifecycle catalog", content: <LifecycleCatalogPanel /> },
+    ] },
+    { id: "people", label: "People & access", hint: "Portal users and their roles.", tabs: [
+      { id: "users", label: "Users", content: <UsersPanel /> },
+    ] },
+    { id: "monitoring", label: "Monitoring", hint: "Live system health and the audit trail.", tabs: [
+      { id: "status", label: "System status", content: <SystemStatusPanel /> },
+      { id: "audit", label: "Audit log", content: <AuditTable path="/audit-events/" caption="System audit events" /> },
+    ] },
+  ];
+  const activeGroup = groups.find((g) => g.tabs.some((t) => t.id === tab)) ?? groups[0];
+  if (!activeGroup) return null;
   return (
     <>
       <PageHeader title="Settings" subtitle="All changes are audited." />
-      <Tabs
-        label="Settings sections"
-        active={tab}
-        onChange={setTab}
-        tabs={[
-          { id: "integrations", label: "Integrations", content: <IntegrationsPanel /> },
-          { id: "users", label: "Users", content: <UsersPanel /> },
-          { id: "mappings", label: "Approvals", content: <MappingReviewPanel /> },
-          { id: "catalog", label: "Software catalog", content: <CatalogPanel /> },
-          { id: "lifecycle", label: "Lifecycle catalog", content: <LifecycleCatalogPanel /> },
-          { id: "quarantine", label: "Sync quarantine", content: <QuarantinePanel /> },
-          { id: "sync-schedules", label: "Sync schedules", content: <SyncSchedulesPanel /> },
-          { id: "status", label: "System status", content: <SystemStatusPanel /> },
-          { id: "scripts", label: "Script collectors", content: <ScriptCollectorsPanel /> },
-          { id: "audit", label: "Audit log", content: <AuditTable path="/audit-events/" caption="System audit events" /> },
-        ]}
-      />
+      <div role="group" aria-label="Settings area" className="mb-3 flex flex-wrap gap-2">
+        {groups.map((g) => (
+          <button key={g.id} type="button" className="list-preset" aria-pressed={g.id === activeGroup.id}
+            onClick={() => { const first = g.tabs[0]; if (first) setTab(first.id); }}>{g.label}</button>
+        ))}
+      </div>
+      <p className="mb-3 text-xs text-slate-500">{activeGroup.hint}</p>
+      <Tabs key={activeGroup.id} label={`${activeGroup.label} settings`} active={tab} onChange={setTab} tabs={activeGroup.tabs} />
     </>
   );
 }

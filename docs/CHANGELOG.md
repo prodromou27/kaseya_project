@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-30 - simpler Settings
+
+- Settings grouped into four areas — **Connections & sync**, **Catalogs**, **People & access**, **Monitoring** — instead of one long row of ten tabs. Each area shows its own sub-tabs with a one-line description. Deep links (`?tab=…`) and every panel are unchanged.
+
 ## CFV-01 - 2026-11-30 - predefined custom field values (dropdown)
 
 - A super administrator can give a **Text** custom field a list of **allowed values** in **Custom fields -> Field overview** (one per line; empty = free text).
