@@ -11,7 +11,7 @@ const adminCaps = [...engineerCaps, "customer.custom_field.bulk_assign", "custom
 const field = (over: Partial<CustomFieldDef> = {}): CustomFieldDef => ({
   id: "f1", external_id: "901", name: "PatchRing", description: "Patch deployment ring", type: "Text", default_value: "Ring 2",
   is_read_only: false, contexts: ["Organization", "Device"], expiration_date: null, present: true, fetched_at: "2026-11-18T08:00:00Z",
-  portal_writable: true, requires_approval: false, integration: "VSA", editable: true, device_capable: true, reason: "", ...over,
+  portal_writable: true, requires_approval: false, allowed_values: [], integration: "VSA", editable: true, device_capable: true, reason: "", ...over,
 });
 const job = (over: Partial<CfJob> = {}): CfJob => ({
   id: "j1", field: "f1", field_name: "PatchRing", field_type: "Text", field_external_id: "901", integration: "VSA", value: "Ring 0",
@@ -88,6 +88,27 @@ describe("Custom fields", () => {
     const results = await screen.findByRole("table", { name: "Results" });
     expect(within(results).getAllByText("Verified success")).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Download results (Excel)" })).toHaveAttribute("href", `${base}/custom-field-jobs/j1/report/?type=xlsx`);
+  });
+
+  it("shows a dropdown of predefined values and sends the chosen one", async () => {
+    const { calls } = routes({
+      [`GET ${base}/custom-fields/`]: { body: [field({ allowed_values: ["Ring 1", "Ring 2", "TBD"] })] },
+      [`GET ${base}/assets/`]: { body: page([{ id: "a1", hostname: "WS-1", site_name: "HQ", site_external_id: "1", group_name: "WS", os_name: "Windows 11", serial_number: "S1" }]) },
+      [`POST ${base}/custom-field-jobs/`]: { status: 201, body: job({ source: "selection" }) },
+      [`GET ${base}/custom-field-jobs/j1/`]: { body: job() },
+      [`POST ${base}/custom-field-jobs/j1/preview/`]: { body: job({ state: "previewing" }) },
+      [`GET ${base}/custom-field-jobs/j1/items/`]: { body: page([]) },
+    });
+    renderApp("/custom-fields");
+    await userEvent.click(await screen.findByLabelText("Select WS-1"));
+    await userEvent.selectOptions(screen.getByLabelText("Custom field"), "f1");
+    const valueField = screen.getByLabelText("Value");
+    expect(valueField.tagName).toBe("SELECT"); // a dropdown, not a free-text input
+    expect(within(valueField).getByRole("option", { name: "Ring 1" })).toBeInTheDocument();
+    await userEvent.selectOptions(valueField, "Ring 1");
+    await userEvent.click(screen.getByRole("button", { name: "Review devices" }));
+    const created = calls.find((c) => c.method === "POST" && c.url === `${base}/custom-field-jobs/`);
+    expect(JSON.parse(String(created?.init?.body)).value).toBe("Ring 1");
   });
 
   it("keeps the device selection across pages and sends a fixed list", async () => {

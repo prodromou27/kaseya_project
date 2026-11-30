@@ -180,7 +180,7 @@ export const CAP = {
 export type CustomFieldDef = {
   id: string; external_id: string; name: string; description: string; type: "Text" | "Number" | "Boolean" | "Date" | string;
   default_value: string; is_read_only: boolean; contexts: string[]; expiration_date: string | null; present: boolean;
-  fetched_at: string; portal_writable: boolean; requires_approval: boolean; integration: string; editable: boolean;
+  fetched_at: string; portal_writable: boolean; requires_approval: boolean; allowed_values: string[]; integration: string; editable: boolean;
   device_capable: boolean; reason: string;
 };
 export type CfJobState = "draft" | "previewing" | "previewed" | "awaiting_approval" | "queued" | "running" | "completed" | "cancelled" | "failed" | "rejected";

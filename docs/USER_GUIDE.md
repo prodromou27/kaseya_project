@@ -458,3 +458,11 @@ devices already correct), writes the new value and reads it back to confirm. It 
 evade the firewall - it simply runs the authorized call from a host the firewall permits. If it still reports "answered
 OK but the value is still ...", ask your security team to allowlist the portal's write calls (see the administrator
 guide).
+
+## Predefined custom field values (CFV-01)
+
+To avoid typos when assigning a custom field, a super administrator can give a **Text** field a fixed list of values:
+**Custom fields -> Field overview -> (the field) -> Add a value list**, one value per line (for example `Ring 1`,
+`Ring 2`, `TBD`), then **Save values**. After that, everywhere you set that field - Device assignments, Placeholder for
+all devices, and the device page - you pick the value from a **dropdown** instead of typing it, and the portal rejects
+any value that is not on the list. Leave the list empty to go back to free text.

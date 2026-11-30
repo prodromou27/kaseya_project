@@ -34,6 +34,9 @@ class CustomFieldDefinition(models.Model):
     # Portal settings (super admin, audited). A field is never editable unless explicitly allowed here.
     portal_writable = models.BooleanField(default=False)
     requires_approval = models.BooleanField(default=False)
+    # CFV-01: optional predefined values (Text fields). When set, value pickers show a dropdown and only these are
+    # accepted; empty means free text.
+    allowed_values = models.JSONField(default=list, blank=True)
     settings_changed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )

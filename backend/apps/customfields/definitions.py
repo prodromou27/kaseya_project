@@ -102,13 +102,19 @@ def for_customer(customer: Any) -> QuerySet[CustomFieldDefinition]:
     )
 
 
-def normalise(ftype: str, raw: Any) -> str:
-    """Validate a requested value for the field type and return the text sent to VSA X."""
+def normalise(ftype: str, raw: Any, allowed: list[str] | None = None) -> str:
+    """Validate a requested value for the field type and return the text sent to VSA X.
+
+    ``allowed`` (CFV-01): when a non-empty list of predefined values is given, the value must be one of them.
+    """
     text = "" if raw is None else str(raw).strip()
     if not text:
         raise ValueInvalid("Enter a value.")
     if len(text) > MAX_TEXT or any(ord(c) < 32 for c in text):
         raise ValueInvalid(f"At most {MAX_TEXT} characters, no control characters.")
+    if allowed and text not in allowed:
+        shown = ", ".join(allowed[:20]) + ("…" if len(allowed) > 20 else "")
+        raise ValueInvalid(f"Choose one of the allowed values: {shown}.")
     if ftype == "Number":
         if not _NUMBER.fullmatch(text):
             raise ValueInvalid("Enter a number, e.g. 42 or 3.5.")

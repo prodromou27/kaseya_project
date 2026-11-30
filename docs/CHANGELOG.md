@@ -1,5 +1,12 @@
 # Changelog
 
+## CFV-01 - 2026-11-30 - predefined custom field values (dropdown)
+
+- A super administrator can give a **Text** custom field a list of **allowed values** in **Custom fields -> Field overview** (one per line; empty = free text).
+- When a field has allowed values, every value picker (Device assignments, Placeholder for all devices, the device page) shows a **dropdown** of those values instead of a free-text box, so a value such as "Ring 1" cannot be mistyped.
+- The server also enforces the list: a job whose value is not one of the allowed values is rejected. Fields without a list keep free text as before.
+- Audited with the settings change. Migration `0003_customfielddefinition_allowed_values`.
+
 ## 2026-11-30 - exported scripts ignore the machine's proxy
 
 - The apply scripts (custom field CFA-12 and group move MOV-03) now use a `requests` session with `trust_env = False` and no proxies, so they connect straight to the VSA X API host and ignore any HTTP proxy configured on the workstation (system or environment). Helpful when a client-side proxy, not the server, is intercepting the write. TLS stays on; nothing else changes.

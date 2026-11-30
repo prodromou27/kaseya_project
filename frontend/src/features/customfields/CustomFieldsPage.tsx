@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { QueryBoundary } from "../../components/States";
@@ -26,6 +26,29 @@ export function useEditableFields(customer: Customer) {
   });
 }
 
+/** CFV-01: edit a Text field's predefined values (one per line). Empty = free text. */
+function AllowedValuesEditor({ field, onSave, saving }: { field: CustomFieldDef; onSave: (values: string[]) => void; saving: boolean }) {
+  const [open, setOpen] = useState(field.allowed_values.length > 0);
+  const [text, setText] = useState(field.allowed_values.join("\n"));
+  useEffect(() => setText(field.allowed_values.join("\n")), [field.allowed_values]);
+  const values = Array.from(new Set(text.split("\n").map((v) => v.trim()).filter(Boolean)));
+  const changed = values.join("\n") !== field.allowed_values.join("\n");
+  if (!open) {
+    return <button type="button" className="mt-1 block text-[11px] text-sky-800 underline" onClick={() => setOpen(true)}>Add a value list (dropdown)</button>;
+  }
+  return (
+    <div className="mt-1 space-y-1">
+      <label className="block text-[11px] text-slate-500">Allowed values (one per line; empty = free text)
+        <textarea className="input mt-0.5 h-20 w-48 font-mono text-xs" value={text} maxLength={30000} placeholder={"Ring 1\nRing 2\nTBD"} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <div className="flex items-center gap-2">
+        <button type="button" className="btn-secondary py-0.5 text-[11px]" disabled={saving || !changed} onClick={() => onSave(values)}>Save values</button>
+        <span className="text-[11px] text-slate-500">{values.length} value{values.length === 1 ? "" : "s"}</span>
+      </div>
+    </div>
+  );
+}
+
 /** Field selector plus a value input that matches the field type. */
 export function FieldValue({ fields, fieldId, value, onField, onValue, allowEmpty = false }: {
   fields: CustomFieldDef[]; fieldId: string; value: string; onField: (id: string) => void; onValue: (v: string) => void; allowEmpty?: boolean;
@@ -44,6 +67,12 @@ export function FieldValue({ fields, fieldId, value, onField, onValue, allowEmpt
           {field.type === "Boolean" ? (
             <select className="input w-40" value={value} onChange={(e) => onValue(e.target.value)}>
               <option value="">{allowEmpty ? "From the file" : "Choose…"}</option><option value="true">True</option><option value="false">False</option>
+            </select>
+          ) : field.allowed_values?.length ? (
+            // CFV-01: a predefined list of values -> pick from a dropdown, so the value cannot be mistyped.
+            <select className="input w-56" value={value} onChange={(e) => onValue(e.target.value)}>
+              <option value="">{allowEmpty ? "From the file" : "Choose a value…"}</option>
+              {field.allowed_values.map((v) => <option key={v} value={v}>{v}</option>)}
             </select>
           ) : (
             <input className="input w-56" value={value} maxLength={255}
@@ -197,7 +226,19 @@ function FillEmpty({ customer, onJob }: { customer: Customer; onJob: (id: string
                   {list.filter((f) => f.editable && f.type === "Text").map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </select>
               </label>
-              <label className="list-label">Placeholder value<input className="input w-40" maxLength={255} value={value} onChange={(e) => setValue(e.target.value)} /></label>
+              {(() => {
+                const allowed = list.find((f) => f.id === fieldId)?.allowed_values ?? [];
+                return allowed.length ? (
+                  <label className="list-label">Placeholder value
+                    <select className="input w-40" value={value} onChange={(e) => setValue(e.target.value)}>
+                      <option value="">Choose a value…</option>
+                      {allowed.map((v) => <option key={v} value={v}>{v}</option>)}
+                    </select>
+                  </label>
+                ) : (
+                  <label className="list-label">Placeholder value<input className="input w-40" maxLength={255} value={value} onChange={(e) => setValue(e.target.value)} /></label>
+                );
+              })()}
               <label className="list-label">Site
                 <select className="input max-w-56" value={site} onChange={(e) => { setSite(e.target.value); setGroup(""); }}>
                   <option value="">All sites</option>
@@ -383,6 +424,7 @@ function FieldOverview({ customer }: { customer: Customer }) {
                         onChange={(e) => setting.mutate({ id: f.id, body: { portal_writable: e.target.checked } })} />Editable in the portal</label>
                       <label className="flex items-center gap-1"><input type="checkbox" disabled={!f.portal_writable || setting.isPending} checked={f.requires_approval}
                         onChange={(e) => setting.mutate({ id: f.id, body: { requires_approval: e.target.checked } })} />Always needs approval</label>
+                      {f.type === "Text" && f.portal_writable ? <AllowedValuesEditor field={f} onSave={(values) => setting.mutate({ id: f.id, body: { allowed_values: values } })} saving={setting.isPending} /> : null}
                     </td>
                   ) : null}
                 </tr>

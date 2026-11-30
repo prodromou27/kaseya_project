@@ -753,3 +753,59 @@ def test_export_apply_script_requires_apply_permission(world, ready, django_capt
         403,
         404,
     )
+
+
+def test_predefined_values_dropdown_and_validation(world, ready, django_capture_on_commit_callbacks):
+    """CFV-01: an admin sets a Text field's allowed values; jobs then accept only those (empty = free text)."""
+    field = ring(world)
+    admin = world.client(world.super_admin)
+    # Trim, dedupe and drop blanks; only Text fields allowed.
+    resp = admin.patch(
+        f"/api/v1/custom-field-definitions/{field.id}/",
+        {"allowed_values": [" Ring 1 ", "Ring 2", "Ring 1", "", "TBD"]},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.content
+    field.refresh_from_db()
+    assert field.allowed_values == ["Ring 1", "Ring 2", "TBD"]
+    event = AuditEvent.objects.filter(action="custom_field.settings_changed", target_id=str(field.id)).latest(
+        "created_at"
+    )
+    assert event.metadata["after"]["allowed_values"] == ["Ring 1", "Ring 2", "TBD"]
+
+    # The list endpoint carries the values for the dropdown.
+    listed = world.client(world.engineer_a).get(f"{base(world)}/custom-fields/", {"editable": "true"}).json()
+    assert next(f for f in listed if f["id"] == str(field.id))["allowed_values"] == ["Ring 1", "Ring 2", "TBD"]
+
+    ws = workstations(world, 1)[0]
+    eng = world.client(world.engineer_a)
+
+    def make(value):
+        return eng.post(
+            f"{base(world)}/custom-field-jobs/",
+            {"field": str(field.id), "value": value, "assets": [str(ws.asset_id)]},
+            format="json",
+        )
+
+    bad = make("Ring 9")
+    assert bad.status_code == 400 and "allowed values" in str(bad.json()).lower()
+    assert make("Ring 1").status_code == 201
+
+
+def test_predefined_values_rejected_on_non_text_field(world, ready):
+    boolean = CustomFieldDefinition.objects.filter(
+        integration_instance=ring(world).integration_instance, type="Boolean"
+    ).first()
+    if boolean is None:
+        boolean = CustomFieldDefinition.objects.create(
+            integration_instance=ring(world).integration_instance,
+            external_id="9999",
+            name="Flag",
+            type="Boolean",
+            fetched_at=ring(world).fetched_at,
+            portal_writable=True,
+        )
+    resp = world.client(world.super_admin).patch(
+        f"/api/v1/custom-field-definitions/{boolean.id}/", {"allowed_values": ["yes", "no"]}, format="json"
+    )
+    assert resp.status_code == 400 and "text" in str(resp.json()).lower()

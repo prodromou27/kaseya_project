@@ -7341,6 +7341,7 @@ components:
           type: boolean
         requires_approval:
           type: boolean
+        allowed_values: {}
         integration:
           type: string
           readOnly: true
@@ -9802,6 +9803,7 @@ components:
           type: boolean
         requires_approval:
           type: boolean
+        allowed_values: {}
         integration:
           type: string
           readOnly: true

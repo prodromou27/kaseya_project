@@ -58,12 +58,15 @@ class DefinitionSerializer(serializers.ModelSerializer):
             "fetched_at",
             "portal_writable",
             "requires_approval",
+            "allowed_values",
             "integration",
             "editable",
             "device_capable",
             "reason",
         )
-        read_only_fields = tuple(f for f in fields if f not in ("portal_writable", "requires_approval"))
+        read_only_fields = tuple(
+            f for f in fields if f not in ("portal_writable", "requires_approval", "allowed_values")
+        )
 
     def get_editable(self, obj: CustomFieldDefinition) -> bool:
         return definitions.eligibility(obj)[0]
@@ -80,6 +83,26 @@ class DefinitionSerializer(serializers.ModelSerializer):
             if not ok:
                 raise serializers.ValidationError(f"Cannot be edited: {reason}.")
         return value
+
+    def validate_allowed_values(self, value: Any) -> list[str]:
+        """CFV-01: a clean list of unique, non-empty predefined values; only for Text fields."""
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Provide a list of values.")
+        ftype = getattr(self.instance, "type", "")
+        if value and ftype and ftype != CustomFieldDefinition.Type.TEXT:
+            raise serializers.ValidationError("Predefined values are only supported for Text fields.")
+        cleaned: list[str] = []
+        for item in value:
+            text = ("" if item is None else str(item)).strip()
+            if not text:
+                continue
+            if len(text) > 255 or any(ord(c) < 32 for c in text):
+                raise serializers.ValidationError("Each value is at most 255 characters, with no control characters.")
+            if text not in cleaned:
+                cleaned.append(text)
+        if len(cleaned) > 100:
+            raise serializers.ValidationError("At most 100 predefined values.")
+        return cleaned
 
 
 class ItemSerializer(serializers.ModelSerializer):
@@ -532,7 +555,9 @@ class DefinitionSettingsViewSet(mixins.ListModelMixin, mixins.UpdateModelMixin, 
     pagination_class = None
 
     def perform_update(self, serializer: DefinitionSerializer) -> None:
-        before = {k: getattr(serializer.instance, k) for k in ("portal_writable", "requires_approval")}
+        before = {
+            k: getattr(serializer.instance, k) for k in ("portal_writable", "requires_approval", "allowed_values")
+        }
         d = serializer.save(settings_changed_by=self.request.user, settings_changed_at=timezone.now())
         record_event(
             action="custom_field.settings_changed",
@@ -545,7 +570,11 @@ class DefinitionSettingsViewSet(mixins.ListModelMixin, mixins.UpdateModelMixin, 
                 "field_id": d.external_id,
                 "field": d.name,
                 "before": before,
-                "after": {"portal_writable": d.portal_writable, "requires_approval": d.requires_approval},
+                "after": {
+                    "portal_writable": d.portal_writable,
+                    "requires_approval": d.requires_approval,
+                    "allowed_values": d.allowed_values,
+                },
             },
         )
 

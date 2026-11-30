@@ -121,7 +121,7 @@ def create(
 
 def _normalise_or_400(field: CustomFieldDefinition, raw: str) -> str:
     try:
-        return definitions.normalise(field.type, raw)
+        return definitions.normalise(field.type, raw, field.allowed_values)
     except definitions.ValueInvalid as exc:
         raise serializers.ValidationError({"value": str(exc)}) from exc
 
@@ -267,7 +267,7 @@ def _preview_item(
         item.action, item.action_note = Item.Action.BLOCKED, "No longer a workstation in the current inventory"
     else:
         try:
-            requested = definitions.normalise(field.type, item.requested_value or job.value)
+            requested = definitions.normalise(field.type, item.requested_value or job.value, field.allowed_values)
         except definitions.ValueInvalid as exc:
             item.action, item.action_note = Item.Action.BLOCKED, f"Invalid value: {exc}"
             requested = None
