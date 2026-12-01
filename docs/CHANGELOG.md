@@ -1,5 +1,11 @@
 # Changelog
 
+## SYN-02 - 2026-12-01 - edit sync schedules
+
+- **Settings -> Sync schedules**: each schedule now has **Edit** (interval 1-168 hours, enabled on/off) and **Run now** (due at once; the worker starts it within a minute). Before, the page could only enable or disable a schedule.
+- Changing the interval moves the next run to the last run plus the new interval (never in the past). A schedule's mapping cannot be changed after it is created.
+- API: `POST /sync-schedules/{id}/run-now/` (super admin, audited `sync.schedule_run_now`; refused while the schedule is disabled).
+
 ## RPT-02 - 2026-12-01 - customizable reports, Word export, logos
 
 - **Word (.docx)** is a format of every report (editable; same parts as the PDF: cover, introduction, details, sections, tables with a repeated header row).

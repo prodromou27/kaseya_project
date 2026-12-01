@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
@@ -678,6 +679,8 @@ class SyncScheduleSerializer(serializers.ModelSerializer):
         return {"id": str(obj.mapping.customer_id), "code": obj.mapping.customer.code}
 
     def validate_mapping(self, value: Any) -> Any:
+        if self.instance is not None and value.pk != self.instance.mapping_id:
+            raise ValidationError("A schedule's mapping cannot be changed; add a schedule for the other mapping.")
         if value.mapping_status != "approved":
             raise ValidationError("Only approved mappings can be scheduled.")
         return value
@@ -713,7 +716,14 @@ class SyncScheduleViewSet(
         )
 
     def perform_update(self, serializer: SyncScheduleSerializer) -> None:
+        old_interval = serializer.instance.interval_hours
         s = serializer.save()
+        if s.interval_hours != old_interval:
+            # The next run follows the new interval: counted from the last run, never in the past.
+            now = timezone.now()
+            nxt = (s.last_run_at or now) + timedelta(hours=s.interval_hours)
+            s.next_run_at = max(nxt, now)
+            s.save(update_fields=["next_run_at"])
         record_event(
             action="sync.schedule_saved",
             outcome="success",
@@ -724,6 +734,26 @@ class SyncScheduleViewSet(
             request=self.request,
             metadata={"interval_hours": s.interval_hours, "enabled": s.enabled},
         )
+
+    @extend_schema(request=None, responses=SyncScheduleSerializer)
+    @action(detail=True, methods=["post"], url_path="run-now")
+    def run_now(self, request: Request, pk: str | None = None) -> Response:
+        """Make the schedule due now: the worker collects at its next check (about a minute)."""
+        s = self.get_object()
+        if not s.enabled:
+            raise ValidationError({"enabled": "Enable the schedule first."})
+        s.next_run_at = timezone.now()
+        s.save(update_fields=["next_run_at"])
+        record_event(
+            action="sync.schedule_run_now",
+            outcome="success",
+            actor=request.user,
+            customer=s.mapping.customer,
+            target_type="sync_schedule",
+            target_id=str(s.id),
+            request=request,
+        )
+        return Response(self.get_serializer(s).data)
 
 
 class ConnectorHostSerializer(serializers.ModelSerializer):

@@ -515,3 +515,23 @@ def test_sync_schedule_api_is_super_admin_only_and_requires_approved_mapping(wor
     CustomerSourceMapping.objects.filter(pk=env["mb"].pk).update(mapping_status="revoked")
     assert sa.post(url, {"mapping": str(env["mb"].id)}).status_code == 400
     assert sa.post(url, {"mapping": str(env["ma"].id), "interval_hours": 0}).status_code == 400
+
+
+def test_sync_schedule_can_be_edited_and_run_now(world, env):
+    sa = world.client(world.super_admin)
+    sid = sa.post("/api/v1/sync-schedules/", {"mapping": str(env["ma"].id), "interval_hours": 24}).json()["id"]
+    url = f"/api/v1/sync-schedules/{sid}/"
+    last = timezone.now() - timedelta(hours=2)
+    SyncSchedule.objects.filter(pk=sid).update(last_run_at=last, next_run_at=last + timedelta(hours=24))
+    resp = sa.patch(url, {"interval_hours": 6}, format="json")
+    assert resp.status_code == 200, resp.content
+    s = SyncSchedule.objects.get(pk=sid)
+    assert s.interval_hours == 6 and abs((s.next_run_at - (last + timedelta(hours=6))).total_seconds()) < 1
+    assert sa.patch(url, {"interval_hours": 200}, format="json").status_code == 400
+    assert sa.patch(url, {"mapping": str(env["mb"].id)}, format="json").status_code == 400  # mapping is fixed
+    assert world.client(world.admin_a).post(f"{url}run-now/").status_code == 403
+    assert sa.post(f"{url}run-now/").status_code == 200
+    assert SyncSchedule.objects.get(pk=sid).next_run_at <= timezone.now()
+    assert AuditEvent.objects.filter(action="sync.schedule_run_now", target_id=sid).exists()
+    sa.patch(url, {"enabled": False}, format="json")
+    assert sa.post(f"{url}run-now/").status_code == 400

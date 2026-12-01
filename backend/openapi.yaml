@@ -7168,6 +7168,30 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/sync-schedules/{id}/run-now/:
+    post:
+      operationId: sync_schedules_run_now_create
+      description: 'Make the schedule due now: the worker collects at its next check
+        (about a minute).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this sync schedule.
+        required: true
+      tags:
+      - sync-schedules
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSchedule'
+          description: ''
   /api/v1/system/status/:
     get:
       operationId: system_status_retrieve

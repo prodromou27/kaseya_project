@@ -196,7 +196,7 @@ Weekly: failed sync review, quarantine mappings, stale dataset queue. Monthly: r
     enter the VSA X address and a read-only API token ID and secret, then tick the organisations to bring in, each as
     a new customer or into an existing one. The portal allows the host, stores the token encrypted, tests the
     connection, approves the mappings, enables the integration and starts the first sync. Approved mappings sync
-    daily (`SYNC_DEFAULT_INTERVAL_HOURS`); change the interval under Settings → Sync schedules.
+    daily (`SYNC_DEFAULT_INTERVAL_HOURS`); change the interval under Settings → Sync schedules (**Edit**: every 1–168 hours, or turn it off; the next run is then counted from the last one). **Run now** makes a schedule due at once; the worker starts it within a minute.
 22. **One administrator:** by default an administrator may approve their own catalog, lifecycle, threshold, subnet,
     baseline and custom-field changes (audited). Set `REQUIRE_SECOND_APPROVER=true` in `.env.prod` to require a
     second administrator.
