@@ -2213,6 +2213,45 @@ paths:
                 type: string
                 format: binary
           description: ''
+  /api/v1/customers/{customer_pk}/custom-field-jobs/check-prefix/:
+    post:
+      operationId: customers_custom_field_jobs_check_prefix_create
+      description: |-
+        NPS-01 (rings by name): JSON ``{field, text, prefix_length?}`` or multipart ``file``. Lists every workstation
+        whose name starts with each line's first N characters (5-63, default 13); servers are ``excluded``. Saves
+        nothing: the ticked devices become a normal job (``source: selection``, ``origin: name_prefix``).
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/customers/{customer_pk}/custom-field-jobs/inspect-file/:
     post:
       operationId: customers_custom_field_jobs_inspect_file_create
@@ -3023,6 +3062,44 @@ paths:
       description: |-
         MOV-02: JSON ``{text, target_group}`` or multipart ``file`` + ``target_group``. Matches every line and says
         whether it would be moved or why it is skipped (not in VSA X, already there, ...). Records and sends nothing.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/customers/{customer_pk}/group-moves/check-prefix/:
+    post:
+      operationId: customers_group_moves_check_prefix_create
+      description: |-
+        NPS-01: as ``check-list`` plus ``prefix_length`` (5-63, default 13): every device whose name starts with the
+        line's first N characters is listed with what would happen to it. Records and sends nothing.
       parameters:
       - in: path
         name: customer_pk

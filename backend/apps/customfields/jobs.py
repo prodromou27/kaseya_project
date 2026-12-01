@@ -66,6 +66,7 @@ def create(
     retry_of: Job | None = None,
     only_if_empty: bool = False,
     request: Any = None,
+    origin: str = "",
 ) -> Job:
     ok, reason = definitions.eligibility(field)
     if not ok:
@@ -115,7 +116,18 @@ def create(
             batch_size=1000,
         )
         _count(job)
-    _audit(job, "job_created", user, request, source=source, items=len(items), value=value, only_if_empty=only_if_empty)
+    extra = {"origin": origin} if origin else {}
+    _audit(
+        job,
+        "job_created",
+        user,
+        request,
+        source=source,
+        items=len(items),
+        value=value,
+        only_if_empty=only_if_empty,
+        **extra,
+    )
     return job
 
 

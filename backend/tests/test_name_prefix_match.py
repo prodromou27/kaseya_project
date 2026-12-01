@@ -9,6 +9,7 @@ from apps.customfields import matching
 from apps.inventory.queries import current_observations
 
 from .test_automation import demo  # noqa: F401
+from .test_custom_field_assignment import _clean, base, ready, ring  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 
@@ -81,3 +82,56 @@ def test_parse_prefix_length():
         with pytest.raises(ValidationError) as exc:
             matching.parse_prefix_length(bad)
         assert "prefix_length" in exc.value.detail
+
+
+# ------------------------------------------------------------------------------------------------ rings by name
+
+
+def test_ring_check_prefix_excludes_servers_and_records_nothing(world, ready):  # noqa: F811
+    from apps.audit.models import AuditEvent
+    from apps.customfields.models import AssignmentJob
+
+    rename(world, ["RINGPREFIXABC01", "RINGPREFIXABC02"])
+    rename(world, ["RINGPREFIXABCSRV"], servers=True)
+    before = (AssignmentJob.objects.count(), AuditEvent.objects.count())
+    resp = world.client(world.engineer_a).post(
+        f"{base(world)}/custom-field-jobs/check-prefix/",
+        {"field": str(ring(world).id), "text": "ringprefixabc99\nPC"},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.content
+    body = resp.json()
+    assert body["prefix_length"] == 13
+    by_host = {r["hostname"]: r for r in body["rows"] if r["asset_id"]}
+    assert by_host["RINGPREFIXABC01"]["status"] == "matched"
+    assert by_host["RINGPREFIXABCSRV"]["status"] == "excluded"
+    assert [r["status"] for r in body["rows"] if not r["asset_id"]] == ["too_short"]
+    assert all(r["line"] == 1 and r["key"] == "ringprefixabc" for r in by_host.values())
+    assert (AssignmentJob.objects.count(), AuditEvent.objects.count()) == before
+
+
+def test_ring_job_from_prefix_records_origin(world, ready):  # noqa: F811
+    from apps.audit.models import AuditEvent
+
+    obs = rename(world, ["RINGPREFIXABC01", "RINGPREFIXABC02"])
+    resp = world.client(world.engineer_a).post(
+        f"{base(world)}/custom-field-jobs/",
+        {
+            "field": str(ring(world).id),
+            "value": "Ring 2",
+            "source": "selection",
+            "assets": [str(o.asset_id) for o in obs],
+            "origin": "name_prefix",
+        },
+        format="json",
+    )
+    assert resp.status_code == 201, resp.content
+    event = AuditEvent.objects.get(action="custom_field.job_created", target_id=resp.json()["id"])
+    assert event.metadata["origin"] == "name_prefix"
+
+
+def test_ring_check_prefix_needs_assign_capability(world, ready):  # noqa: F811
+    body = {"field": str(ring(world).id), "text": "RINGPREFIXABC01"}
+    url = f"{base(world)}/custom-field-jobs/check-prefix/"
+    assert world.client(world.viewer_a).post(url, body, format="json").status_code in (403, 404)
+    assert world.client(world.engineer_b).post(url, body, format="json").status_code in (403, 404)
