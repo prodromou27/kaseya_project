@@ -372,7 +372,10 @@ function Workspace({ customer }: { customer: Customer }) {
   const canList = customer.my_capabilities.includes("customer.group_move.propose");
   const tabs = [
     { id: "results", label: "Suggestions & results", content: <Requests customer={customer} /> },
-    ...(canList ? [{ id: "list", label: "Move a list", content: <MoveList customer={customer} /> }] : []),
+    ...(canList ? [
+      { id: "list", label: "Move a list", content: <MoveList customer={customer} /> },
+      { id: "prefix", label: "Match by name", content: <MoveList key="prefix" customer={customer} mode="prefix" /> },
+    ] : []),
   ];
   return <Tabs label="Group moves" tabs={tabs} active={tabs.some((t) => t.id === filters.tab) ? filters.tab : "results"} onChange={(id) => update({ tab: id }, true)} />;
 }

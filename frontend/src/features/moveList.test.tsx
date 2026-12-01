@@ -107,3 +107,39 @@ describe("move a list of devices (MOV-02)", () => {
     await waitFor(() => expect(calls.filter((c) => c.method === "POST" && c.url === `${base}/`)).toHaveLength(2));
   });
 });
+
+describe("match a list by name (NPS-01)", () => {
+  it("matches by the first characters and moves only the ticked devices", async () => {
+    const prefixRow = (asset: string, host: string, many = false) => ({ ...row(1, "MCWDCAL2CKALAPODAS", "move", "Will be moved", asset), hostname: host, key: "mcwdcal2ckala", many });
+    window.sessionStorage.setItem("okp.selectedCustomer", customerA.id);
+    const body = {
+      ...check(true), prefix_length: 13,
+      rows: [prefixRow("a1", "MCWDCAL2CKALAPODAS"), prefixRow("a2", "MCWDCAL2CKALAXX"), { ...prefixRow("a3", "MCWDCAL2CKALAYY"), line: 2, input: "MCWDCAL2CKALAYY2", many: true }],
+      counts: { move: 3 }, to_move: 3,
+    };
+    const { calls: c2 } = mockFetch({
+      "GET /api/v1/auth/me/": { body: makeMe({ email: "admin@example.test" }) },
+      "GET /api/v1/customers/": { body: page([admin]) },
+      [`GET ${base}/`]: { body: page([]) },
+      [`GET ${base}/destinations/`]: { body: { groups: [{ id: "g52", name: "Sales", external_id: "52", site: "2001", organization: "1001", source: "VSA" }] } },
+      [`POST ${base}/check-prefix/`]: { body },
+      [`POST ${base}/move-now/`]: { body: moved() },
+    } as never);
+    renderApp("/group-moves?tab=prefix");
+    await userEvent.type(await screen.findByLabelText("Devices"), "MCWDCAL2CKALAPODAS");
+    const select = screen.getByLabelText("Move to group");
+    await within(select).findByRole("option", { name: /Sales/ });
+    await userEvent.selectOptions(select, "g52");
+    expect(screen.getByLabelText("Characters to compare")).toHaveValue(13);
+    await userEvent.click(screen.getByRole("button", { name: "Check list" }));
+    const result = await screen.findByRole("region", { name: "List check" });
+    expect(JSON.parse(String(c2.find((c) => c.url.endsWith("/check-prefix/"))?.init?.body))).toEqual({ text: "MCWDCAL2CKALAPODAS", target_group: "g52", prefix_length: 13 });
+    expect(within(result).getByRole("checkbox", { name: "Move MCWDCAL2CKALAYY" })).not.toBeChecked(); // many matches
+    await userEvent.click(within(result).getByRole("checkbox", { name: "Move MCWDCAL2CKALAXX" }));
+    expect(screen.queryByRole("button", { name: "Download move script (Python)" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText(/Move 1 device to Sales in VSA X now/));
+    await userEvent.click(screen.getByRole("button", { name: "Move 1 device" }));
+    await waitFor(() => expect(c2.filter((c) => c.url.endsWith("/move-now/"))).toHaveLength(1));
+    expect(JSON.parse(String(c2.find((c) => c.url.endsWith("/move-now/"))?.init?.body)).asset).toBe("a1");
+  });
+});
