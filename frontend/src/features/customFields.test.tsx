@@ -250,4 +250,39 @@ describe("Custom fields", () => {
     expect(within(table).getByText("Read-only in VSA X")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Read fields from VSA X" })).not.toBeInTheDocument();
   });
+
+  it("rings by name prepares a custom field job for the ticked devices (NPS-01)", async () => {
+    const ringRow = (asset: string | null, host: string, status: string, over = {}) => ({
+      line: 1, input: "MCWDCAL2CKALAPODAS", key: "mcwdcal2ckala", status, note: status === "excluded" ? "Server: workstations only" : "",
+      asset_id: asset, hostname: host, site: "HQ", group: "WS", many: false, ...over,
+    });
+    const { calls } = routes({
+      [`GET ${base}/custom-fields/`]: { body: [field({ allowed_values: ["Ring 1", "Ring 2"] }), field({ id: "f2", name: "Cost Center", type: "Text" })] },
+      [`POST ${base}/custom-field-jobs/check-prefix/`]: { body: { prefix_length: 13, rows: [
+        ringRow("a1", "MCWDCAL2CKALAPODAS", "matched"), ringRow("a2", "MCWDCAL2CKALAXX", "matched"), ringRow("s1", "MCWDCAL2CKALASRV", "excluded"),
+        ringRow(null, "", "not_found", { line: 2, input: "NOPE-NOT-HERE-1", key: "nope-not-here" }),
+      ] } },
+      [`POST ${base}/custom-field-jobs/`]: { status: 201, body: job({ source: "selection", value: "Ring 2" }) },
+      [`GET ${base}/custom-field-jobs/j1/`]: { body: job({ value: "Ring 2" }) },
+      [`POST ${base}/custom-field-jobs/j1/preview/`]: { body: job({ state: "previewing" }) },
+      [`GET ${base}/custom-field-jobs/j1/items/`]: { body: page([]) },
+    });
+    renderApp("/custom-fields");
+    await userEvent.click(await screen.findByRole("tab", { name: "Rings by name" }));
+    const fieldSelect = await screen.findByLabelText("Ring field");
+    expect(fieldSelect).toHaveValue("f1"); // the only field with "ring" in its name
+    expect(within(fieldSelect).queryByRole("option", { name: "Cost Center" })).not.toBeInTheDocument(); // no value list
+    await userEvent.selectOptions(screen.getByLabelText("Ring"), "Ring 2");
+    await userEvent.type(screen.getByLabelText("Devices"), "MCWDCAL2CKALAPODAS");
+    await userEvent.click(screen.getByRole("button", { name: "Check list" }));
+    const result = await screen.findByRole("region", { name: "Matched devices" });
+    expect(within(result).getByRole("checkbox", { name: "Include MCWDCAL2CKALAPODAS" })).toBeChecked();
+    expect(within(result).queryByRole("checkbox", { name: "Include MCWDCAL2CKALASRV" })).not.toBeInTheDocument();
+    expect(within(result).getByText("Server: workstations only")).toBeInTheDocument();
+    const checked = calls.find((c) => c.url === `${base}/custom-field-jobs/check-prefix/`);
+    expect(JSON.parse(String(checked?.init?.body))).toEqual({ field: "f1", text: "MCWDCAL2CKALAPODAS", prefix_length: 13 });
+    await userEvent.click(screen.getByRole("button", { name: "Prepare ring change for 2 devices" }));
+    const created = calls.find((c) => c.method === "POST" && c.url === `${base}/custom-field-jobs/`);
+    expect(JSON.parse(String(created?.init?.body))).toEqual({ field: "f1", value: "Ring 2", source: "selection", assets: ["a1", "a2"], origin: "name_prefix" });
+  });
 });

@@ -12,6 +12,7 @@ import { formatUtc } from "../../lib/format";
 import { CAP, type AssetRow, type CfJob, type Customer, type CustomFieldDef, type Paginated } from "../../lib/types";
 import { advancedParams, DeviceFilters, EMPTY_ADVANCED } from "../inventory/DeviceFilters";
 import { JobPanel } from "./JobPanel";
+import { RingsByName } from "./RingsByName";
 
 const PAGE = 50;
 const ROLE_LABELS: Record<string, string> = {
@@ -479,6 +480,7 @@ function Workspace({ customer }: { customer: Customer }) {
       { id: "devices", label: "Device assignments", content: <SelectDevices customer={customer} onJob={open} /> },
       { id: "placeholder", label: "Placeholder for all devices", content: <FillEmpty customer={customer} onJob={open} /> },
       { id: "import", label: "Import list", content: <ImportList customer={customer} onJob={open} /> },
+      { id: "rings", label: "Rings by name", content: <RingsByName customer={customer} onJob={open} /> },
     ] : []),
     { id: "history", label: "Assignment history", content: <History customer={customer} onOpen={open} /> },
     { id: "fields", label: "Field overview", content: <FieldOverview customer={customer} /> },
