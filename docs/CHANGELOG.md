@@ -1,5 +1,12 @@
 # Changelog
 
+## NPS-01 - 2026-12-01 - Match by name (groups) and Rings by name
+
+- **Group moves -> Match by name**: paste or upload device names and choose the group from the dropdown. Each line lists **every** VSA X device whose name starts with the same first characters (13 by default, 5-63), with its current group and what would happen (move, already in the group, other organisation, not in VSA X). Tick the devices to move; a line matching more than 10 devices starts unticked. The ticked devices are moved (administrators) or suggested (engineers) with the same steps as Move a list, including the stop on "answered OK but did not apply".
+- **Custom fields -> Rings by name**: the same list check for a ring custom field (for example *PatchRing*) and a ring chosen from the field's value list. Servers are listed as excluded. **Prepare ring change** creates a normal custom field job for the ticked workstations: preview (Assign / Update / Already correct), apply by an administrator, read back. The job's audit event records `origin: name_prefix`.
+- Lines shorter than the compared characters only match a device with exactly that name, so a short line cannot select many devices.
+- API: `POST /customers/{id}/group-moves/check-prefix/` and `POST /customers/{id}/custom-field-jobs/check-prefix/` (record nothing); job create accepts `origin: "name_prefix"`.
+
 ## MOV-05 - 2026-12-01 - firewall support ID in "Answered by"
 
 - When a firewall block page answers a VSA X write (F5 BIG-IP "Request Rejected": "Your support ID is: ..."), the move reason / job note now shows **support ID ...** next to the page title and cookie names. The firewall administrator looks the ID up to see which rule rejected the request. Only the digits are kept, never the rest of the page.

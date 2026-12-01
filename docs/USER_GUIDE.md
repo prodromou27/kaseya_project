@@ -386,6 +386,26 @@ Execution is refused when the approval is older than 24 hours, the device has ch
 the destination group is no longer active, or the inventory is stale. When execution is not enabled the page says why,
 and the move can still be made manually in VSA X.
 
+## Match by name and Rings by name (NPS-01)
+
+Use these when your list has device names that do not exactly match VSA X (for example names cut short or with a
+different ending). Instead of the full name, the portal compares the **first 13 characters** (change it under
+*Characters to compare*, 5-63) and lists **every** device whose name starts with them. `MCWDCAL2CKALAPODAS` compares
+`MCWDCAL2CKALA`, so it also finds `MCWDCAL2CKALAXX`.
+
+- **Group moves -> Match by name**: paste the names (one per line) or upload TXT, CSV or Excel, choose **Move to
+  group** and press **Check list**. Each device shows its current group and the result: *move*, already in the group,
+  another organisation, not in VSA X, or *too short to compare* (a line shorter than the compared characters only
+  matches a device with exactly that name). Untick the devices that should not move; a line matching more than 10
+  devices starts unticked. Then move the ticked devices exactly as in *Move a list* (engineers suggest them instead).
+- **Custom fields -> Rings by name**: choose the **Ring field** (preselected when one field with a value list has
+  "ring" in its name) and the **Ring**, paste or upload the names and press **Check list**. Servers are listed as
+  *excluded* and never changed. **Prepare ring change for N devices** opens a normal custom field job: it shows each
+  device's current ring (Assign / Update / Already correct) before anything is written, an administrator applies it,
+  and each value is read back.
+
+The check itself records and sends nothing.
+
 ## Custom fields (assign VSA X custom fields to workstations)
 
 **VSA operations → Custom fields** sets an existing VSA X custom field (for example *PatchRing*) on workstations.
