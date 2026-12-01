@@ -1,5 +1,9 @@
 # Changelog
 
+## MOV-05 - 2026-12-01 - firewall support ID in "Answered by"
+
+- When a firewall block page answers a VSA X write (F5 BIG-IP "Request Rejected": "Your support ID is: ..."), the move reason / job note now shows **support ID ...** next to the page title and cookie names. The firewall administrator looks the ID up to see which rule rejected the request. Only the digits are kept, never the rest of the page.
+
 ## SYN-02 - 2026-12-01 - edit sync schedules
 
 - **Settings -> Sync schedules**: each schedule now has **Edit** (interval 1-168 hours, enabled on/off) and **Run now** (due at once; the worker starts it within a minute). Before, the page could only enable or disable a schedule.

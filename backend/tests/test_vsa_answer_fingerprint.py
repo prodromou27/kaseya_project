@@ -53,3 +53,17 @@ def test_redacted_cookie_list_is_not_spelled_out():
     assert describe(stored["fingerprint"]) == 'page title "Request Rejected"; sets cookies TS01ab'
     # Records written before the rename: the redactor had replaced the list with a string.
     assert describe({"title": "Request Rejected", "cookie_names": "[REDACTED]"}) == 'page title "Request Rejected"'
+
+
+def test_keeps_the_f5_support_id_for_the_firewall_administrator():
+    page = (
+        b"<html><head><title>Request Rejected</title></head><body>The requested URL was rejected. Please consult with "
+        b"your administrator.<br><br>Your support ID is: 4210753936270410387<br><br>"
+        b"<a href='javascript:history.back();'>[Go Back]</a></body></html>"
+    )
+    fp = fingerprint(_Resp({"Content-Type": "text/html", "Set-Cookie": "f5avraaaaaaaaaaaaaaaa_session_=x"}, page))
+    assert fp["support_id"] == "4210753936270410387"
+    assert "support ID 4210753936270410387" in describe(fp)
+    assert "consult" not in str(fp)  # the rest of the page is not kept
+    # A JSON answer that happens to contain a long number is not a block page.
+    assert "support_id" not in fingerprint(_Resp({}, b'{"reference": 12345678}'))

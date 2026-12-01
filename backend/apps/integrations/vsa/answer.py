@@ -6,7 +6,9 @@ contain data), only this is kept:
 
 * the ``<title>`` of an HTML answer (block pages carry "Request Rejected", "Access Denied", a support ID, ...),
 * an allowlist of headers that name a proxy, CDN or WAF (values cut to 120 characters),
-* the *names* of cookies the answer sets (F5 ``TS...``, Imperva ``incap_ses...``) - never their values.
+* the *names* of cookies the answer sets (F5 ``TS...``, Imperva ``incap_ses...``) - never their values,
+* a WAF block page's support/incident ID (F5 "Your support ID is: 123...", digits only): the firewall administrator
+  looks it up to see which rule rejected the request.
 """
 
 from __future__ import annotations
@@ -31,6 +33,9 @@ HEADERS = (
     "Location",
 )
 _TITLE = re.compile(rb"<title[^>]*>(.{0,400}?)</title>", re.IGNORECASE | re.DOTALL)
+_SUPPORT_ID = re.compile(
+    rb"(?:support|incident|reference)\s*(?:ID|number)?\s*(?:is)?\s*[:#]?\s*([0-9]{6,40})", re.IGNORECASE
+)
 _COOKIE_NAME = re.compile(r"^\s*([A-Za-z0-9_.\-]{1,64})=")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 
@@ -53,9 +58,15 @@ def fingerprint(resp: Any) -> dict[str, Any]:
     content = getattr(resp, "content", b"") or b""
     if isinstance(content, bytes) and (match := _TITLE.search(content[:65536])):
         title = _clean(html.unescape(match.group(1).decode("utf-8", "replace")), 150)
+    support_id = ""
+    if title and isinstance(content, bytes) and (sid := _SUPPORT_ID.search(content[:65536])):
+        support_id = sid.group(1).decode("ascii")
     # "jar_names", not "cookie_names": stored fingerprints pass the secret redactor, which blanks any key containing
     # "cookie" (only names are kept here, never values).
-    return {"title": title, "headers": found, "jar_names": cookies}
+    fp: dict[str, Any] = {"title": title, "headers": found, "jar_names": cookies}
+    if support_id:
+        fp["support_id"] = support_id
+    return fp
 
 
 def describe(fp: dict[str, Any] | None) -> str:
@@ -65,6 +76,8 @@ def describe(fp: dict[str, Any] | None) -> str:
     parts = []
     if fp.get("title"):
         parts.append(f'page title "{fp["title"]}"')
+    if fp.get("support_id"):
+        parts.append(f"support ID {fp['support_id']} (give it to the firewall administrator)")
     parts += [f"{k}: {v}" for k, v in (fp.get("headers") or {}).items()]
     names = fp.get("jar_names") or fp.get("cookie_names")
     if isinstance(names, list) and names:  # older records hold the redactor's "[REDACTED]" string: skip it
