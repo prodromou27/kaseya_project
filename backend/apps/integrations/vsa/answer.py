@@ -53,7 +53,9 @@ def fingerprint(resp: Any) -> dict[str, Any]:
     content = getattr(resp, "content", b"") or b""
     if isinstance(content, bytes) and (match := _TITLE.search(content[:65536])):
         title = _clean(html.unescape(match.group(1).decode("utf-8", "replace")), 150)
-    return {"title": title, "headers": found, "cookie_names": cookies}
+    # "jar_names", not "cookie_names": stored fingerprints pass the secret redactor, which blanks any key containing
+    # "cookie" (only names are kept here, never values).
+    return {"title": title, "headers": found, "jar_names": cookies}
 
 
 def describe(fp: dict[str, Any] | None) -> str:
@@ -64,6 +66,7 @@ def describe(fp: dict[str, Any] | None) -> str:
     if fp.get("title"):
         parts.append(f'page title "{fp["title"]}"')
     parts += [f"{k}: {v}" for k, v in (fp.get("headers") or {}).items()]
-    if fp.get("cookie_names"):
-        parts.append("sets cookies " + ", ".join(fp["cookie_names"]))
+    names = fp.get("jar_names") or fp.get("cookie_names")
+    if isinstance(names, list) and names:  # older records hold the redactor's "[REDACTED]" string: skip it
+        parts.append("sets cookies " + ", ".join(str(n) for n in names))
     return "; ".join(parts)

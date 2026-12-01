@@ -25,7 +25,7 @@ def test_identifies_a_waf_block_page_without_keeping_the_body():
     fp = fingerprint(resp)
     assert fp["title"] == "Request Rejected"
     assert fp["headers"]["Server"] == "BigIP"
-    assert fp["cookie_names"] == ["TS01abc123", "other"]  # names only
+    assert fp["jar_names"] == ["TS01abc123", "other"]  # names only
     text = describe(fp)
     assert 'page title "Request Rejected"' in text
     assert "Server: BigIP" in text
@@ -40,7 +40,16 @@ def test_empty_for_a_plain_answer_and_none():
     assert fingerprint(_Resp({"Content-Type": "application/json"}, b"{}")) == {
         "title": "",
         "headers": {},
-        "cookie_names": [],
+        "jar_names": [],
     }
     assert describe(None) == ""
-    assert describe({"title": "", "headers": {}, "cookie_names": []}) == ""
+    assert describe({"title": "", "headers": {}, "jar_names": []}) == ""
+
+
+def test_redacted_cookie_list_is_not_spelled_out():
+    from apps.core.redaction import redact
+
+    stored = redact({"fingerprint": {"title": "Request Rejected", "headers": {}, "jar_names": ["TS01ab"]}})
+    assert describe(stored["fingerprint"]) == 'page title "Request Rejected"; sets cookies TS01ab'
+    # Records written before the rename: the redactor had replaced the list with a string.
+    assert describe({"title": "Request Rejected", "cookie_names": "[REDACTED]"}) == 'page title "Request Rejected"'

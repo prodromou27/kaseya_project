@@ -48,6 +48,23 @@ async function checkList() {
 }
 
 describe("move a list of devices (MOV-02)", () => {
+  it("filters the checked devices by result and text", async () => {
+    routes(true);
+    const result = await checkList();
+    const table = within(result).getByRole("table", { name: "Devices in the list" });
+    const rows = () => within(table).getAllByRole("row").length - 1;
+    expect(rows()).toBe(3);
+    await userEvent.click(within(result).getByRole("button", { name: "Will be moved (2)" }));
+    expect(rows()).toBe(2);
+    await userEvent.click(within(result).getByRole("button", { name: "not in VSA X (1)" }));
+    expect(within(table).getByText("GHOST-PC")).toBeInTheDocument();
+    expect(rows()).toBe(1);
+    await userEvent.click(within(result).getByRole("button", { name: "All (3)" }));
+    await userEvent.type(within(result).getByLabelText("Find"), "ws-02");
+    expect(rows()).toBe(1);
+    expect(within(result).getByText("1 of 3 shown")).toBeInTheDocument();
+  });
+
   it("checks the list, skips devices not in VSA X and moves the rest one by one after confirmation", async () => {
     const { calls } = routes(true);
     const result = await checkList();

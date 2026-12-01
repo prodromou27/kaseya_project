@@ -1,5 +1,10 @@
 # Changelog
 
+## MOV-04 - 2026-12-01 - group move list: filters; readable "answered by"
+
+- **Group moves -> Move a list**: the checked devices can be filtered by result - All, Will be moved, Skipped, or one skip reason (not in VSA X, already in the group, other organisation, ...) with counts - and searched by name, serial, group or site; **Download shown (CSV)** exports the filtered rows. Replaces the single "Show skipped only" box.
+- "Answered by" listed the cookie names as `[, R, E, D, A, C, T, E, D, ]`: the stored answer fingerprint used the key `cookie_names`, which the secret redactor blanks. Renamed to `jar_names` (names only, never values); older records now simply omit the cookies.
+
 ## PRP-02 - 2026-11-30 - patch status follows the patch policy
 
 - **Pending** now means: OS updates that the device's VSA X patch policy approves are waiting (the policy's `OsRules` with `Field=SEVERITY` and an `APPROVE...` action; Critical and Important when the policy is unknown). Before, any available update - drivers, optional and feature updates included - or any program the portal catalog considers outdated made a device Pending, so almost every device was Pending.

@@ -30,13 +30,17 @@ const SKIPPED: [string, string][] = [
   ["other_customer", "other customer"], ["duplicate", "listed twice"], ["invalid", "not a device name"], ["unsupported", "asset tag"],
 ];
 
+const BOM = String.fromCharCode(0xfeff); // Excel opens UTF-8 CSV correctly with a byte-order mark
+const CRLF = String.fromCharCode(13, 10);
+
 export function MoveList({ customer }: { customer: Customer }) {
   const qc = useQueryClient();
   const canSuggest = customer.my_capabilities.includes("customer.group_move.propose");
   const [target, setTarget] = useState("");
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [onlySkipped, setOnlySkipped] = useState(false);
+  const [show, setShow] = useState("all"); // all | move | skipped | a skip reason
+  const [find, setFind] = useState("");
   const [sure, setSure] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -105,7 +109,22 @@ export function MoveList({ customer }: { customer: Customer }) {
     return { device: row.hostname, ok: true, text: "Suggested; waiting for an administrator" };
   });
 
-  const shown = data ? data.rows.filter((r) => !onlySkipped || r.status !== "move") : [];
+  const needle = find.trim().toLowerCase();
+  const shown = data
+    ? data.rows
+      .filter((r) => show === "all" || (show === "skipped" ? r.status !== "move" : r.status === show))
+      .filter((r) => !needle || [r.input, r.hostname, r.current_group, r.site, r.note].some((v) => (v ?? "").toLowerCase().includes(needle)))
+    : [];
+  const skippedCount = data ? data.rows.length - data.rows.filter((r) => r.status === "move").length : 0;
+  const downloadShown = () => {
+    const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [["line", "in_the_list", "device", "current_group", "site", "result", "note"].join(",")]
+      .concat(shown.map((r) => [r.line, r.input, r.hostname, r.current_group, r.site, r.status === "move" ? "move" : `skipped: ${r.status}`, r.note].map(cell).join(",")));
+    const url = URL.createObjectURL(new Blob([BOM + lines.join(CRLF)], { type: "text/csv;charset=utf-8" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `group-move-check-${data?.target.name ?? "list"}.csv` });
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   return (
     <div className="space-y-4">
       <section aria-label="Device list" className="list-workspace space-y-3">
@@ -144,9 +163,18 @@ export function MoveList({ customer }: { customer: Customer }) {
             <span className="font-semibold text-slate-900">Move to {data.target.name}:</span>
             <Badge tone={data.to_move ? "good" : "neutral"}>{data.to_move} will be moved</Badge>
             {SKIPPED.filter(([k]) => data.counts[k]).map(([k, label]) => <Badge key={k} tone={k === "not_in_vsa" ? "warn" : "neutral"}>{data.counts[k]} skipped: {label}</Badge>)}
-            {data.rows.length > data.to_move ? (
-              <label className="ml-auto flex items-center gap-1 text-xs text-slate-600"><input type="checkbox" checked={onlySkipped} onChange={(e) => setOnlySkipped(e.target.checked)} />Show skipped only</label>
-            ) : null}
+          </div>
+          <div className="flex flex-wrap items-end gap-2" role="group" aria-label="Filter the checked devices">
+            <div className="segmented flex-wrap" role="group" aria-label="Show">
+              {([["all", `All (${data.rows.length})`], ["move", `Will be moved (${data.to_move})`], ["skipped", `Skipped (${skippedCount})`],
+                ...SKIPPED.filter(([k]) => data.counts[k]).map(([k, label]): [string, string] => [k, `${label} (${data.counts[k]})`])] as [string, string][])
+                .map(([k, label]) => <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)}>{label}</button>)}
+            </div>
+            <label className="list-label">Find
+              <input className="input w-56" type="search" maxLength={100} value={find} placeholder="name, serial, group, site" onChange={(e) => setFind(e.target.value)} />
+            </label>
+            <button type="button" className="btn-secondary" disabled={!shown.length} onClick={downloadShown}>Download shown (CSV)</button>
+            <span className="text-xs text-slate-500" aria-live="polite">{shown.length} of {data.rows.length} shown</span>
           </div>
           {data.counts.stale ? (
             <p role="alert" className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-inset ring-amber-200">
@@ -160,6 +188,7 @@ export function MoveList({ customer }: { customer: Customer }) {
                 <tr><th className="px-2 py-1.5">Line</th><th className="px-2 py-1.5">In the list</th><th className="px-2 py-1.5">Device in VSA X</th><th className="px-2 py-1.5">Current group</th><th className="px-2 py-1.5">Result</th></tr>
               </thead>
               <tbody>
+                {shown.length === 0 ? <tr><td colSpan={5} className="px-2 py-3 text-center text-sm text-slate-500">No device matches the filter.</td></tr> : null}
                 {shown.map((r) => (
                   <tr key={`${r.line}-${r.input}`} className="border-t border-slate-100">
                     <td className="px-2 py-1 text-xs text-slate-500">{r.line}</td>
