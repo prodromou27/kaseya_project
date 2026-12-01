@@ -326,6 +326,72 @@ def _set_device(item: dict[str, Any], c: dict[str, Any], seen_assets: set[str], 
         seen_assets.add(str(c["asset_id"]))
 
 
+# ------------------------------------------------------------------------------------------------ NPS-01: by name start
+
+PREFIX_DEFAULT, PREFIX_MIN, PREFIX_MAX = 13, 5, 63
+PREFIX_MANY = 10  # more devices than this for one line: shown, but not ticked by default
+
+
+def parse_prefix_length(value: Any) -> int:
+    """How many leading characters of the name to compare (5-63, default 13)."""
+    if value is None or value == "":
+        return PREFIX_DEFAULT
+    try:
+        number = int(str(value).strip())
+    except ValueError:
+        number = 0
+    if not PREFIX_MIN <= number <= PREFIX_MAX:
+        raise serializers.ValidationError({"prefix_length": f"Compare {PREFIX_MIN} to {PREFIX_MAX} characters."})
+    return number
+
+
+def match_prefix(
+    customer: Any,
+    instance: Any,
+    records: list[InputRecord],
+    length: int = PREFIX_DEFAULT,
+    *,
+    workstations_only: bool = True,
+) -> list[dict[str, Any]]:
+    """Every device of this customer's current inventory whose hostname starts with the line's first ``length``
+    characters (case-insensitive; a line's domain part is ignored). A shorter line only matches a device with exactly
+    that name. One dict per matched device, or one per line without devices (``not_found``, ``too_short``,
+    ``invalid``, ``duplicate``); each carries ``key`` and ``many``. A device is listed once, under its first line."""
+    by_host = sorted((r for r in _rows(customer.id, instance.id) if r["host"]), key=lambda r: r["host"])
+    seen_keys: set[str] = set()
+    seen_assets: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for position, rec in enumerate(records):
+        base = {"position": position, "input_identifier": rec.raw[:255], "input_row": rec.row}
+        name = (rec.ids.get("hostname") or rec.ids.get("fqdn") or rec.raw).strip()
+        host = name.split(".", 1)[0].strip().casefold()
+        if not _valid("hostname", host):
+            out.append({**base, "key": "", "many": False, "match_status": "invalid", "match_note": "Not a valid name"})
+            continue
+        short = len(host) < length
+        key = host if short else host[:length]
+        line = {**base, "key": key, "many": False}
+        if key in seen_keys:
+            out.append({**line, "match_status": "duplicate", "match_note": "Same start as a line above"})
+            continue
+        seen_keys.add(key)
+        found = [r for r in by_host if (r["host"] == key if short else r["host"].startswith(key))]
+        fresh = [r for r in found if str(r["asset_id"]) not in seen_assets]
+        if not found:
+            status, note = ("too_short", "Shorter than the characters compared") if short else ("not_found", "")
+            out.append({**line, "match_status": status, "match_note": note})
+            continue
+        if not fresh:
+            out.append({**line, "match_status": "duplicate", "match_note": "Same devices as a line above"})
+            continue
+        many = len(fresh) > PREFIX_MANY
+        for r in fresh:
+            item = {**line, "many": many}
+            _set_device(item, r, seen_assets, workstations_only)
+            out.append(item)
+    return out
+
+
 def _elsewhere(user: Any, customer: Any, kind: str, value: str) -> bool:
     """Whether the identifier exists in another customer the user may read (only those are named)."""
     from apps.accounts import scope
