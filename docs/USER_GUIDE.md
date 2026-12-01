@@ -400,6 +400,8 @@ different ending). Instead of the full name, the portal compares the **first 13 
   are still in a group marked *Use as an onboarding group* (Groups & network -> the group); when no group is marked, the
   page says so and moves nothing. Untick the devices that should not move; a line matching more than 10
   devices starts unticked. Then move the ticked devices exactly as in *Move a list* (engineers suggest them instead).
+  **Download move script (Python)** is offered here too and contains only the ticked devices (the portal re-checks the
+  list, including the onboarding rule, when it builds the script).
 - **Custom fields -> Rings by name**: choose the **Ring field** (preselected when one field with a value list has
   "ring" in its name) and the **Ring**, paste or upload the names and press **Check list**. Servers are listed as
   *excluded* and never changed. **Prepare ring change for N devices** opens a normal custom field job: it shows each

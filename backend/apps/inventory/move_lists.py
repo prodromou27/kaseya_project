@@ -56,6 +56,15 @@ def _note(status: str, o: Any) -> str:
     return SKIP_NOTES[status]
 
 
+def only_assets(result: dict[str, Any], assets: set[str]) -> dict[str, Any]:
+    """Keep ``move`` only for the ticked devices (Match by name); the others become ``not_selected``."""
+    rows = [
+        r if r["status"] != MOVE or r["asset_id"] in assets else {**r, "status": "not_selected", "note": "Not ticked"}
+        for r in result["rows"]
+    ]
+    return {**result, "rows": rows, "to_move": sum(1 for r in rows if r["status"] == MOVE)}
+
+
 def destinations(customer_id: Any) -> list[dict[str, str]]:
     """Active groups of the current inventory, the choices for "Move to"."""
     return [

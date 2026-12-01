@@ -21,6 +21,15 @@ from . import move_execution, move_lists, moves
 from .models import GroupMoveExecution, GroupMoveRequest
 
 
+def _asset_list(data: Any) -> set[str]:
+    """Ticked device ids: a JSON list, or a comma-separated form field (multipart uploads)."""
+    raw = data.getlist("assets") if hasattr(data, "getlist") else data.get("assets")
+    if isinstance(raw, str):
+        raw = [raw]
+    values = [v for item in (raw or []) for v in str(item).split(",")]
+    return {v.strip() for v in values if v.strip()}
+
+
 class ExecutionSerializer(serializers.ModelSerializer):
     executed_by = serializers.SlugRelatedField(slug_field="email", read_only=True)
     answer = serializers.SerializerMethodField()
@@ -313,7 +322,15 @@ class GroupMoveViewSet(CustomerScopedMixin, mixins.ListModelMixin, mixins.Retrie
         except serializers.ValidationError as exc:
             raise ValidationError({"target_group": "Choose the group to move the devices to."}) from exc
         records = move_lists.records_from(request.data, request.FILES)
-        result = move_lists.check(customer, request.user, target, records)
+        if request.data.get("prefix_length") not in (None, ""):
+            # NPS-01 Match by name: re-check by name start (with the onboarding rule), keep only the ticked devices.
+            from apps.customfields.matching import parse_prefix_length
+
+            length = parse_prefix_length(request.data.get("prefix_length"))
+            result = move_lists.check(customer, request.user, target, records, prefix_length=length)
+            result = move_lists.only_assets(result, _asset_list(request.data))
+        else:
+            result = move_lists.check(customer, request.user, target, records)
         from .models import GroupNode
         from .queries import current_generations
 

@@ -239,3 +239,34 @@ def test_check_prefix_permissions_and_tenant_isolation(world, demo):  # noqa: F8
         f"/api/v1/customers/{world.customer_b.id}/group-moves/check-prefix/", body, format="json"
     )
     assert other.status_code == 400 and "target_group" in other.json()["error"]["details"]
+
+
+def test_export_move_script_for_match_by_name_has_only_ticked_onboarding_devices(world, enabled, single_admin):  # noqa: F811
+    target, _inside, outside = setup_list(world)
+    same = [o for o in outside if o.group_external_id == outside[0].group_external_id][:2]
+    other = next(o for o in outside if o.group_external_id != outside[0].group_external_id)
+    for o, name in zip([*same, other], ["SCRIPTPREFIX01", "SCRIPTPREFIX02", "SCRIPTPREFIX03"], strict=True):
+        type(o).objects.filter(pk=o.pk).update(hostname=name)
+    onboarding(world, same[0])
+    url = f"/api/v1/customers/{world.customer_a.id}/group-moves/list-script/"
+    body = {
+        "text": "SCRIPTPREFIX0X",
+        "target_group": str(target.id),
+        "prefix_length": 13,
+        "assets": [str(same[0].asset_id)],
+    }
+    resp = world.client(world.admin_a).post(url, body, format="json")
+    assert resp.status_code == 200, resp.content
+    text = resp.content.decode()
+    assert same[0].asset.external_id in text
+    assert same[1].asset.external_id not in text  # in an onboarding group, but not ticked
+    assert other.asset.external_id not in text  # not in an onboarding group
+    assert (
+        AuditEvent.objects.filter(action="group_move.list_script_exported").latest("created_at").metadata["devices"]
+        == 1
+    )
+    # The ticked devices also arrive as a comma-separated form field (file upload).
+    upload = SimpleUploadedFile("list.txt", b"SCRIPTPREFIX0X\n", content_type="text/plain")
+    form = {"file": upload, "target_group": str(target.id), "prefix_length": "13", "assets": str(same[1].asset_id)}
+    text = world.client(world.admin_a).post(url, form, format="multipart").content.decode()
+    assert same[1].asset.external_id in text and same[0].asset.external_id not in text

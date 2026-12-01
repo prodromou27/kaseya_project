@@ -125,6 +125,7 @@ describe("match a list by name (NPS-01)", () => {
       [`GET ${base}/destinations/`]: { body: { groups: [{ id: "g52", name: "Sales", external_id: "52", site: "2001", organization: "1001", source: "VSA" }] } },
       [`POST ${base}/check-prefix/`]: { body },
       [`POST ${base}/move-now/`]: { body: moved() },
+      [`POST ${base}/list-script/`]: { body: {} },
     } as never);
     renderApp("/group-moves?tab=prefix");
     await userEvent.type(await screen.findByLabelText("Devices"), "MCWDCAL2CKALAPODAS");
@@ -140,7 +141,12 @@ describe("match a list by name (NPS-01)", () => {
     expect(within(result).queryByRole("checkbox", { name: "Move MCWDCAL2CKALAZZ" })).not.toBeInTheDocument();
     expect(within(result).queryByText(/No onboarding group is marked/)).not.toBeInTheDocument();
     await userEvent.click(within(result).getByRole("checkbox", { name: "Move MCWDCAL2CKALAXX" }));
-    expect(screen.queryByRole("button", { name: "Download move script (Python)" })).not.toBeInTheDocument();
+    // The script holds only the ticked devices (the server re-checks the list with the same rules).
+    await userEvent.click(screen.getByRole("button", { name: "Download move script (Python)" }));
+    await waitFor(() => expect(c2.some((c) => c.url.endsWith("/list-script/"))).toBe(true));
+    expect(JSON.parse(String(c2.find((c) => c.url.endsWith("/list-script/"))?.init?.body))).toEqual({
+      text: "MCWDCAL2CKALAPODAS", target_group: "g52", prefix_length: 13, assets: ["a1"],
+    });
     await userEvent.click(screen.getByLabelText(/Move 1 device to Sales in VSA X now/));
     await userEvent.click(screen.getByRole("button", { name: "Move 1 device" }));
     await waitFor(() => expect(c2.filter((c) => c.url.endsWith("/move-now/"))).toHaveLength(1));
