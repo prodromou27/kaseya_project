@@ -24,6 +24,7 @@ type Check = {
   target: { id: string; name: string; external_id: string; organization: string };
   rows: Row[]; counts: Record<string, number>; to_move: number;
   execution_available: boolean; execution_unavailable_reason: string; move_now_allowed: boolean;
+  prefix_length?: number; onboarding_groups?: number;
 };
 type Result = { device: string; ok: boolean; text: string };
 
@@ -31,7 +32,7 @@ const SKIPPED: [string, string][] = [
   ["not_in_vsa", "not in VSA X"], ["already_there", "already in the group"], ["other_organization", "other organisation"],
   ["ambiguous", "several matches"], ["stale", "inventory out of date"], ["no_group", "no group reported"],
   ["other_customer", "other customer"], ["duplicate", "listed twice"], ["invalid", "not a device name"], ["unsupported", "asset tag"],
-  ["too_short", "too short to compare"],
+  ["too_short", "too short to compare"], ["not_onboarding", "not in an onboarding group"],
 ];
 
 const BOM = String.fromCharCode(0xfeff); // Excel opens UTF-8 CSV correctly with a byte-order mark
@@ -141,8 +142,9 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
         {prefix ? (
           <p className="text-sm text-slate-600">
             Paste device names (one per line) or upload a TXT, CSV or Excel file, then choose the group. Each line lists <strong>every</strong> device
-            whose name starts with the same first characters (13 unless you change it), so names that differ at the end still match. Tick the
-            devices to move; a line that matches more than 10 devices starts unticked.
+            whose name starts with the same first characters (13 unless you change it), so names that differ at the end still match. Only devices
+            that are still in an <strong>onboarding group</strong> are moved; the others are skipped. Tick the devices to move; a line that matches
+            more than 10 devices starts unticked.
           </p>
         ) : (
           <p className="text-sm text-slate-600">
@@ -200,6 +202,13 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
             <button type="button" className="btn-secondary" disabled={!shown.length} onClick={downloadShown}>Download shown (CSV)</button>
             <span className="text-xs text-slate-500" aria-live="polite">{shown.length} of {data.rows.length} shown</span>
           </div>
+          {prefix && data.onboarding_groups === 0 ? (
+            <p role="alert" className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-inset ring-amber-200">
+              No onboarding group is marked for this customer, so no device is moved: Match by name only moves devices that are still in an
+              onboarding group. Open the group under <span className="font-medium">Groups &amp; network</span> and tick
+              <span className="font-medium"> Use as an onboarding group</span>, then check the list again.
+            </p>
+          ) : null}
           {data.counts.stale ? (
             <p role="alert" className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-inset ring-amber-200">
               The inventory is out of date, so {data.counts.stale} device{data.counts.stale === 1 ? " is" : "s are"} not moved: the portal only moves devices

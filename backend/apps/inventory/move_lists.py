@@ -21,7 +21,7 @@ from apps.accounts.roles import Cap
 from apps.customfields import matching
 
 from . import move_execution
-from .models import GroupMoveRequest, GroupNode
+from .models import GroupMoveRequest, GroupNode, GroupSetting
 from .queries import current_generations, current_observations, stale_cutoff
 
 MOVE = "move"
@@ -37,6 +37,7 @@ SKIP_NOTES = {
     "duplicate": "Listed twice - skipped",
     "unsupported": "Asset tags are not collected from VSA X - skipped",
     "too_short": "Shorter than the characters compared and no device has exactly this name - skipped",
+    "not_onboarding": "Not in an onboarding group - skipped",
 }
 _FROM_MATCH = {
     "not_found": "not_in_vsa",
@@ -47,6 +48,12 @@ _FROM_MATCH = {
     "unsupported": "unsupported",
     "too_short": "too_short",
 }
+
+
+def _note(status: str, o: Any) -> str:
+    if status == "not_onboarding" and o is not None:
+        return f"Not in an onboarding group (now in {o.group_name or o.group_external_id}) - skipped"
+    return SKIP_NOTES[status]
 
 
 def destinations(customer_id: Any) -> list[dict[str, str]]:
@@ -119,6 +126,16 @@ def check(
             "asset_id", flat=True
         )
     )
+    # Match by name (NPS-01) only moves devices still in an onboarding group (Groups & network -> onboarding).
+    onboarding_ids = (
+        set(
+            GroupSetting.objects.filter(
+                customer=customer, integration_instance=instance, is_onboarding=True
+            ).values_list("group_external_id", flat=True)
+        )
+        if prefix_length
+        else set()
+    )
     cutoff = stale_cutoff()
     rows = []
     for item in items:
@@ -135,13 +152,15 @@ def check(
                 status = "other_organization"
             elif o.group_external_id == target.external_id:
                 status = "already_there"
+            elif prefix_length and o.group_external_id not in onboarding_ids:
+                status = "not_onboarding"
             else:
                 status = MOVE
         row = {
             "line": item.get("input_row") or item["position"] + 1,
             "input": item["input_identifier"],
             "status": status,
-            "note": "Will be moved" if status == MOVE else SKIP_NOTES[status],
+            "note": "Will be moved" if status == MOVE else _note(status, o),
             "asset_id": str(item["asset_id"]) if item.get("asset_id") else None,
             "device": item.get("device_external_id") or "",
             "hostname": item.get("hostname") or "",
@@ -156,7 +175,7 @@ def check(
     counts: dict[str, int] = {}
     for r in rows:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
-    extra = {"prefix_length": prefix_length} if prefix_length else {}
+    extra = {"prefix_length": prefix_length, "onboarding_groups": len(onboarding_ids)} if prefix_length else {}
     return {
         **extra,
         "target": {

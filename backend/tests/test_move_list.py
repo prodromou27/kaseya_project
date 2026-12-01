@@ -154,10 +154,47 @@ def test_export_move_script_requires_apply_permission(world, demo):  # noqa: F81
     assert world.client(world.engineer_b).post(url, body, format="json").status_code in (403, 404)
 
 
+def onboarding(world, observation):
+    """Mark the observation's current group as an onboarding group (Groups & network)."""
+    from apps.inventory.models import GroupSetting
+
+    GroupSetting.objects.update_or_create(
+        customer=world.customer_a,
+        integration_instance=observation.asset.integration_instance,
+        group_external_id=observation.group_external_id,
+        defaults={"is_onboarding": True},
+    )
+
+
+def test_check_prefix_moves_only_devices_in_an_onboarding_group(world, demo):  # noqa: F811
+    target, _inside, outside = setup_list(world)
+    other = next(o for o in outside if o.group_external_id != outside[0].group_external_id)
+    type(outside[0]).objects.filter(pk=outside[0].pk).update(hostname="ONBOARDTESTAB01")
+    type(other).objects.filter(pk=other.pk).update(hostname="ONBOARDTESTAB02")
+    client = world.client(world.engineer_a)
+    body = {"text": "ONBOARDTESTAB99", "target_group": str(target.id)}
+    resp = client.post(url(world, "check-prefix"), body, format="json").json()
+    assert {r["status"] for r in resp["rows"]} == {"not_onboarding"}  # no onboarding group marked yet
+    assert resp["onboarding_groups"] == 0
+    onboarding(world, outside[0])
+    resp = client.post(url(world, "check-prefix"), body, format="json").json()
+    by_host = {r["hostname"]: r for r in resp["rows"]}
+    assert by_host["ONBOARDTESTAB01"]["status"] == "move"
+    assert by_host["ONBOARDTESTAB02"]["status"] == "not_onboarding"
+    assert by_host["ONBOARDTESTAB02"]["note"].startswith("Not in an onboarding group")
+    assert resp["onboarding_groups"] == 1
+    # Move a list (exact names) keeps its own rules: no onboarding check there.
+    exact = client.post(
+        url(world, "check-list"), {"text": "ONBOARDTESTAB02", "target_group": str(target.id)}, format="json"
+    )
+    assert exact.json()["rows"][0]["status"] == "move"
+
+
 def test_check_prefix_lists_every_device_with_the_same_start(world, demo):  # noqa: F811
     target, inside, outside = setup_list(world)
     type(inside).objects.filter(pk=inside.pk).update(hostname="MCWDCAL2CKALAPODAS")
     type(outside[0]).objects.filter(pk=outside[0].pk).update(hostname="MCWDCAL2CKALAXX")
+    onboarding(world, outside[0])
     before = (GroupMoveRequest.objects.count(), AuditEvent.objects.count())
     resp = world.client(world.engineer_a).post(
         url(world, "check-prefix"),
