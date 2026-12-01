@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -74,12 +74,12 @@ describe("reports", () => {
     const report = await screen.findByLabelText("Report");
     expect(within(report).getAllByRole("option").map((o) => o.textContent)).toEqual(["Asset inventory (RPT-01)"]);
     const format = screen.getByLabelText("Format");
-    expect(within(format).getAllByRole("option").map((o) => o.textContent)).toEqual(["CSV", "XLSX", "PDF"]);
+    expect(within(format).getAllByRole("option").map((o) => o.textContent)).toEqual(["CSV", "Excel", "PDF"]);
     await userEvent.selectOptions(format, "pdf");
     await userEvent.type(screen.getByLabelText("Operating system"), "Windows 11");
     await userEvent.click(screen.getByRole("button", { name: "Generate" }));
     const post = calls.find((c) => c.method === "POST");
-    expect(JSON.parse(String(post?.init?.body))).toEqual({ report_type: "asset_inventory", format: "pdf", filters: { os: "Windows 11" } });
+    expect(JSON.parse(String(post?.init?.body))).toEqual({ report_type: "asset_inventory", format: "pdf", filters: { os: "Windows 11" }, options: {} });
     // The file is offered right here when it is ready; no trip to the History tab.
     expect(await screen.findByRole("link", { name: "Download PDF" })).toHaveAttribute("href", "/api/v1/reports/r1/download/");
   });
@@ -102,6 +102,40 @@ describe("reports", () => {
     expect(JSON.parse(String(def?.init?.body))).toMatchObject({ name: "Asset inventory (RPT-01) (ACME)", report_type: "asset_inventory", format: "csv" });
     const sched = calls.find((c) => c.url === `${base}/report-schedules/`);
     expect(JSON.parse(String(sched?.init?.body))).toMatchObject({ definition: "d1", frequency: "monthly", day_of_month: 3, weekday: null, time_of_day: "07:00", recipients: ["a@example.test", "b@example.test"] });
+  });
+});
+
+describe("customized reports (RPT-02)", () => {
+  it("sends the title, cover page, left-out parts and Word format, and keeps them for schedules", async () => {
+    const patch: ReportTemplate = {
+      key: "patch_status", title: "Patch status by device", description: "", formats: ["csv", "xlsx", "pdf", "docx"],
+      required_capabilities: ["customer.export", "customer.read"], columns: ["device_id", "hostname", "patch_status"],
+      sections: ["Scope", "Summary by status", "Installed updates"], limitations: "", filters: {},
+    };
+    const { calls } = routes({
+      "GET /api/v1/report-templates/": { body: [patch] },
+      [`POST ${base}/reports/`]: { status: 202, body: { id: "r1" } },
+      "GET /api/v1/reports/r1/": { body: { id: "r1", state: "completed", download_available: true, format: "docx", row_count: 3, error_code: "" } },
+      [`POST ${base}/report-definitions/`]: { status: 201, body: { id: "d1" } },
+    });
+    renderApp("/reports");
+    await userEvent.selectOptions(await screen.findByLabelText("Format"), "docx");
+    await userEvent.click(screen.getByText("Customize"));
+    await userEvent.type(screen.getByLabelText("Title (optional)"), "Ring 0 - November");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Cover page" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Installed updates" }));
+    await userEvent.click(screen.getByRole("button", { name: "Generate" }));
+    const post = calls.find((c) => c.method === "POST" && c.url === `${base}/reports/`);
+    expect(JSON.parse(String(post?.init?.body))).toEqual({
+      report_type: "patch_status", format: "docx", filters: {},
+      options: { title: "Ring 0 - November", cover: true, exclude_sections: ["Installed updates"] },
+    });
+    expect(await screen.findByRole("link", { name: "Download Word" })).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Send this report regularly"));
+    await userEvent.click(screen.getByRole("button", { name: "Save without schedule" }));
+    await waitFor(() => expect(calls.some((c) => c.url === `${base}/report-definitions/`)).toBe(true));
+    const def = calls.find((c) => c.url === `${base}/report-definitions/`);
+    expect(JSON.parse(String(def?.init?.body)).options).toEqual({ title: "Ring 0 - November", cover: true, exclude_sections: ["Installed updates"] });
   });
 });
 

@@ -164,7 +164,7 @@ function Builder({ customer, sources }: { customer: Customer; sources: Source[] 
           <Field label="Report title (optional)">{(id) => <input id={id} className="input w-64" maxLength={120} value={spec.title} onChange={(e) => setSpec({ ...spec, title: e.target.value })} placeholder={`Custom report: ${source.label}`} />}</Field>
           <Field label="Format">{(id) => (
             <select id={id} className="input" value={format} onChange={(e) => setFormat(e.target.value)}>
-              <option value="xlsx">Excel</option><option value="csv">CSV</option><option value="pdf">PDF</option>
+              <option value="xlsx">Excel</option><option value="csv">CSV</option><option value="pdf">PDF</option><option value="docx">Word</option>
             </select>)}</Field>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">

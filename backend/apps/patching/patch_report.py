@@ -63,6 +63,16 @@ PDF_COLUMNS = (
 )
 STATUSES = ("Failed", "Pending", "Up to date", "Not reported")
 DEFAULT_APPROVED = frozenset({"critical", "important"})
+# RPT-02: the parts a user can include or leave out (names of the sections() below).
+SECTION_NAMES = (
+    "Scope",
+    "Summary by status",
+    "By site",
+    "By group",
+    "Patch failures",
+    "Pending updates",
+    "Installed updates",
+)
 
 
 def approved_severities(os_rules: Any) -> frozenset[str]:

@@ -454,12 +454,14 @@ export type ReportTemplate = {
   formats: string[];
   required_capabilities: string[];
   columns: string[];
+  pdf_columns?: string[];
+  sections?: string[];
   filters: Record<string, { type: string; required: boolean; choices?: string[] }>;
   limitations: string;
   builder?: boolean;
 };
 
-export type ReportDefinitionRow = { id: string; name: string; report_type: string; format: string; filters: Record<string, unknown>; owner: string };
+export type ReportDefinitionRow = { id: string; name: string; report_type: string; format: string; filters: Record<string, unknown>; options?: Record<string, unknown>; owner: string };
 
 export type ReportScheduleRow = {
   id: string;

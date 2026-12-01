@@ -62,6 +62,7 @@ def request_report(
     request: Any,
     *,
     regenerated_from: ReportRun | None = None,
+    options: dict[str, Any] | None = None,
 ) -> ReportRun:
     report_type = REPORT_TYPES[report_type_key]
     run = ReportRun.objects.create(
@@ -70,6 +71,7 @@ def request_report(
         report_type=report_type.key,
         format=fmt,
         filters=filters,
+        options=options or {},
         filters_hash=filters_hash(report_type.key, filters),
         data_basis=report_type.data_basis,
         # A regeneration is pinned to the original snapshot IDs (validated against the customer at generation).
@@ -130,8 +132,12 @@ def _rows_for(report_type: ReportType, run: ReportRun, pins: dict[str, Any]) -> 
 
 
 def _render(report_type: ReportType, run: ReportRun, pins: dict[str, Any]) -> tuple[bytes, int]:
+    from .branding import look_for
+
     rows, evaluation_note = _rows_for(report_type, run, pins)
+    opts = run.options or {}
     title = report_type.title_for(run.filters) if report_type.title_for else report_type.title
+    title = opts.get("title") or title
     columns = report_type.columns_for(run.filters) if report_type.columns_for else report_type.columns
     limitations = report_type.limitations_for(run.filters) if report_type.limitations_for else report_type.limitations
     provenance = {
@@ -147,23 +153,37 @@ def _render(report_type: ReportType, run: ReportRun, pins: dict[str, Any]) -> tu
         "Records included": str(len(rows)),
         "Limitations": limitations or "none",
     }
+    look = look_for(run.customer, opts)
+    pdf_columns = report_type.extra.get("pdf_columns", ())
+    if chosen := [c for c in opts.get("columns", []) if c in columns]:
+        # RPT-02: the columns the user picked, in the report's order, for every format.
+        keep = [i for i, c in enumerate(columns) if c in chosen]
+        columns, rows_out = [columns[i] for i in keep], [[r[i] for i in keep] for r in rows]
+        pdf_columns = ()
+    else:
+        rows_out = rows
     if report_type.sections is not None:
         from .renderers import render_sectioned
 
         sections = report_type.sections(run.customer, run.filters, pins, rows)
+        if include := opts.get("sections"):
+            sections = [sec for sec in sections if sec.name in include]
+        if exclude := opts.get("exclude_sections"):
+            sections = [sec for sec in sections if sec.name not in exclude]
         content = render_sectioned(
             run.format,
             title,
             provenance,
             columns,
-            rows,
+            rows_out,
             sections,
             report_type.main_name,
-            pdf_columns=report_type.extra.get("pdf_columns", ()),
+            pdf_columns=pdf_columns,
+            look=look,
         )
         return content, len(rows)
     renderer = RENDERERS[run.format]
-    return renderer(title, provenance, columns, rows), len(rows)
+    return renderer(title, provenance, columns, rows_out, look=look), len(rows)
 
 
 def _limited(rows: Any) -> Any:

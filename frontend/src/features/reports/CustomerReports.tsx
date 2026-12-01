@@ -9,6 +9,7 @@ import { api, describeError } from "../../lib/api";
 import { formatUtc } from "../../lib/format";
 import { CAP, type Customer, type Paginated, type ReportRun } from "../../lib/types";
 import { ExportButton } from "./ExportButton";
+import { formatLabel } from "./reportOptions";
 
 const columns: ColumnDef<ReportRun, unknown>[] = [
   { header: "Requested", accessorKey: "created_at", cell: ({ getValue }) => formatUtc(String(getValue())) },
@@ -31,7 +32,7 @@ const columns: ColumnDef<ReportRun, unknown>[] = [
       row.original.download_available ? (
         // Plain link: the server re-authorises on every download and streams the private artifact.
         <a className="text-sky-800 underline" href={`/api/v1/reports/${row.original.id}/download/`}>
-          Download {row.original.format.toUpperCase()}
+          Download {formatLabel(row.original.format)}
         </a>
       ) : (
         <span className="text-xs text-slate-500">{row.original.state === "completed" ? "Expired" : "Not available"}</span>

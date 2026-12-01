@@ -27,6 +27,9 @@ class ReportRun(models.Model):
     report_type = models.CharField(max_length=64)
     format = models.CharField(max_length=8, default="csv")
     filters = models.JSONField(default=dict, blank=True)
+    options = models.JSONField(
+        default=dict, blank=True, help_text="RPT-02: title, intro, cover, details, logos, columns, sections"
+    )
     filters_hash = models.CharField(max_length=64)
     state = models.CharField(max_length=16, choices=State.choices, default=State.QUEUED)
     row_count = models.PositiveIntegerField(null=True, blank=True)
@@ -136,6 +139,7 @@ class ReportDefinition(models.Model):
     report_type = models.CharField(max_length=64)
     format = models.CharField(max_length=8, default="csv")
     filters = models.JSONField(default=dict)
+    options = models.JSONField(default=dict, blank=True, help_text="RPT-02: see ReportRun.options")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -209,3 +213,32 @@ class ScheduledExecution(models.Model):
 
     def __str__(self) -> str:
         return f"{self.schedule_id}@{self.slot_at:%Y-%m-%dT%H:%M}"
+
+
+class ReportBranding(models.Model):
+    """RPT-02: portal-wide look of PDF and Word reports (one row, ``key="default"``). Super administrators edit it.
+
+    The logo is a re-encoded PNG (see ``branding.clean_logo``): metadata stripped, size capped, never SVG."""
+
+    key = models.CharField(max_length=16, primary_key=True, default="default")
+    company_name = models.CharField(max_length=120, blank=True)
+    accent_color = models.CharField(max_length=7, default="#1E3A5F")
+    footer_text = models.CharField(max_length=200, blank=True)
+    logo = models.BinaryField(null=True, blank=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return self.company_name or "report branding"
+
+
+class CustomerReportLogo(models.Model):
+    """RPT-02: a customer's logo, shown next to the portal logo on that customer's reports."""
+
+    customer = models.OneToOneField("customers.Customer", on_delete=models.CASCADE, related_name="report_logo")
+    logo = models.BinaryField()
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f"logo of {self.customer_id}"

@@ -1,5 +1,14 @@
 # Changelog
 
+## RPT-02 - 2026-12-01 - customizable reports, Word export, logos
+
+- **Word (.docx)** is a format of every report (editable; same parts as the PDF: cover, introduction, details, sections, tables with a repeated header row).
+- **Customize** (Reports -> New report, Patch policies -> Patch report): title, introduction, cover page, logos on/off, report-details page on/off, which parts (sections) and which columns. Saved with "Send this report regularly", so scheduled reports keep them; regenerating a report keeps them too.
+- **Branding**: Settings -> Reports -> Report branding (super administrators) sets the company name, logo, accent colour and footer line of PDF and Word reports; each customer's administrators can add the customer's logo (customer page -> Report branding). Logos are PNG/JPEG up to 2 MB, re-encoded to PNG without metadata; SVG and other files are refused.
+- Scheduled delivery stays in the portal inbox (DEC-09 unchanged, product owner 2026-12-01).
+- Patch status report: the printed limitations now describe the policy-based Pending rule (PRP-02).
+- API: `options` on report requests, runs and definitions; `GET/PATCH /report-branding/`, `/report-branding/logo/`, `/customers/{id}/report-logo/`; templates list `sections` and `pdf_columns`. Migration `reporting 0006`. New dependency `python-docx` 1.2.0 (+ `lxml` 6.1.3).
+
 ## MOV-04 - 2026-12-01 - group move list: filters; readable "answered by"
 
 - **Group moves -> Move a list**: the checked devices can be filtered by result - All, Will be moved, Skipped, or one skip reason (not in VSA X, already in the group, other organisation, ...) with counts - and searched by name, serial, group or site; **Download shown (CSV)** exports the filtered rows. Replaces the single "Show skipped only" box.

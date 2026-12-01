@@ -22,6 +22,7 @@ import { useUrlFilters } from "../../lib/useUrlFilters";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { CustomReportBuilder } from "./CustomReportBuilder";
 import { DeviceScopeSelect } from "../scopes/scopes";
+import { cleanOptions, DEFAULT_OPTIONS, formatLabel, ReportCustomizer, type ReportOptions } from "./reportOptions";
 import { ScopePicker } from "./ScopePicker";
 import { LatestRun, RepeatReport, WEEKDAYS } from "./ReportFollowUp";
 
@@ -120,10 +121,11 @@ function NewReport({ customer, templates }: { customer: Customer; templates: Rep
   const [key, setKey] = useState(templates.find((template) => template.key === "asset_inventory")?.key ?? templates[0]?.key ?? "");
   const [format, setFormat] = useState("csv");
   const [filters, setFilters] = useState<Record<string, string>>({});
+  const [options, setOptions] = useState<ReportOptions>(DEFAULT_OPTIONS);
   const [runId, setRunId] = useState<string | null>(null);
   const template = templates.find((t) => t.key === key);
   const request = useMutation({
-    mutationFn: () => api.post<ReportRun>(`/customers/${customer.id}/reports/`, { report_type: key, format, filters: clean(filters) }),
+    mutationFn: () => api.post<ReportRun>(`/customers/${customer.id}/reports/`, { report_type: key, format, filters: clean(filters), options: cleanOptions(options) }),
     onSuccess: (run) => { setRunId(run.id); void queryClient.invalidateQueries({ queryKey: ["reports", customer.id] }); },
   });
   if (!template) return <EmptyState title="No report templates are available to you for this customer." />;
@@ -133,23 +135,24 @@ function NewReport({ customer, templates }: { customer: Customer; templates: Rep
     <form onSubmit={submit} aria-label="New report" className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Report">{(id) => (
-          <select id={id} className="input w-72" value={key} onChange={(e) => { setKey(e.target.value); setFilters({}); }}>
+          <select id={id} className="input w-72" value={key} onChange={(e) => { setKey(e.target.value); setFilters({}); setOptions(DEFAULT_OPTIONS); }}>
             {templates.map((t) => <option key={t.key} value={t.key}>{t.title}</option>)}
           </select>)}</Field>
         <Field label="Format">{(id) => (
           <select id={id} className="input" value={format} onChange={(e) => setFormat(e.target.value)}>
-            {template.formats.map((f) => <option key={f} value={f}>{f.toUpperCase()}</option>)}
+            {template.formats.map((f) => <option key={f} value={f}>{formatLabel(f)}</option>)}
           </select>)}</Field>
       </div>
       <p className="text-xs text-slate-600">{template.description} {template.limitations ? <em>Limitations: {template.limitations}</em> : null}</p>
       <FilterInputs template={template} value={filters} onChange={setFilters} customer={customer} />
+      <ReportCustomizer format={format} columns={template.columns} sections={template.sections ?? []} value={options} onChange={setOptions} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className="btn-primary" disabled={request.isPending}>Generate</button>
         {request.isError ? <span role="alert" className="text-sm text-red-700">{describeError(request.error)}</span> : null}
         {runId ? <LatestRun key={runId} runId={runId} /> : null}
       </div>
     </form>
-    <RepeatReport key={key} customer={customer} body={{ report_type: key, format, filters: clean(filters) }} defaultName={`${template.title} (${customer.code})`} />
+    <RepeatReport key={key} customer={customer} body={{ report_type: key, format, filters: clean(filters), options: cleanOptions(options) }} defaultName={`${template.title} (${customer.code})`} />
     </div>
   );
 }
@@ -170,7 +173,7 @@ function RunHistory({ customer }: { customer: Customer }) {
   const columns: ColumnDef<ReportRun, unknown>[] = [
     { header: "Requested", cell: ({ row }) => formatUtc(row.original.created_at) },
     { header: "Report", cell: ({ row }) => <span>{row.original.title ?? row.original.report_type}{row.original.regenerated_from ? <span className="ml-1"><Badge tone="info">regenerated</Badge></span> : null}</span> },
-    { header: "Format", cell: ({ row }) => row.original.format.toUpperCase() },
+    { header: "Format", cell: ({ row }) => formatLabel(row.original.format) },
     { header: "By", accessorKey: "requested_by" },
     { header: "State", cell: ({ row }) => <span><Badge tone={statusTone[row.original.state]}>{row.original.state}</Badge>{row.original.error_code ? <span className="ml-1 text-xs text-red-700">{row.original.error_code}</span> : null}</span> },
     { header: "Rows", cell: ({ row }) => row.original.row_count ?? "—" },
@@ -248,7 +251,7 @@ function Definitions({ customer }: { customer: Customer }) {
           <ul className="space-y-3">
             {d.results.map((def) => (
               <li key={def.id} className="rounded border border-slate-200 bg-white p-3">
-                <div className="mb-2 text-sm"><strong>{def.name}</strong> · {def.report_type} · {def.format.toUpperCase()}
+                <div className="mb-2 text-sm"><strong>{def.name}</strong> · {def.report_type} · {formatLabel(def.format)}
                   {Object.keys(def.filters).length ? <code className="ml-2 text-xs">{JSON.stringify(def.filters)}</code> : null}</div>
                 <ul className="mb-2 space-y-1 text-xs">
                   {(schedules.data?.results ?? []).filter((s) => s.definition === def.id).map((s) => (
@@ -281,7 +284,7 @@ function Inbox() {
           { header: "Generated", cell: ({ row }) => formatUtc(row.original.completed_at ?? row.original.created_at) },
           { header: "Customer", accessorKey: "customer_code" },
           { header: "Report", cell: ({ row }) => row.original.title ?? row.original.report_type },
-          { header: "Format", cell: ({ row }) => row.original.format.toUpperCase() },
+          { header: "Format", cell: ({ row }) => formatLabel(row.original.format) },
           { header: "File", cell: ({ row }) => row.original.download_available
               ? <a className="text-sky-800 underline" href={`/api/v1/reports/${row.original.id}/download/`}>Download</a>
               : <span className="text-xs text-slate-500">{row.original.state}</span> },

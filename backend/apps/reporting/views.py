@@ -22,6 +22,7 @@ from apps.accounts.roles import Cap
 from apps.audit.services import record_event
 from apps.customers.views import CustomerScopedMixin
 
+from .branding import validate_options
 from .models import ReportDefinition, ReportRun, ReportSchedule, SavedView
 from .registry import REPORT_TYPES, validate_filters
 from .renderers import CONTENT_TYPES
@@ -48,6 +49,7 @@ class ReportRunSerializer(serializers.ModelSerializer):
             "title",
             "format",
             "filters",
+            "options",
             "state",
             "row_count",
             "data_basis",
@@ -82,14 +84,16 @@ class ReportRunSerializer(serializers.ModelSerializer):
 
 class ReportRequestSerializer(serializers.Serializer):
     report_type = serializers.ChoiceField(choices=sorted(REPORT_TYPES))
-    format = serializers.ChoiceField(choices=["csv", "xlsx", "pdf"], default="csv")
+    format = serializers.ChoiceField(choices=["csv", "xlsx", "pdf", "docx"], default="csv")
     filters = serializers.DictField(required=False, default=dict)
+    options = serializers.DictField(required=False, default=dict)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         report_type = REPORT_TYPES[attrs["report_type"]]
         if attrs["format"] not in report_type.formats:
             raise ValidationError({"format": f"Supported: {', '.join(report_type.formats)}"})
         attrs["filters"] = validate_filters(report_type, self.context["customer"], attrs.get("filters") or {})
+        attrs["options"] = validate_options(report_type, attrs["filters"], attrs.get("options") or {})
         return attrs
 
 
@@ -124,6 +128,7 @@ class CustomerReportViewSet(CustomerScopedMixin, mixins.ListModelMixin, viewsets
             body.validated_data["format"],
             body.validated_data["filters"],
             request,
+            options=body.validated_data["options"],
         )
         run.refresh_from_db()
         return Response(ReportRunSerializer(run).data, status=status.HTTP_202_ACCEPTED)
@@ -211,6 +216,7 @@ class ReportRunViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
             original.filters,
             request,
             regenerated_from=original,
+            options=original.options,
         )
         run.refresh_from_db()
         return Response(ReportRunSerializer(run).data, status=status.HTTP_202_ACCEPTED)
@@ -245,6 +251,8 @@ class ReportTemplatesView(APIView):
                     "formats": list(rt.formats),
                     "required_capabilities": sorted(rt.required_capabilities),
                     "columns": list(rt.columns),
+                    "pdf_columns": list(rt.extra.get("pdf_columns", ())),
+                    "sections": list(rt.extra.get("section_names", ())),
                     "filters": fields,
                     "limitations": rt.limitations,
                     "builder": bool(rt.extra.get("builder")),
@@ -446,11 +454,11 @@ class CustomerSavedViewViewSet(CustomerScopedMixin, viewsets.ModelViewSet):
 class ReportDefinitionSerializer(serializers.ModelSerializer):
     owner = serializers.SlugRelatedField(slug_field="email", read_only=True)
     report_type = serializers.ChoiceField(choices=sorted(REPORT_TYPES))
-    format = serializers.ChoiceField(choices=["csv", "xlsx", "pdf"], default="csv")
+    format = serializers.ChoiceField(choices=["csv", "xlsx", "pdf", "docx"], default="csv")
 
     class Meta:
         model = ReportDefinition
-        fields = ["id", "name", "report_type", "format", "filters", "owner", "created_at", "updated_at"]
+        fields = ["id", "name", "report_type", "format", "filters", "options", "owner", "created_at", "updated_at"]
         read_only_fields = ["id", "owner", "created_at", "updated_at"]
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
@@ -459,6 +467,8 @@ class ReportDefinitionSerializer(serializers.ModelSerializer):
         if fmt not in rt.formats:
             raise ValidationError({"format": f"Supported: {', '.join(rt.formats)}"})
         attrs["filters"] = validate_filters(rt, self.context["customer"], attrs.get("filters", {}) or {})
+        if "options" in attrs or self.instance is None:
+            attrs["options"] = validate_options(rt, attrs["filters"], attrs.get("options") or {})
         _require_report_caps(self.context["request"].user, self.context["customer"], rt.key)
         return attrs
 

@@ -231,6 +231,15 @@ Apply reporting migration 0003_saved_view_layout before the new backend. Existin
 
 No additional migration is required. The new os_update_coverage report uses existing read/export capabilities, protected artifacts, audit and retention; its rows distinguish collection evidence from update records. Pinned source identity/timestamps are included. Before application rollback to an older report registry, pause coverage schedules and archive/manage coverage definitions while retaining artifacts and audit. See INTELLIGENCE_LISTS.md for verified scope and evidence. Named saved layouts remain a Devices feature.
 
+## Report branding (RPT-02)
+
+**Settings -> Reports -> Report branding** (super administrators): company name, logo, accent colour and footer line
+used on every PDF and Word report (Excel shows the company name; CSV stays plain data). Customer administrators add
+their customer's logo on the customer page -> **Report branding**; it appears next to yours on that customer's reports.
+Logos must be PNG or JPEG (at most 2 MB); the portal re-encodes them to a small PNG without metadata and never stores
+the uploaded file. Changes are audited (`report_branding.*`, `customer.report_logo_*`). Word export uses
+`python-docx` 1.2 (lxml 6.1, held below 6.2 until that release has aged).
+
 ## Enabling custom field assignment (CFA)
 
 Everything is done in the portal by a **super admin**; nothing is written to VSA X until all steps are complete.

@@ -100,7 +100,13 @@ def execute_slot(schedule: ReportSchedule, slot_at: datetime) -> ScheduledExecut
         (allowed if user_may_receive(recipient, schedule) else removed).append(recipient)
     with transaction.atomic():
         run = request_report(
-            owner, definition.customer, definition.report_type, definition.format, definition.filters, None
+            owner,
+            definition.customer,
+            definition.report_type,
+            definition.format,
+            definition.filters,
+            None,
+            options=definition.options,
         )
         execution.state, execution.reason, execution.report_run = ScheduledExecution.State.STARTED, "", run
         execution.delivered_to = sorted({str(owner.id), *(str(u.id) for u in allowed)})

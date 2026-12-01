@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
-from . import views
+from . import branding_views, views
 
 router = SimpleRouter()
 router.register("reports", views.ReportRunViewSet, basename="report")
@@ -17,6 +17,13 @@ nested.register("custom-reports", views.CustomReportPreviewViewSet, basename="cu
 urlpatterns = [
     path("report-templates/", views.ReportTemplatesView.as_view(), name="report-templates"),
     path("report-sources/", views.ReportSourcesView.as_view(), name="report-sources"),
+    path("report-branding/", branding_views.ReportBrandingView.as_view(), name="report-branding"),
+    path("report-branding/logo/", branding_views.ReportBrandingLogoView.as_view(), name="report-branding-logo"),
+    path(
+        "customers/<str:customer_pk>/report-logo/",
+        branding_views.CustomerReportLogoView.as_view(),
+        name="customer-report-logo",
+    ),
     path("", include(router.urls)),
     path("customers/<str:customer_pk>/", include(nested.urls)),
 ]

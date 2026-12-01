@@ -20,7 +20,7 @@ from apps.accounts.roles import Cap
 from apps.inventory.filters import AssetFilters, filter_inventory
 from apps.patching import patch_report
 
-ALL_FORMATS = ("csv", "xlsx", "pdf")
+ALL_FORMATS = ("csv", "xlsx", "pdf", "docx")
 
 
 @dataclass(frozen=True)
@@ -1244,7 +1244,7 @@ REPORT_TYPES: dict[str, ReportType] = {
         rows=patch_report.rows,
         sections=patch_report.sections,
         main_name="Devices",
-        extra={"pdf_columns": patch_report.PDF_COLUMNS},
+        extra={"pdf_columns": patch_report.PDF_COLUMNS, "section_names": patch_report.SECTION_NAMES},
         pin=_pin_software,
         ui_filters=(
             "device_scope",
@@ -1257,9 +1257,11 @@ REPORT_TYPES: dict[str, ReportType] = {
             "patch_failure",
             "missing_updates",
         ),
-        limitations="Status per device: Failed = a patch failure alert; Pending = OS updates available or outdated "
-        "third-party software; Up to date = update data collected and nothing pending; Not reported = OS update data "
-        "not collected (never counted as up to date). Failures are VSA X notifications matched on their text and only "
+        limitations="Status per device: Failed = a patch failure alert; Pending = OS updates the device's patch policy "
+        "approves are waiting (Critical and Important when the policy is unknown); Up to date = update data collected "
+        "and no approved update pending (optional updates and outdated third-party programs are listed, not counted); "
+        "Not reported = OS update data not collected (never counted as up to date). "
+        "Failures are VSA X notifications matched on their text and only "
         "cover devices whose notifications were collected. Installed dates are the vendor value without a timezone.",
     ),
     "patch_failures": ReportType(

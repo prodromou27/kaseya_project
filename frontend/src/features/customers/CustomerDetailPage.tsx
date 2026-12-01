@@ -4,6 +4,7 @@ import { useParams } from "react-router";
 
 import { QueryBoundary } from "../../components/States";
 import { Tabs, type TabDef } from "../../components/Tabs";
+import { ReportBrandingPanel } from "./ReportBrandingPanel";
 import { Badge, Field, PageHeader, statusTone } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
 import { useMe } from "../../lib/auth";
@@ -105,6 +106,7 @@ export function CustomerDetailPage() {
           { id: "overview", label: "Details", content: <OverviewPanel customer={customer} /> },
         ];
         if (caps.has(CAP.manageMembers)) tabs.push({ id: "members", label: "Members", content: <MembersPanel customer={customer} /> });
+        if (caps.has(CAP.manageMembers)) tabs.push({ id: "branding", label: "Report branding", content: <ReportBrandingPanel customer={customer} /> });
         if (caps.has(CAP.proposeMappings)) tabs.push({ id: "mappings", label: "Source mappings", content: <MappingsPanel customer={customer} /> });
         if (caps.has(CAP.auditRead))
           tabs.push({ id: "audit", label: "Audit", content: <AuditTable path={`/customers/${customer.id}/audit-events/`} caption={`${customer.code} audit events`} /> });

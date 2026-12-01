@@ -123,7 +123,7 @@ def test_templates_endpoint_lists_code_defined_reports(world):
     keys = {t["key"] for t in data}
     assert {"asset_inventory", "software_compliance", "os_updates", "software_distribution", "stale_devices"} <= keys
     os_t = next(t for t in data if t["key"] == "os_updates")
-    assert os_t["formats"] == ["csv", "xlsx", "pdf"] and "kb" in os_t["filters"]
+    assert os_t["formats"] == ["csv", "xlsx", "pdf", "docx"] and "kb" in os_t["filters"]
 
 
 # ---------------------------------------------------------------- XLSX / PDF (P2-04, REP-01/02, SEC-02)
@@ -171,7 +171,7 @@ def test_pdf_row_limit_fails_safely(world, env, monkeypatch, django_capture_on_c
     assert r.state == "failed" and r.error_code == "too_many_rows_for_pdf"
 
 
-@pytest.mark.parametrize("fmt", ["csv", "xlsx", "pdf"])
+@pytest.mark.parametrize("fmt", ["csv", "xlsx", "pdf", "docx"])
 def test_all_formats_same_record_count(world, env, fmt, django_capture_on_commit_callbacks):
     run = request(world, world.engineer_a, world.customer_a, django_capture_on_commit_callbacks, "os_updates", fmt)
     assert ReportRun.objects.get(pk=run["id"]).row_count == 4  # one available update on each of A's 4 devices
@@ -225,7 +225,7 @@ def test_cross_tenant_and_invalid_filters_denied(world, env, django_capture_on_c
         world.customer_a,
         django_capture_on_commit_callbacks,
         "asset_inventory",
-        "docx",
+        "html",  # not a report format (Word "docx" is, since RPT-02)
         expect=400,
     )
 

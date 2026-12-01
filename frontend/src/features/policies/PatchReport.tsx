@@ -1,8 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
-import { CAP, type Customer } from "../../lib/types";
+import { api } from "../../lib/api";
+import { CAP, type Customer, type ReportTemplate } from "../../lib/types";
 import { ExportButton } from "../reports/ExportButton";
+import { cleanOptions, DEFAULT_OPTIONS, ReportCustomizer, type ReportOptions } from "../reports/reportOptions";
 import { EMPTY_SCOPE, ScopePicker, type Scope } from "../reports/ScopePicker";
 
 /** PRP-01: the full patch status report for a chosen scope (customer, device scope, site or group). */
@@ -10,6 +13,9 @@ export function PatchReport({ customer }: { customer: Customer }) {
   const [params] = useSearchParams();
   const [scope, setScope] = useState<Scope>({ ...EMPTY_SCOPE, device_scope: params.get("device_scope") ?? "" });
   const [role, setRole] = useState("");
+  const [options, setOptions] = useState<ReportOptions>(DEFAULT_OPTIONS);
+  const templates = useQuery({ queryKey: ["report-templates"], queryFn: () => api.get<ReportTemplate[]>("/report-templates/"), staleTime: 300_000 });
+  const template = templates.data?.find((t) => t.key === "patch_status");
   const filters = Object.fromEntries(Object.entries({ ...scope, role }).filter(([, v]) => v));
   const canExport = customer.my_capabilities.includes(CAP.export);
   return (
@@ -22,7 +28,9 @@ export function PatchReport({ customer }: { customer: Customer }) {
           <strong>Pending</strong> (updates the patch policy approves are waiting), <strong>Up to date</strong> or{" "}
           <strong>Not reported</strong>. Optional updates and outdated third-party programs do not make a device Pending. The report starts with the
           scope, a summary by status and totals per site and group; <strong>Excel</strong> also lists every pending update,
-          installed update and patch failure, <strong>PDF</strong> the failures.
+          installed update and patch failure, <strong>PDF</strong> and <strong>Word</strong> the failures. Use{" "}
+          <strong>Customize</strong> for your own title and introduction, a cover page with the logos, and which parts and
+          columns to include.
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-3">
@@ -36,7 +44,10 @@ export function PatchReport({ customer }: { customer: Customer }) {
         </label>
       </div>
       {canExport ? (
-        <ExportButton customer={customer} reportType="patch_status" label="Create report" formats={["xlsx", "pdf", "csv"]} filters={filters} />
+        <>
+          <ReportCustomizer format="pdf" columns={template?.columns ?? []} sections={template?.sections ?? []} value={options} onChange={setOptions} />
+          <ExportButton customer={customer} reportType="patch_status" label="Create report" formats={["xlsx", "pdf", "docx", "csv"]} filters={filters} options={cleanOptions(options)} />
+        </>
       ) : <p className="text-sm text-slate-600">Creating reports needs the export permission.</p>}
       <p className="text-xs text-slate-500">
         Need another scope? Filter the devices any way you like on <Link className="text-sky-800 underline" to="/assets">Devices</Link>{" "}

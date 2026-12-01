@@ -120,6 +120,27 @@ Open **Autotask PSA → Tickets**. Filter by customer, status, priority, created
 
 Exports can contain sensitive operational data. Use approved storage and recipients. Download access can expire or be revoked.
 
+### Customize a report, Word format and logos (RPT-02)
+
+Every report can be created as **CSV**, **Excel**, **PDF** or **Word** (an editable .docx with the same parts as the
+PDF). Open **Customize** before **Generate** (also on **Patch policies -> Patch report**) to set:
+
+| Option | Effect |
+|---|---|
+| Title | replaces the report's standard title |
+| Introduction | a short note at the start (PDF/Word; Excel shows it on the first sheet) |
+| Cover page | a first page with both logos, the title, customer, date and the introduction (PDF/Word) |
+| Logos | your company logo and the customer's logo in the page header and on the cover (PDF/Word) |
+| Report details page | the page with source, filters, snapshot and limitations (PDF/Word); kept by default |
+| Parts of the report | e.g. for the patch status report: Scope, Summary by status, By site, By group, Patch failures, Pending updates, Installed updates |
+| Columns | only the columns you tick, in every format (PDF/Word otherwise use a compact standard set) |
+
+**Send this report regularly** saves these choices with the report, so scheduled copies look the same. Scheduled
+reports are delivered in the portal (Reports -> Inbox), not by e-mail.
+
+Logos: a super administrator sets your company name, logo, colour and footer line under **Settings -> Reports ->
+Report branding**; a customer administrator adds the customer's logo on the customer page -> **Report branding**.
+
 ## 8a. Onboarding check (expected device list vs VSA X)
 
 1. Select the customer, open **Onboarding check**, and confirm the snapshot line shows a recent sync.

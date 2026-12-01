@@ -12,6 +12,7 @@ import { useMe } from "../../lib/auth";
 import { formatUtc } from "../../lib/format";
 import { PROVIDER_LABEL, type ConnectionTestResult, type Integration, type Paginated, type PortalUser, type Provider, type SourceMapping } from "../../lib/types";
 import { AuditTable } from "../customers/AuditTable";
+import { BrandingPanel } from "./BrandingPanel";
 import { CatalogPanel } from "./CatalogPanel";
 import { QuarantinePanel } from "./QuarantinePanel";
 import { SyncSchedulesPanel } from "./SyncSchedulesPanel";
@@ -407,6 +408,9 @@ export function AdminPage() {
       { id: "status", label: "System status", content: <SystemStatusPanel /> },
       { id: "retention", label: "Data retention", content: <RetentionPanel /> },
       { id: "audit", label: "Audit log", content: <AuditTable path="/audit-events/" caption="System audit events" /> },
+    ] },
+    { id: "reports", label: "Reports", hint: "How PDF and Word reports look.", tabs: [
+      { id: "branding", label: "Report branding", content: <BrandingPanel /> },
     ] },
   ];
   const activeGroup = groups.find((g) => g.tabs.some((t) => t.id === tab)) ?? groups[0];

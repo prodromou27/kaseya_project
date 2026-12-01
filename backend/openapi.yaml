@@ -4921,6 +4921,107 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/customers/{customer_pk}/report-logo/:
+    get:
+      operationId: customers_report_logo_retrieve
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+    post:
+      operationId: customers_report_logo_create
+      description: Same as PUT (browsers upload with POST).
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    put:
+      operationId: customers_report_logo_update
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: customers_report_logo_destroy
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/customers/{customer_pk}/report-schedules/:
     get:
       operationId: customers_report_schedules_list
@@ -6540,6 +6641,101 @@ paths:
               schema:
                 $ref: '#/components/schemas/SourceMapping'
           description: ''
+  /api/v1/report-branding/:
+    get:
+      operationId: report_branding_retrieve
+      tags:
+      - report-branding
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+          description: ''
+    patch:
+      operationId: report_branding_partial_update
+      tags:
+      - report-branding
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBranding'
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+          description: ''
+  /api/v1/report-branding/logo/:
+    get:
+      operationId: report_branding_logo_retrieve
+      tags:
+      - report-branding
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+    post:
+      operationId: report_branding_logo_create
+      description: Same as PUT (browsers upload with POST).
+      tags:
+      - report-branding
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+          description: ''
+    put:
+      operationId: report_branding_logo_update
+      tags:
+      - report-branding
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+          description: ''
+    delete:
+      operationId: report_branding_logo_destroy
+      tags:
+      - report-branding
+      security:
+      - sessionAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/report-sources/:
     get:
       operationId: report_sources_retrieve
@@ -7424,6 +7620,33 @@ components:
     BlankEnum:
       enum:
       - ''
+    Branding:
+      type: object
+      properties:
+        company_name:
+          type: string
+          maxLength: 120
+        accent_color:
+          type: string
+          maxLength: 7
+        footer_text:
+          type: string
+          maxLength: 200
+        has_logo:
+          type: boolean
+          readOnly: true
+        updated_by:
+          type: string
+          format: email
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - has_logo
+      - updated_at
+      - updated_by
     Collector:
       type: object
       properties:
@@ -8183,11 +8406,13 @@ components:
       - csv
       - xlsx
       - pdf
+      - docx
       type: string
       description: |-
         * `csv` - csv
         * `xlsx` - xlsx
         * `pdf` - pdf
+        * `docx` - docx
     FrequencyEnum:
       enum:
       - daily
@@ -10181,6 +10406,29 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedBranding:
+      type: object
+      properties:
+        company_name:
+          type: string
+          maxLength: 120
+        accent_color:
+          type: string
+          maxLength: 7
+        footer_text:
+          type: string
+          maxLength: 200
+        has_logo:
+          type: boolean
+          readOnly: true
+        updated_by:
+          type: string
+          format: email
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedCollector:
       type: object
       properties:
@@ -10637,6 +10885,8 @@ components:
           - $ref: '#/components/schemas/FormatEnum'
           default: csv
         filters: {}
+        options:
+          description: 'RPT-02: see ReportRun.options'
         owner:
           type: string
           format: email
@@ -11216,6 +11466,8 @@ components:
           - $ref: '#/components/schemas/FormatEnum'
           default: csv
         filters: {}
+        options:
+          description: 'RPT-02: see ReportRun.options'
         owner:
           type: string
           format: email
@@ -11245,6 +11497,9 @@ components:
           - $ref: '#/components/schemas/FormatEnum'
           default: csv
         filters:
+          type: object
+          additionalProperties: {}
+        options:
           type: object
           additionalProperties: {}
       required:
@@ -11278,6 +11533,9 @@ components:
           readOnly: true
         filters:
           readOnly: true
+        options:
+          readOnly: true
+          description: 'RPT-02: title, intro, cover, details, logos, columns, sections'
         state:
           allOf:
           - $ref: '#/components/schemas/ReconciliationRunStateEnum'
@@ -11331,6 +11589,7 @@ components:
       - filters
       - format
       - id
+      - options
       - regenerated_from
       - report_type
       - requested_by

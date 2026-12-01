@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Field } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
 import type { Customer, ReportDefinitionRow, ReportRun } from "../../lib/types";
+import { formatLabel } from "./reportOptions";
 
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -21,7 +22,7 @@ export function LatestRun({ runId }: { runId: string }) {
     return (
       <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-emerald-800">
         Ready{r.row_count !== null && r.row_count !== undefined ? ` (${r.row_count} rows)` : ""}.
-        <a className="btn-primary" href={`/api/v1/reports/${r.id}/download/`}>Download {r.format.toUpperCase()}</a>
+        <a className="btn-primary" href={`/api/v1/reports/${r.id}/download/`}>Download {formatLabel(r.format)}</a>
       </p>
     );
   }
