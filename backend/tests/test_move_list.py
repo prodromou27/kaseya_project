@@ -152,3 +152,53 @@ def test_export_move_script_requires_apply_permission(world, demo):  # noqa: F81
     assert world.client(world.engineer_a).post(url, body, format="json").status_code in (403, 404)
     # Another customer's user cannot reach this customer's groups.
     assert world.client(world.engineer_b).post(url, body, format="json").status_code in (403, 404)
+
+
+def test_check_prefix_lists_every_device_with_the_same_start(world, demo):  # noqa: F811
+    target, inside, outside = setup_list(world)
+    type(inside).objects.filter(pk=inside.pk).update(hostname="MCWDCAL2CKALAPODAS")
+    type(outside[0]).objects.filter(pk=outside[0].pk).update(hostname="MCWDCAL2CKALAXX")
+    before = (GroupMoveRequest.objects.count(), AuditEvent.objects.count())
+    resp = world.client(world.engineer_a).post(
+        url(world, "check-prefix"),
+        {"text": "mcwdcal2ckalapodas\nNOPE-NOT-THERE-1", "target_group": str(target.id)},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.content
+    body = resp.json()
+    assert body["prefix_length"] == 13
+    devices = {r["hostname"]: r for r in body["rows"] if r["asset_id"]}
+    assert devices["MCWDCAL2CKALAXX"]["status"] == "move"
+    assert devices["MCWDCAL2CKALAPODAS"]["status"] == "already_there"
+    assert {r["key"] for r in devices.values()} == {"mcwdcal2ckala"}
+    assert all(r["many"] is False and r["line"] == 1 for r in devices.values())
+    assert [r["status"] for r in body["rows"] if not r["asset_id"]] == ["not_in_vsa"]
+    assert (GroupMoveRequest.objects.count(), AuditEvent.objects.count()) == before  # nothing recorded
+
+
+def test_check_prefix_rejects_bad_length_and_short_lines_are_reported(world, demo):  # noqa: F811
+    target, _inside, _outside = setup_list(world)
+    client = world.client(world.engineer_a)
+    for bad in (0, 200, "abc"):
+        resp = client.post(
+            url(world, "check-prefix"),
+            {"text": "X", "target_group": str(target.id), "prefix_length": bad},
+            format="json",
+        )
+        assert resp.status_code == 400 and "prefix_length" in resp.json()["error"]["details"]
+    resp = client.post(url(world, "check-prefix"), {"text": "PC", "target_group": str(target.id)}, format="json")
+    assert resp.json()["rows"][0]["status"] == "too_short"
+
+
+def test_check_prefix_permissions_and_tenant_isolation(world, demo):  # noqa: F811
+    target, _inside, outside = setup_list(world)
+    body = {"text": outside[0].hostname, "target_group": str(target.id)}
+    assert world.client(world.viewer_a).post(url(world, "check-prefix"), body, format="json").status_code in (403, 404)
+    assert world.client(world.engineer_b).post(url(world, "check-prefix"), body, format="json").status_code in (
+        403,
+        404,
+    )
+    other = world.client(world.engineer_b).post(
+        f"/api/v1/customers/{world.customer_b.id}/group-moves/check-prefix/", body, format="json"
+    )
+    assert other.status_code == 400 and "target_group" in other.json()["error"]["details"]

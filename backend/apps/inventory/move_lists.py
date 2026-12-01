@@ -36,6 +36,7 @@ SKIP_NOTES = {
     "invalid": "Not a valid device name or ID - skipped",
     "duplicate": "Listed twice - skipped",
     "unsupported": "Asset tags are not collected from VSA X - skipped",
+    "too_short": "Shorter than the characters compared and no device has exactly this name - skipped",
 }
 _FROM_MATCH = {
     "not_found": "not_in_vsa",
@@ -44,6 +45,7 @@ _FROM_MATCH = {
     "invalid": "invalid",
     "duplicate": "duplicate",
     "unsupported": "unsupported",
+    "too_short": "too_short",
 }
 
 
@@ -83,7 +85,16 @@ def records_from(data: Any, files: Any) -> list[matching.InputRecord]:
     return matching.from_text(data.get("text", ""))
 
 
-def check(customer: Any, user: Any, target_id: Any, records: list[matching.InputRecord]) -> dict[str, Any]:
+def check(
+    customer: Any,
+    user: Any,
+    target_id: Any,
+    records: list[matching.InputRecord],
+    *,
+    prefix_length: int | None = None,
+) -> dict[str, Any]:
+    """``prefix_length`` (NPS-01): match every device whose name starts with the line's first N characters instead
+    of exact identifiers; rows then also carry ``key`` and ``many``."""
     target = (
         GroupNode.objects.filter(
             customer=customer, pk=target_id, generation__in=current_generations(customer.id), is_active=True
@@ -94,7 +105,10 @@ def check(customer: Any, user: Any, target_id: Any, records: list[matching.Input
     if target is None:
         raise ValidationError({"target_group": "Choose an active group of this customer's current inventory."})
     instance = target.generation.integration_instance
-    items = matching.match(customer, user, instance, records, workstations_only=False)
+    if prefix_length:
+        items = matching.match_prefix(customer, instance, records, prefix_length, workstations_only=False)
+    else:
+        items = matching.match(customer, user, instance, records, workstations_only=False)
     asset_ids = [i["asset_id"] for i in items if i.get("match_status") == "matched"]
     observations = {
         str(o.asset_id): o
@@ -123,25 +137,28 @@ def check(customer: Any, user: Any, target_id: Any, records: list[matching.Input
                 status = "already_there"
             else:
                 status = MOVE
-        rows.append(
-            {
-                "line": item.get("input_row") or item["position"] + 1,
-                "input": item["input_identifier"],
-                "status": status,
-                "note": "Will be moved" if status == MOVE else SKIP_NOTES[status],
-                "asset_id": str(item["asset_id"]) if item.get("asset_id") else None,
-                "device": item.get("device_external_id") or "",
-                "hostname": item.get("hostname") or "",
-                "current_group": (o.group_name if o else item.get("group")) or "",
-                "site": item.get("site") or "",
-                "has_pending_suggestion": bool(o and o.asset_id in pending),
-            }
-        )
+        row = {
+            "line": item.get("input_row") or item["position"] + 1,
+            "input": item["input_identifier"],
+            "status": status,
+            "note": "Will be moved" if status == MOVE else SKIP_NOTES[status],
+            "asset_id": str(item["asset_id"]) if item.get("asset_id") else None,
+            "device": item.get("device_external_id") or "",
+            "hostname": item.get("hostname") or "",
+            "current_group": (o.group_name if o else item.get("group")) or "",
+            "site": item.get("site") or "",
+            "has_pending_suggestion": bool(o and o.asset_id in pending),
+        }
+        if prefix_length:
+            row.update(key=item.get("key", ""), many=bool(item.get("many")))
+        rows.append(row)
     available, why = move_execution.availability(instance)
     counts: dict[str, int] = {}
     for r in rows:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
+    extra = {"prefix_length": prefix_length} if prefix_length else {}
     return {
+        **extra,
         "target": {
             "id": str(target.id),
             "name": target.name or target.external_id,

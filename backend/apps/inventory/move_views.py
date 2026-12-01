@@ -174,6 +174,7 @@ class GroupMoveViewSet(CustomerScopedMixin, mixins.ListModelMixin, mixins.Retrie
             "verify": Cap.CUSTOMER_APPROVE_MOVE,
             "move_now": Cap.CUSTOMER_APPROVE_MOVE,
             "check_list": Cap.CUSTOMER_PROPOSE_MOVE,
+            "check_prefix": Cap.CUSTOMER_PROPOSE_MOVE,
             "list_script": Cap.CUSTOMER_APPROVE_MOVE,
         }.get(self.action, Cap.CUSTOMER_READ)
         return super().get_customer()
@@ -278,6 +279,22 @@ class GroupMoveViewSet(CustomerScopedMixin, mixins.ListModelMixin, mixins.Retrie
             raise ValidationError({"target_group": "Choose the group to move the devices to."}) from exc
         records = move_lists.records_from(request.data, request.FILES)
         return Response(move_lists.check(customer, request.user, target, records))
+
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=["post"], url_path="check-prefix")
+    def check_prefix(self, request: Any, **kwargs: Any) -> Response:
+        """NPS-01: as ``check-list`` plus ``prefix_length`` (5-63, default 13): every device whose name starts with the
+        line's first N characters is listed with what would happen to it. Records and sends nothing."""
+        from apps.customfields.matching import parse_prefix_length
+
+        customer = self.get_customer()
+        length = parse_prefix_length(request.data.get("prefix_length"))
+        try:
+            target = serializers.UUIDField().run_validation(request.data.get("target_group"))
+        except serializers.ValidationError as exc:
+            raise ValidationError({"target_group": "Choose the group to move the devices to."}) from exc
+        records = move_lists.records_from(request.data, request.FILES)
+        return Response(move_lists.check(customer, request.user, target, records, prefix_length=length))
 
     @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.BINARY})
     @action(detail=False, methods=["post"], url_path="list-script")
