@@ -294,8 +294,8 @@ describe("Custom fields", () => {
     });
     const { calls } = routes({
       [`GET ${base}/custom-fields/`]: { body: [field({ allowed_values: ["Ring 1", "Ring 2"] }), field({ id: "f2", name: "Cost Center", type: "Text" })] },
-      [`POST ${base}/custom-field-jobs/check-prefix/`]: { body: { prefix_length: 13, rows: [
-        ringRow("a1", "MCWDCAL2CKALAPODAS", "matched"), ringRow("a2", "MCWDCAL2CKALAXX", "matched"), ringRow("s1", "MCWDCAL2CKALASRV", "excluded"),
+      [`POST ${base}/custom-field-jobs/check-prefix/`]: { body: { match: "whole_name", rows: [
+        ringRow("a1", "MCWDCAL2CKALAPODAS", "matched"), ringRow("s1", "MCWDCAL2CKALASRV", "excluded", { line: 3, input: "MCWDCAL2CKALASRV" }),
         ringRow(null, "", "not_found", { line: 2, input: "NOPE-NOT-HERE-1", key: "nope-not-here" }),
       ] } },
       [`POST ${base}/custom-field-jobs/`]: { status: 201, body: job({ source: "selection", value: "Ring 2" }) },
@@ -309,6 +309,7 @@ describe("Custom fields", () => {
     expect(fieldSelect).toHaveValue("f1"); // the only field with "ring" in its name
     expect(within(fieldSelect).queryByRole("option", { name: "Cost Center" })).not.toBeInTheDocument(); // no value list
     await userEvent.selectOptions(screen.getByLabelText("Ring"), "Ring 2");
+    expect(screen.queryByLabelText("Characters to compare")).not.toBeInTheDocument(); // whole names only
     await userEvent.type(screen.getByLabelText("Devices"), "MCWDCAL2CKALAPODAS");
     await userEvent.click(screen.getByRole("button", { name: "Check list" }));
     const result = await screen.findByRole("region", { name: "Matched devices" });
@@ -316,9 +317,9 @@ describe("Custom fields", () => {
     expect(within(result).queryByRole("checkbox", { name: "Include MCWDCAL2CKALASRV" })).not.toBeInTheDocument();
     expect(within(result).getByText("Server: workstations only")).toBeInTheDocument();
     const checked = calls.find((c) => c.url === `${base}/custom-field-jobs/check-prefix/`);
-    expect(JSON.parse(String(checked?.init?.body))).toEqual({ field: "f1", text: "MCWDCAL2CKALAPODAS", prefix_length: 13 });
-    await userEvent.click(screen.getByRole("button", { name: "Prepare ring change for 2 devices" }));
+    expect(JSON.parse(String(checked?.init?.body))).toEqual({ field: "f1", text: "MCWDCAL2CKALAPODAS" });
+    await userEvent.click(screen.getByRole("button", { name: "Prepare ring change for 1 device" }));
     const created = calls.find((c) => c.method === "POST" && c.url === `${base}/custom-field-jobs/`);
-    expect(JSON.parse(String(created?.init?.body))).toEqual({ field: "f1", value: "Ring 2", source: "selection", assets: ["a1", "a2"], origin: "name_prefix" });
+    expect(JSON.parse(String(created?.init?.body))).toEqual({ field: "f1", value: "Ring 2", source: "selection", assets: ["a1"], origin: "name_prefix" });
   });
 });

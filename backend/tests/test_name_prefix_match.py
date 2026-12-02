@@ -91,26 +91,33 @@ def test_parse_prefix_length():
 # ------------------------------------------------------------------------------------------------ rings by name
 
 
-def test_ring_check_prefix_excludes_servers_and_records_nothing(world, ready):  # noqa: F811
+def test_ring_check_compares_the_whole_name_excludes_servers_and_records_nothing(world, ready):  # noqa: F811
+    """Product owner 2026-12-02: rings by name compare the whole name, to the last letter."""
     from apps.audit.models import AuditEvent
     from apps.customfields.models import AssignmentJob
 
-    rename(world, ["RINGPREFIXABC01", "RINGPREFIXABC02"])
+    rename(world, ["RINGPREFIXABC01", "RINGPREFIXABC012", "MCWDCAL2CKALAPO"])
     rename(world, ["RINGPREFIXABCSRV"], servers=True)
     before = (AssignmentJob.objects.count(), AuditEvent.objects.count())
     resp = world.client(world.engineer_a).post(
         f"{base(world)}/custom-field-jobs/check-prefix/",
-        {"field": str(ring(world).id), "text": "ringprefixabc99\nPC"},
+        {
+            "field": str(ring(world).id),
+            "text": "ringprefixabc01.dmrid.local\nRINGPREFIXABCSRV\nRINGPREFIXABC0\nPC\nMCWDCAL2CKALAPODAS",
+            "prefix_length": 5,  # ignored
+        },
         format="json",
     )
     assert resp.status_code == 200, resp.content
     body = resp.json()
-    assert body["prefix_length"] == 13
-    by_host = {r["hostname"]: r for r in body["rows"] if r["asset_id"]}
-    assert by_host["RINGPREFIXABC01"]["status"] == "matched"
-    assert by_host["RINGPREFIXABCSRV"]["status"] == "excluded"
-    assert [r["status"] for r in body["rows"] if not r["asset_id"]] == ["too_short"]
-    assert all(r["line"] == 1 and r["key"] == "ringprefixabc" for r in by_host.values())
+    assert body["match"] == "whole_name"
+    assert [(r["line"], r["status"], r["hostname"]) for r in body["rows"]] == [
+        (1, "matched", "RINGPREFIXABC01"),  # not RINGPREFIXABC012
+        (2, "excluded", "RINGPREFIXABCSRV"),
+        (3, "not_found", ""),
+        (4, "not_found", ""),
+        (5, "matched", "MCWDCAL2CKALAPO"),  # name cut to the Windows limit of 15 characters
+    ]
     assert (AssignmentJob.objects.count(), AuditEvent.objects.count()) == before
 
 

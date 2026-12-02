@@ -345,6 +345,9 @@ def parse_prefix_length(value: Any) -> int:
     return number
 
 
+NETBIOS_MAX = 15  # Windows computer names are cut to 15 characters; VSA X may report the cut name.
+
+
 def match_prefix(
     customer: Any,
     instance: Any,
@@ -352,8 +355,12 @@ def match_prefix(
     length: int = PREFIX_DEFAULT,
     *,
     workstations_only: bool = True,
+    whole_name: bool = False,
 ) -> list[dict[str, Any]]:
-    """Every device of this customer's current inventory whose hostname starts with the line's first ``length``
+    """With ``whole_name`` (rings by name, product owner 2026-12-02) a line matches only the device with exactly that
+    name (domain part and case ignored), or the name cut to the Windows limit of 15 characters; ``length`` is unused.
+
+    Otherwise: every device of this customer's current inventory whose hostname starts with the line's first ``length``
     characters (case-insensitive; a line's domain part is ignored). A shorter line is compared by all of its
     characters; below 5 characters it only matches a device with exactly that name. One dict per matched device, or
     one per line without devices (``not_found``, ``too_short``, ``invalid``, ``duplicate``); each carries ``key`` and
@@ -372,18 +379,23 @@ def match_prefix(
         # Product owner 2026-12-02: a line shorter than ``length`` is compared by all of its characters. Below the
         # minimum (5) it only matches a device with exactly that name, so "PC" cannot select half the inventory.
         short = len(host) < PREFIX_MIN
-        key = host[:length]
+        key = host if whole_name else host[:length]
         line = {**base, "key": key, "many": False}
         if key in seen_keys:
             out.append({**line, "match_status": "duplicate", "match_note": "Same start as a line above"})
             continue
         seen_keys.add(key)
-        found = [r for r in by_host if (r["host"] == key if short else r["host"].startswith(key))]
+        if whole_name:
+            found = [
+                r for r in by_host if r["host"] == host or (len(host) > NETBIOS_MAX and r["host"] == host[:NETBIOS_MAX])
+            ]
+        else:
+            found = [r for r in by_host if (r["host"] == key if short else r["host"].startswith(key))]
         fresh = [r for r in found if str(r["asset_id"]) not in seen_assets]
         if not found:
             status, note = (
                 ("too_short", "Shorter than 5 characters and no device has exactly this name")
-                if short
+                if short and not whole_name
                 else ("not_found", "")
             )
             out.append({**line, "match_status": status, "match_note": note})

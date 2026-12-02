@@ -408,8 +408,8 @@ and the move can still be made manually in VSA X.
 
 ## Match by name and Rings by name (NPS-01)
 
-Use these when your list has device names that do not exactly match VSA X (for example names cut short or with a
-different ending). Instead of the full name, the portal compares the **first 13 characters** (change it under
+**Group moves -> Match by name** is for lists whose names do not exactly match VSA X (for example names cut short or
+with a different ending). Instead of the full name, it compares the **first 13 characters** (change it under
 *Characters to compare*, 5-63) and lists **every** device whose name starts with them. `MCWDCAL2CKALAPODAS` compares
 `MCWDCAL2CKALA`, so it also finds `MCWDCAL2CKALAXX`.
 
@@ -422,8 +422,11 @@ different ending). Instead of the full name, the portal compares the **first 13 
   devices starts unticked. Then move the ticked devices exactly as in *Move a list* (engineers suggest them instead).
   **Download move script (Python)** is offered here too and contains only the ticked devices (the portal re-checks the
   list, including the onboarding rule, when it builds the script).
-- **Custom fields -> Rings by name**: choose the **Ring field** (preselected when one field with a value list has
-  "ring" in its name) and the **Ring**, paste or upload the names and press **Check list**. Servers are listed as
+- **Custom fields -> Rings by name** compares the **whole name, to the last letter** (upper/lower case and a domain such
+  as `.dmrid.local` are ignored): each line selects only the workstation with exactly that name, never other devices
+  that start the same way. The one exception is a name VSA X stores cut to the Windows limit of 15 characters:
+  `MCWDCAL2CKALAPODAS` also finds a device stored as `MCWDCAL2CKALAPO`. Choose the **Ring field** (preselected when one
+  field with a value list has "ring" in its name) and the **Ring**, paste or upload the names and press **Check list**. Servers are listed as
   *excluded* and never changed. **Prepare ring change for N devices** opens a normal custom field job: it shows each
   device's current ring (Assign / Update / Already correct) before anything is written, an administrator applies it,
   and each value is read back.

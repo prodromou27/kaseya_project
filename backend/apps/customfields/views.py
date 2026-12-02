@@ -393,16 +393,15 @@ class JobViewSet(CustomerScopedMixin, mixins.ListModelMixin, mixins.RetrieveMode
     @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=["post"], url_path="check-prefix")
     def check_prefix(self, request: Request, customer_pk: str | None = None) -> Response:
-        """NPS-01 (rings by name): JSON ``{field, text, prefix_length?}`` or multipart ``file``. Lists every workstation
-        whose name starts with each line's first N characters (5-63, default 13); servers are ``excluded``. Saves
-        nothing: the ticked devices become a normal job (``source: selection``, ``origin: name_prefix``)."""
+        """NPS-01 (rings by name): JSON ``{field, text}`` or multipart ``file``. Each line matches the workstation with
+        exactly that name, compared to the last letter (product owner 2026-12-02; ``prefix_length`` is ignored); servers
+        are ``excluded``. Saves nothing: the ticked devices become a normal job (``origin: name_prefix``)."""
         from apps.inventory.move_lists import records_from
 
         customer = self.get_customer()
-        length = matching.parse_prefix_length(request.data.get("prefix_length"))
         field = self._field(request.data.get("field"))
         items = matching.match_prefix(
-            customer, field.integration_instance, records_from(request.data, request.FILES), length
+            customer, field.integration_instance, records_from(request.data, request.FILES), whole_name=True
         )
         status = {"unsupported": "excluded"}
         rows = [
@@ -420,7 +419,7 @@ class JobViewSet(CustomerScopedMixin, mixins.ListModelMixin, mixins.RetrieveMode
             }
             for i in items
         ]
-        return Response({"prefix_length": length, "rows": rows})
+        return Response({"match": "whole_name", "rows": rows})
 
     @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=["post"], url_path="inspect-file")

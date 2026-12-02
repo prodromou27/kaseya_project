@@ -2217,9 +2217,9 @@ paths:
     post:
       operationId: customers_custom_field_jobs_check_prefix_create
       description: |-
-        NPS-01 (rings by name): JSON ``{field, text, prefix_length?}`` or multipart ``file``. Lists every workstation
-        whose name starts with each line's first N characters (5-63, default 13); servers are ``excluded``. Saves
-        nothing: the ticked devices become a normal job (``source: selection``, ``origin: name_prefix``).
+        NPS-01 (rings by name): JSON ``{field, text}`` or multipart ``file``. Each line matches the workstation with
+        exactly that name, compared to the last letter (product owner 2026-12-02; ``prefix_length`` is ignored); servers
+        are ``excluded``. Saves nothing: the ticked devices become a normal job (``origin: name_prefix``).
       parameters:
       - in: path
         name: customer_pk

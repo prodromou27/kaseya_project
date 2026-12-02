@@ -16,11 +16,11 @@ type Row = {
   line: number; input: string; key: string; status: string; note: string; asset_id: string | null;
   hostname: string; site: string; group: string; many: boolean;
 };
-type Check = { prefix_length: number; rows: Row[] };
+type Check = { match: "whole_name"; rows: Row[] };
 
 const STATUS: Record<string, [string, "good" | "warn" | "neutral"]> = {
   matched: ["matched", "good"], excluded: ["excluded", "neutral"], not_found: ["not in VSA X", "warn"],
-  too_short: ["shorter than 5 characters", "neutral"], invalid: ["not a device name", "neutral"], duplicate: ["same start as a line above", "neutral"],
+  too_short: ["shorter than 5 characters", "neutral"], invalid: ["not a device name", "neutral"], duplicate: ["same device as a line above", "neutral"],
 };
 
 export function RingsByName({ customer, onJob }: { customer: Customer; onJob: (id: string) => void }) {
@@ -29,18 +29,16 @@ export function RingsByName({ customer, onJob }: { customer: Customer; onJob: (i
   const [value, setValue] = useState("");
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [length, setLength] = useState("13");
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const ringFields = (fields.data ?? []).filter((f) => f.editable && f.type === "Text" && f.allowed_values.length > 0);
   const named = ringFields.filter((f) => /ring/i.test(f.name));
   const fieldId = chosenField ?? (named.length === 1 ? (named[0]?.id ?? "") : "");
   const allowed = ringFields.find((f) => f.id === fieldId)?.allowed_values ?? [];
-  const lengthOk = /^\d+$/.test(length) && Number(length) >= 5 && Number(length) <= 63;
   const base = `/customers/${customer.id}/custom-field-jobs`;
   const check = useMutation({
     mutationFn: () => file
-      ? apiUpload<Check>(`${base}/check-prefix/`, file, "file", { field: fieldId, prefix_length: length })
-      : api.post<Check>(`${base}/check-prefix/`, { field: fieldId, text, prefix_length: Number(length) }),
+      ? apiUpload<Check>(`${base}/check-prefix/`, file, "file", { field: fieldId })
+      : api.post<Check>(`${base}/check-prefix/`, { field: fieldId, text }),
     onSuccess: () => setPicked({}),
   });
   const rows = check.data?.rows ?? [];
@@ -55,8 +53,8 @@ export function RingsByName({ customer, onJob }: { customer: Customer; onJob: (i
   return (
     <div className="space-y-3">
       <Notice tone="info" title="How rings by name work">
-        Paste device names (one per line) or upload a file. For each line the portal lists every workstation whose name starts with the same first
-        characters (13 unless you change it), so names that differ at the end still match. Tick the devices, then prepare the ring change: the next
+        Paste device names (one per line) or upload a file. Each line matches only the workstation with exactly that name, compared to the last
+        letter (upper/lower case and a domain such as .dmrid.local are ignored). Tick the devices, then prepare the ring change: the next
         step shows each device&apos;s current ring (Assign / Update / Already correct) before anything is changed. Servers are never changed.
       </Notice>
       <QueryBoundary query={fields}>
@@ -84,12 +82,8 @@ export function RingsByName({ customer, onJob }: { customer: Customer; onJob: (i
                       {allowed.map((v) => <option key={v} value={v}>{v}</option>)}
                     </select>
                   </label>
-                  <label className="list-label">Characters to compare
-                    <input className="input w-24" type="number" min={5} max={63} value={length} aria-invalid={!lengthOk}
-                      onChange={(e) => { setLength(e.target.value); reset(); }} />
-                  </label>
                 </div>
-                <button type="button" className="btn-primary" disabled={!fieldId || !lengthOk || (!file && !text.trim()) || check.isPending} onClick={() => check.mutate()}>
+                <button type="button" className="btn-primary" disabled={!fieldId || (!file && !text.trim()) || check.isPending} onClick={() => check.mutate()}>
                   {check.isPending ? "Checking…" : "Check list"}
                 </button>
                 {check.isError ? <p role="alert" className="text-sm text-red-700">{describeError(check.error)}</p> : null}
@@ -118,7 +112,7 @@ export function RingsByName({ customer, onJob }: { customer: Customer; onJob: (i
               <thead className="sticky top-0 bg-slate-50 text-left text-xs text-slate-600">
                 <tr>
                   <th className="px-2 py-1.5"><span className="sr-only">Include</span></th><th className="px-2 py-1.5">Line</th>
-                  <th className="px-2 py-1.5">In the list</th><th className="px-2 py-1.5">Compared</th><th className="px-2 py-1.5">Device in VSA X</th>
+                  <th className="px-2 py-1.5">In the list</th><th className="px-2 py-1.5">Device in VSA X</th>
                   <th className="px-2 py-1.5">Site · group</th><th className="px-2 py-1.5">Result</th>
                 </tr>
               </thead>
@@ -135,7 +129,6 @@ export function RingsByName({ customer, onJob }: { customer: Customer; onJob: (i
                       </td>
                       <td className="px-2 py-1 text-xs text-slate-500">{r.line}</td>
                       <td className="px-2 py-1 font-mono text-xs">{r.input}</td>
-                      <td className="px-2 py-1 font-mono text-xs text-slate-500">{r.key || "—"}</td>
                       <td className="px-2 py-1">{r.asset_id ? <Link className="text-sky-800 underline" to={`/assets/${r.asset_id}`}>{r.hostname}</Link> : <span className="text-slate-400">—</span>}</td>
                       <td className="px-2 py-1 text-xs">{[r.site, r.group].filter(Boolean).join(" · ") || "—"}</td>
                       <td className="px-2 py-1 text-xs">

@@ -1,5 +1,10 @@
 # Changelog
 
+## NPS-04 - 2026-12-02 - Rings by name compares the whole name
+
+- **Custom fields -> Rings by name** now compares each line's **whole name, to the last letter** (case and domain ignored). A line selects only the workstation with exactly that name; devices that merely start the same way (for example `MCWDCAL2CKALB012` for the line `MCWDCAL2CKALB01`) are no longer listed or ticked. A device VSA X stores cut to the Windows limit of 15 characters still matches its full name. *Characters to compare* is removed from this page; the API ignores `prefix_length` and answers `match: "whole_name"`.
+- Group moves -> Match by name is unchanged (first characters).
+
 ## PPS-01 / VER-01 - 2026-12-02 - Patch policy status and installed VSA X version
 
 - **Patch policies -> Policy status** (new first tab): one row per VSA X patch policy, plus *No policy*, *No Patch Management entry* and *Not collected*, so every device is counted. Per policy: devices, missing Critical / Important OS updates, up to date, no update data, last update installed, no install in 30 days, offline over 7 days, patch failures in 7 days, devices off the approved baseline and the configuration (schedule, reboot option, rule counts, *changed since previous sync*).
