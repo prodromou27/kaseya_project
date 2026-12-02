@@ -400,9 +400,7 @@ class JobViewSet(CustomerScopedMixin, mixins.ListModelMixin, mixins.RetrieveMode
 
         customer = self.get_customer()
         field = self._field(request.data.get("field"))
-        items = matching.match_prefix(
-            customer, field.integration_instance, records_from(request.data, request.FILES), whole_name=True
-        )
+        items = matching.match_prefix(customer, field.integration_instance, records_from(request.data, request.FILES))
         status = {"unsupported": "excluded"}
         rows = [
             {

@@ -292,8 +292,8 @@ class GroupMoveViewSet(CustomerScopedMixin, mixins.ListModelMixin, mixins.Retrie
     @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=["post"], url_path="check-prefix")
     def check_prefix(self, request: Any, **kwargs: Any) -> Response:
-        """NPS-01: as ``check-list`` plus ``prefix_length`` (5-63, default 13): every device whose name starts with the
-        line's first N characters is listed with what would happen to it. Records and sends nothing."""
+        """NPS-01 Match by name: each line matches the device with exactly that name (whole name, NPS-04; any
+        ``prefix_length`` is accepted and ignored), listed with what would happen to it. Records and sends nothing."""
         from apps.customfields.matching import parse_prefix_length
 
         customer = self.get_customer()
@@ -323,7 +323,7 @@ class GroupMoveViewSet(CustomerScopedMixin, mixins.ListModelMixin, mixins.Retrie
             raise ValidationError({"target_group": "Choose the group to move the devices to."}) from exc
         records = move_lists.records_from(request.data, request.FILES)
         if request.data.get("prefix_length") not in (None, ""):
-            # NPS-01 Match by name: re-check by name start (with the onboarding rule), keep only the ticked devices.
+            # NPS-01 Match by name: re-check by whole name (with the onboarding rule), keep only the ticked devices.
             from apps.customfields.matching import parse_prefix_length
 
             length = parse_prefix_length(request.data.get("prefix_length"))

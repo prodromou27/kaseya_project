@@ -355,16 +355,11 @@ def match_prefix(
     length: int = PREFIX_DEFAULT,
     *,
     workstations_only: bool = True,
-    whole_name: bool = False,
 ) -> list[dict[str, Any]]:
-    """With ``whole_name`` (rings by name, product owner 2026-12-02) a line matches only the device with exactly that
-    name (domain part and case ignored), or the name cut to the Windows limit of 15 characters; ``length`` is unused.
-
-    Otherwise: every device of this customer's current inventory whose hostname starts with the line's first ``length``
-    characters (case-insensitive; a line's domain part is ignored). A shorter line is compared by all of its
-    characters; below 5 characters it only matches a device with exactly that name. One dict per matched device, or
-    one per line without devices (``not_found``, ``too_short``, ``invalid``, ``duplicate``); each carries ``key`` and
-    ``many``. A device is listed once, under its first line."""
+    """Match by name (group moves) and Rings by name. Product owner 2026-12-02: the **whole name** is compared, to the
+    last letter (case and a line's domain part ignored): a line matches only the device with exactly that name, or the
+    name VSA X stores cut to the Windows limit of 15 characters. ``length`` is ignored (kept for API compatibility).
+    One dict per matched device, or one per line without a device (``not_found``, ``invalid``, ``duplicate``)."""
     by_host = sorted((r for r in _rows(customer.id, instance.id) if r["host"]), key=lambda r: r["host"])
     seen_keys: set[str] = set()
     seen_assets: set[str] = set()
@@ -376,32 +371,19 @@ def match_prefix(
         if not _valid("hostname", host):
             out.append({**base, "key": "", "many": False, "match_status": "invalid", "match_note": "Not a valid name"})
             continue
-        # Product owner 2026-12-02: a line shorter than ``length`` is compared by all of its characters. Below the
-        # minimum (5) it only matches a device with exactly that name, so "PC" cannot select half the inventory.
-        short = len(host) < PREFIX_MIN
-        key = host if whole_name else host[:length]
-        line = {**base, "key": key, "many": False}
-        if key in seen_keys:
-            out.append({**line, "match_status": "duplicate", "match_note": "Same start as a line above"})
+        line = {**base, "key": host, "many": False}
+        if host in seen_keys:
+            out.append({**line, "match_status": "duplicate", "match_note": "Same name as a line above"})
             continue
-        seen_keys.add(key)
-        if whole_name:
-            found = [
-                r for r in by_host if r["host"] == host or (len(host) > NETBIOS_MAX and r["host"] == host[:NETBIOS_MAX])
-            ]
-        else:
-            found = [r for r in by_host if (r["host"] == key if short else r["host"].startswith(key))]
+        seen_keys.add(host)
+        cut = host[:NETBIOS_MAX] if len(host) > NETBIOS_MAX else None
+        found = [r for r in by_host if r["host"] == host or r["host"] == cut]
         fresh = [r for r in found if str(r["asset_id"]) not in seen_assets]
         if not found:
-            status, note = (
-                ("too_short", "Shorter than 5 characters and no device has exactly this name")
-                if short and not whole_name
-                else ("not_found", "")
-            )
-            out.append({**line, "match_status": status, "match_note": note})
+            out.append({**line, "match_status": "not_found", "match_note": ""})
             continue
         if not fresh:
-            out.append({**line, "match_status": "duplicate", "match_note": "Same devices as a line above"})
+            out.append({**line, "match_status": "duplicate", "match_note": "Same device as a line above"})
             continue
         many = len(fresh) > PREFIX_MANY
         for r in fresh:

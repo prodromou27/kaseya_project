@@ -132,7 +132,7 @@ describe("match a list by name (NPS-01)", () => {
     const select = screen.getByLabelText("Move to group");
     await within(select).findByRole("option", { name: /Sales/ });
     await userEvent.selectOptions(select, "g52");
-    expect(screen.getByLabelText("Characters to compare")).toHaveValue(13);
+    expect(screen.queryByLabelText("Characters to compare")).not.toBeInTheDocument(); // whole names only (NPS-04)
     await userEvent.click(screen.getByRole("button", { name: "Check list" }));
     const result = await screen.findByRole("region", { name: "List check" });
     expect(JSON.parse(String(c2.find((c) => c.url.endsWith("/check-prefix/"))?.init?.body))).toEqual({ text: "MCWDCAL2CKALAPODAS", target_group: "g52", prefix_length: 13 });

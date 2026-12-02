@@ -109,8 +109,8 @@ def check(
     *,
     prefix_length: int | None = None,
 ) -> dict[str, Any]:
-    """``prefix_length`` (NPS-01): match every device whose name starts with the line's first N characters instead
-    of exact identifiers; rows then also carry ``key`` and ``many``."""
+    """``prefix_length`` set (NPS-01) = Match by name: each line matches the device with exactly that name (whole name,
+    NPS-04; the number itself is ignored) and only onboarding-group devices move; rows also carry ``key``/``many``."""
     target = (
         GroupNode.objects.filter(
             customer=customer, pk=target_id, generation__in=current_generations(customer.id), is_active=True

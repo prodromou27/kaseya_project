@@ -12,8 +12,8 @@ import { moveNow, moveOutcome, type Proposal } from "./GroupMovesPage";
  * the group, check: devices not in VSA X (not onboarded), already in the group, in another organisation or ambiguous
  * are skipped. Each device is then moved with the normal one-device step (administrators) or suggested for approval.
  *
- * NPS-01, mode="prefix" ("Match by name"): each line lists every device whose name starts with the line's first N
- * characters (default 13); the operator ticks the devices to move. Lines with more than 10 devices start unticked.
+ * NPS-01/NPS-04, mode="prefix" ("Match by name"): each line matches the device with exactly that name (whole name; or
+ * the name cut to 15 characters); only onboarding-group devices move and the operator ticks the devices to move.
  */
 type Destination = { id: string; name: string; external_id: string; site: string; organization: string; source: string };
 type Row = {
@@ -40,7 +40,6 @@ const CRLF = String.fromCharCode(13, 10);
 
 export function MoveList({ customer, mode = "exact" }: { customer: Customer; mode?: "exact" | "prefix" }) {
   const prefix = mode === "prefix";
-  const [length, setLength] = useState("13");
   const [picked, setPicked] = useState<Record<string, boolean>>({}); // asset id -> ticked (overrides the default)
   const qc = useQueryClient();
   const canSuggest = customer.my_capabilities.includes("customer.group_move.propose");
@@ -62,14 +61,13 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
   const endpoint = `${base}/${prefix ? "check-prefix" : "check-list"}/`;
   const check = useMutation({
     mutationFn: () => file
-      ? apiUpload<Check>(endpoint, file, "file", prefix ? { target_group: target, prefix_length: length } : { target_group: target })
-      : api.post<Check>(endpoint, prefix ? { text, target_group: target, prefix_length: Number(length) } : { text, target_group: target }),
+      ? apiUpload<Check>(endpoint, file, "file", prefix ? { target_group: target, prefix_length: "13" } : { target_group: target })
+      : api.post<Check>(endpoint, prefix ? { text, target_group: target, prefix_length: 13 } : { text, target_group: target }),
     onSuccess: () => { setResults([]); setSure(false); setPicked({}); },
   });
   const data = check.data;
   const ticked = (r: Row) => r.status === "move" && Boolean(r.asset_id) && (picked[r.asset_id ?? ""] ?? !r.many);
   const movable = data?.rows.filter((r) => r.status === "move" && r.asset_id && (!prefix || ticked(r))) ?? [];
-  const lengthOk = !prefix || (/^\d+$/.test(length) && Number(length) >= 5 && Number(length) <= 63);
   const groups = destinations.data?.groups ?? [];
   const sources = new Set(groups.map((g) => g.source)).size > 1;
 
@@ -110,7 +108,7 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
     try {
       const assets = movable.map((r) => r.asset_id ?? "");
       await apiDownloadPost(`${base}/list-script/`, prefix
-        ? (file ? { file, fields: { target_group: target, prefix_length: length, assets: assets.join(",") } } : { json: { text, target_group: target, prefix_length: Number(length), assets } })
+        ? (file ? { file, fields: { target_group: target, prefix_length: "13", assets: assets.join(",") } } : { json: { text, target_group: target, prefix_length: 13, assets } })
         : (file ? { file, fields: { target_group: target } } : { json: { text, target_group: target } }));
     } catch (error) {
       setScriptError(describeError(error));
@@ -144,10 +142,9 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
       <section aria-label="Device list" className="list-workspace space-y-3">
         {prefix ? (
           <p className="text-sm text-slate-600">
-            Paste device names (one per line) or upload a TXT, CSV or Excel file, then choose the group. Each line lists <strong>every</strong> device
-            whose name starts with the same first characters (13 unless you change it), so names that differ at the end still match. Only devices
-            that are still in an <strong>onboarding group</strong> are moved; the others are skipped. Tick the devices to move; a line that matches
-            more than 10 devices starts unticked.
+            Paste device names (one per line) or upload a TXT, CSV or Excel file, then choose the group. Each line matches only the device with
+            exactly that name, compared to the last letter (upper/lower case and a domain such as .dmrid.local are ignored). Only devices
+            that are still in an <strong>onboarding group</strong> are moved; the others are skipped. Untick any device that should not move.
           </p>
         ) : (
           <p className="text-sm text-slate-600">
@@ -171,13 +168,7 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name} (org {g.organization}{g.site ? ` · site ${g.site}` : ""}{sources ? ` · ${g.source}` : ""})</option>)}
               </select>
             </label>
-            {prefix ? (
-              <label className="list-label">Characters to compare
-                <input className="input w-24" type="number" min={5} max={63} value={length} aria-invalid={!lengthOk}
-                  onChange={(e) => { setLength(e.target.value); check.reset(); }} />
-              </label>
-            ) : null}
-            <button type="button" className="btn-primary" disabled={!target || !lengthOk || (!file && !text.trim()) || check.isPending || busy} onClick={() => check.mutate()}>
+            <button type="button" className="btn-primary" disabled={!target || (!file && !text.trim()) || check.isPending || busy} onClick={() => check.mutate()}>
               {check.isPending ? "Checking…" : "Check list"}
             </button>
             {check.isError ? <p role="alert" className="text-sm text-red-700">{describeError(check.error)}</p> : null}
@@ -221,10 +212,10 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
           <div className="max-h-96 overflow-auto rounded border border-slate-200">
             <table className="data-table w-full text-sm" aria-label="Devices in the list">
               <thead className="sticky top-0 bg-slate-50 text-left text-xs text-slate-600">
-                <tr>{prefix ? <th className="px-2 py-1.5"><span className="sr-only">Move</span></th> : null}<th className="px-2 py-1.5">Line</th><th className="px-2 py-1.5">In the list</th>{prefix ? <th className="px-2 py-1.5">Compared</th> : null}<th className="px-2 py-1.5">Device in VSA X</th><th className="px-2 py-1.5">Current group</th><th className="px-2 py-1.5">Result</th></tr>
+                <tr>{prefix ? <th className="px-2 py-1.5"><span className="sr-only">Move</span></th> : null}<th className="px-2 py-1.5">Line</th><th className="px-2 py-1.5">In the list</th><th className="px-2 py-1.5">Device in VSA X</th><th className="px-2 py-1.5">Current group</th><th className="px-2 py-1.5">Result</th></tr>
               </thead>
               <tbody>
-                {shown.length === 0 ? <tr><td colSpan={prefix ? 7 : 5} className="px-2 py-3 text-center text-sm text-slate-500">No device matches the filter.</td></tr> : null}
+                {shown.length === 0 ? <tr><td colSpan={prefix ? 6 : 5} className="px-2 py-3 text-center text-sm text-slate-500">No device matches the filter.</td></tr> : null}
                 {shown.map((r) => (
                   <tr key={`${r.line}-${r.input}-${r.asset_id ?? ""}`} className="border-t border-slate-100">
                     {prefix ? (
@@ -237,7 +228,6 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
                     ) : null}
                     <td className="px-2 py-1 text-xs text-slate-500">{r.line}</td>
                     <td className="px-2 py-1 font-mono text-xs">{r.input}</td>
-                    {prefix ? <td className="px-2 py-1 font-mono text-xs text-slate-500">{r.key || "—"}</td> : null}
                     <td className="px-2 py-1">{r.asset_id ? <Link className="text-sky-800 underline" to={`/assets/${r.asset_id}`}>{r.hostname}</Link> : <span className="text-slate-400">—</span>}</td>
                     <td className="px-2 py-1 text-xs">{r.current_group || "—"}</td>
                     <td className="px-2 py-1 text-xs"><Badge tone={r.status === "move" ? "good" : r.status === "not_in_vsa" ? "warn" : "neutral"}>{r.status === "move" ? "move" : "skipped"}</Badge> {r.note}{r.has_pending_suggestion ? " (an open suggestion for this device is replaced)" : ""}{r.many ? " - more than 10 devices match this line: tick the ones to move" : ""}</td>

@@ -1,4 +1,4 @@
-"""NPS-01: match a device list by the first characters of the name (groups and rings by name)."""
+"""NPS-01/NPS-04: match a device list by the whole name (group Match by name and Rings by name)."""
 
 from __future__ import annotations
 
@@ -31,39 +31,36 @@ def run(world, demo, text: str, length: int = 13, workstations_only: bool = True
     )
 
 
-def test_prefix_matches_all_devices_sharing_the_first_13_characters(world, demo):  # noqa: F811
-    rename(world, ["MCWDCAL2CKALAPODAS", "MCWDCAL2CKALAXX", "MCWDCAL2CKALB01"])
-    items = run(world, demo, "mcwdcal2ckalapodas.dmrid.local")
-    assert {i["hostname"] for i in items} == {"MCWDCAL2CKALAPODAS", "MCWDCAL2CKALAXX"}
-    assert all(i["match_status"] == "matched" and i["key"] == "mcwdcal2ckala" and not i["many"] for i in items)
-    assert {i["position"] for i in items} == {0}
-
-
-def test_short_line_is_compared_by_its_whole_length(world, demo):  # noqa: F811
-    """Product owner 2026-12-02: a name shorter than the characters to compare is still compared (all of it).
-    Below 5 characters (the minimum) a line still only matches a device with exactly that name."""
-    rename(world, ["MCWDCAL2CKALB01", "MCWDCAL2CKALB012", "PC"])
-    items = run(world, demo, "MCWDCAL2CKALB01\nPC\nAB", length=20)
-    assert sorted((i["position"], i["match_status"], i.get("hostname") or "", i["key"]) for i in items) == [
-        (0, "matched", "MCWDCAL2CKALB01", "mcwdcal2ckalb01"),
-        (0, "matched", "MCWDCAL2CKALB012", "mcwdcal2ckalb01"),
-        (1, "matched", "PC", "pc"),
-        (2, "too_short", "", "ab"),
+def test_whole_name_is_compared_to_the_last_letter(world, demo):  # noqa: F811
+    """NPS-04 (product owner 2026-12-02): a line matches only the device with exactly that name."""
+    rename(world, ["INSRASPROU", "INSRASPROU1", "MCWDCAL2CKALAPODAS", "MCWDCAL2CKALAXX"])
+    items = run(world, demo, "insrasprou\nmcwdcal2ckalapodas.dmrid.local\nMCWDCAL2CKALA", length=5)
+    assert [(i["position"], i["match_status"], i.get("hostname") or "", i["key"]) for i in items] == [
+        (0, "matched", "INSRASPROU", "insrasprou"),
+        (1, "matched", "MCWDCAL2CKALAPODAS", "mcwdcal2ckalapodas"),
+        (2, "not_found", "", "mcwdcal2ckala"),
     ]
 
 
-def test_same_key_twice_is_a_duplicate_line(world, demo):  # noqa: F811
-    rename(world, ["MCWDCAL2CKALAPODAS", "MCWDCAL2CKALAXX"])
-    items = run(world, demo, "MCWDCAL2CKALAPODAS\nMCWDCAL2CKALAXX")
-    assert len([i for i in items if i["match_status"] == "matched"]) == 2
-    second = [i for i in items if i["position"] == 1]
-    assert len(second) == 1 and second[0]["match_status"] == "duplicate" and not second[0].get("asset_id")
+def test_name_cut_to_15_characters_still_matches(world, demo):  # noqa: F811
+    rename(world, ["MCWDCAL2CKALAPO", "MCWDCAL2CKALAPX"])
+    items = run(world, demo, "MCWDCAL2CKALAPODAS\nMCWDCAL2CKALAP")
+    assert [(i["match_status"], i.get("hostname") or "") for i in items] == [
+        ("matched", "MCWDCAL2CKALAPO"),
+        ("not_found", ""),
+    ]
 
 
-def test_more_than_ten_devices_are_flagged_many(world, demo):  # noqa: F811
-    rename(world, [f"ABCDEFGHIJKLM{n:02d}" for n in range(1, 12)])
-    items = run(world, demo, "ABCDEFGHIJKLMZZ")
-    assert len(items) == 11 and all(i["many"] and i["match_status"] == "matched" for i in items)
+def test_short_names_match_exactly(world, demo):  # noqa: F811
+    rename(world, ["PC", "PC2"])
+    items = run(world, demo, "PC\nAB")
+    assert [(i["match_status"], i.get("hostname") or "") for i in items] == [("matched", "PC"), ("not_found", "")]
+
+
+def test_same_name_twice_is_a_duplicate_line(world, demo):  # noqa: F811
+    rename(world, ["MCWDCAL2CKALAPODAS"])
+    items = run(world, demo, "MCWDCAL2CKALAPODAS\nmcwdcal2ckalapodas.dmrid.local")
+    assert [i["match_status"] for i in items] == ["matched", "duplicate"]
 
 
 def test_empty_hostnames_never_match_and_unknown_is_not_found(world, demo):  # noqa: F811
@@ -74,8 +71,8 @@ def test_empty_hostnames_never_match_and_unknown_is_not_found(world, demo):  # n
 
 def test_servers_are_excluded_for_rings_but_kept_for_groups(world, demo):  # noqa: F811
     rename(world, ["SRVPREFIXABCDE01"], servers=True)
-    assert run(world, demo, "SRVPREFIXABCDE99")[0]["match_status"] == "unsupported"
-    assert run(world, demo, "SRVPREFIXABCDE99", workstations_only=False)[0]["match_status"] == "matched"
+    assert run(world, demo, "SRVPREFIXABCDE01")[0]["match_status"] == "unsupported"
+    assert run(world, demo, "SRVPREFIXABCDE01", workstations_only=False)[0]["match_status"] == "matched"
 
 
 def test_parse_prefix_length():

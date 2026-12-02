@@ -3098,8 +3098,8 @@ paths:
     post:
       operationId: customers_group_moves_check_prefix_create
       description: |-
-        NPS-01: as ``check-list`` plus ``prefix_length`` (5-63, default 13): every device whose name starts with the
-        line's first N characters is listed with what would happen to it. Records and sends nothing.
+        NPS-01 Match by name: each line matches the device with exactly that name (whole name, NPS-04; any
+        ``prefix_length`` is accepted and ignored), listed with what would happen to it. Records and sends nothing.
       parameters:
       - in: path
         name: customer_pk

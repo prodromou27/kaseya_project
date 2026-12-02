@@ -172,7 +172,7 @@ def test_check_prefix_moves_only_devices_in_an_onboarding_group(world, demo):  #
     type(outside[0]).objects.filter(pk=outside[0].pk).update(hostname="ONBOARDTESTAB01")
     type(other).objects.filter(pk=other.pk).update(hostname="ONBOARDTESTAB02")
     client = world.client(world.engineer_a)
-    body = {"text": "ONBOARDTESTAB99", "target_group": str(target.id)}
+    body = {"text": "ONBOARDTESTAB01\nONBOARDTESTAB02", "target_group": str(target.id)}
     resp = client.post(url(world, "check-prefix"), body, format="json").json()
     assert {r["status"] for r in resp["rows"]} == {"not_onboarding"}  # no onboarding group marked yet
     assert resp["onboarding_groups"] == 0
@@ -190,7 +190,8 @@ def test_check_prefix_moves_only_devices_in_an_onboarding_group(world, demo):  #
     assert exact.json()["rows"][0]["status"] == "move"
 
 
-def test_check_prefix_lists_every_device_with_the_same_start(world, demo):  # noqa: F811
+def test_check_prefix_matches_only_the_whole_name(world, demo):  # noqa: F811
+    """NPS-04 (product owner 2026-12-02): "insrasprou" must not match INSRASPROU1."""
     target, inside, outside = setup_list(world)
     type(inside).objects.filter(pk=inside.pk).update(hostname="MCWDCAL2CKALAPODAS")
     type(outside[0]).objects.filter(pk=outside[0].pk).update(hostname="MCWDCAL2CKALAXX")
@@ -198,18 +199,16 @@ def test_check_prefix_lists_every_device_with_the_same_start(world, demo):  # no
     before = (GroupMoveRequest.objects.count(), AuditEvent.objects.count())
     resp = world.client(world.engineer_a).post(
         url(world, "check-prefix"),
-        {"text": "mcwdcal2ckalapodas\nNOPE-NOT-THERE-1", "target_group": str(target.id)},
+        {"text": "mcwdcal2ckalapodas\nmcwdcal2ckala\nNOPE-NOT-THERE-1", "target_group": str(target.id)},
         format="json",
     )
     assert resp.status_code == 200, resp.content
     body = resp.json()
-    assert body["prefix_length"] == 13
     devices = {r["hostname"]: r for r in body["rows"] if r["asset_id"]}
-    assert devices["MCWDCAL2CKALAXX"]["status"] == "move"
+    assert set(devices) == {"MCWDCAL2CKALAPODAS"}  # not MCWDCAL2CKALAXX, which only shares the start
     assert devices["MCWDCAL2CKALAPODAS"]["status"] == "already_there"
-    assert {r["key"] for r in devices.values()} == {"mcwdcal2ckala"}
-    assert all(r["many"] is False and r["line"] == 1 for r in devices.values())
-    assert [r["status"] for r in body["rows"] if not r["asset_id"]] == ["not_in_vsa"]
+    assert devices["MCWDCAL2CKALAPODAS"]["key"] == "mcwdcal2ckalapodas"
+    assert [r["status"] for r in body["rows"] if not r["asset_id"]] == ["not_in_vsa", "not_in_vsa"]
     assert (GroupMoveRequest.objects.count(), AuditEvent.objects.count()) == before  # nothing recorded
 
 
@@ -224,7 +223,7 @@ def test_check_prefix_rejects_bad_length_and_short_lines_are_reported(world, dem
         )
         assert resp.status_code == 400 and "prefix_length" in resp.json()["error"]["details"]
     resp = client.post(url(world, "check-prefix"), {"text": "PC", "target_group": str(target.id)}, format="json")
-    assert resp.json()["rows"][0]["status"] == "too_short"
+    assert resp.json()["rows"][0]["status"] == "not_in_vsa"  # no device is named exactly "PC"
 
 
 def test_check_prefix_permissions_and_tenant_isolation(world, demo):  # noqa: F811
@@ -250,7 +249,7 @@ def test_export_move_script_for_match_by_name_has_only_ticked_onboarding_devices
     onboarding(world, same[0])
     url = f"/api/v1/customers/{world.customer_a.id}/group-moves/list-script/"
     body = {
-        "text": "SCRIPTPREFIX0X",
+        "text": "SCRIPTPREFIX01\nSCRIPTPREFIX02\nSCRIPTPREFIX03",
         "target_group": str(target.id),
         "prefix_length": 13,
         "assets": [str(same[0].asset_id)],
@@ -266,7 +265,9 @@ def test_export_move_script_for_match_by_name_has_only_ticked_onboarding_devices
         == 1
     )
     # The ticked devices also arrive as a comma-separated form field (file upload).
-    upload = SimpleUploadedFile("list.txt", b"SCRIPTPREFIX0X\n", content_type="text/plain")
+    upload = SimpleUploadedFile(
+        "list.txt", b"SCRIPTPREFIX01\nSCRIPTPREFIX02\nSCRIPTPREFIX03\n", content_type="text/plain"
+    )
     form = {"file": upload, "target_group": str(target.id), "prefix_length": "13", "assets": str(same[1].asset_id)}
     text = world.client(world.admin_a).post(url, form, format="multipart").content.decode()
     assert same[1].asset.external_id in text and same[0].asset.external_id not in text
