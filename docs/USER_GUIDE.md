@@ -430,6 +430,10 @@ date).
    from **Waiting for you to apply** at the top of the Custom fields page, checks the preview and applies it with one
    confirmation (which also names how many devices have a different value that will be overwritten). A preview older
    than 30 minutes is refreshed automatically when the job is opened. When you are an administrator, **Apply changes** also approves the job (one step); it only waits for a second administrator when the server requires one (`REQUIRE_SECOND_APPROVER`). Progress is shown; you can cancel the devices not started yet.
+   **Discard** removes a prepared job from the list; jobs marked *nothing to apply* (every device already correct) can
+   all be closed with **Discard N with nothing to apply**. If 3 updates in a row are answered OK but not applied (a
+   firewall in front of VSA X), the remaining updates are not sent and show *Skipped*; use **Retry failed** once the
+   firewall is fixed. If VSA X cannot be reached, the job stops as failed instead of staying on *Applying*.
 5. **Results.** *Verified success* only when the value was read back from VSA X. *Unknown outcome* means VSA X did not
    answer clearly; the change is never sent twice. Download the results (Excel with Summary, Successful, Skipped, Failed,
    Not found and Ambiguous sheets, or CSV), and *Prepare a new job for the failed devices* if needed.

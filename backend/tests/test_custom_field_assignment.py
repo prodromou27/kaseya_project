@@ -809,3 +809,76 @@ def test_predefined_values_rejected_on_non_text_field(world, ready):
         f"/api/v1/custom-field-definitions/{boolean.id}/", {"allowed_values": ["yes", "no"]}, format="json"
     )
     assert resp.status_code == 400 and "text" in str(resp.json()).lower()
+
+
+def test_updates_stop_after_three_not_applied_in_a_row(world, ready, django_capture_on_commit_callbacks):
+    """Live 2026-12-01: an F5 WAF answered every ring update with its block page; each cost ~7 s of read-backs.
+    After three updates in a row are not applied, the remaining updates are not sent (assigns would still be)."""
+    ws = workstations(world, 5)
+    for o in ws:
+        fixtures.FIXTURE_CUSTOM_FIELDS[(str(ready.id), "901", str(o.asset.external_id))] = "TBD"
+    eng = world.client(world.engineer_a)
+    job = eng.post(
+        f"{base(world)}/custom-field-jobs/",
+        {"field": str(ring(world).id), "value": "Ring 1", "assets": [str(o.asset_id) for o in ws]},
+        format="json",
+    ).json()
+    with django_capture_on_commit_callbacks(execute=True):
+        eng.post(f"{base(world)}/custom-field-jobs/{job['id']}/preview/")
+    jobs.confirm(AssignmentJob.objects.get(pk=job["id"]), world.engineer_a, acknowledge_overwrite=True)
+    transport = _AnswersOkWithoutApplying()
+    done = jobs.execute(job["id"], writer=VsaCustomFieldWriter(ready, transport=transport))
+    assert len(transport.calls) == 3
+    assert done.state == "completed"
+    codes = sorted((r["result"], r["error_code"]) for r in items(world, eng, job["id"]))
+    assert codes == [("skipped", "updates_blocked")] * 2 + [("verification_failed", "update_not_applied")] * 3
+
+
+def test_vsa_unreachable_before_sending_ends_the_job_instead_of_leaving_it_running(
+    world, ready, django_capture_on_commit_callbacks
+):
+    """Live 2026-12-02: DNS for the VSA X host failed inside the write; the task crashed and the job stayed 'running'
+    (Applying) for good. Nothing was sent, so the job ends as failed with the rest not run."""
+    from apps.integrations.http import VendorUnavailable
+
+    ws = workstations(world, 3)
+    eng = world.client(world.engineer_a)
+    job = eng.post(
+        f"{base(world)}/custom-field-jobs/",
+        {"field": str(ring(world).id), "value": "Ring 1", "assets": [str(o.asset_id) for o in ws]},
+        format="json",
+    ).json()
+    with django_capture_on_commit_callbacks(execute=True):
+        eng.post(f"{base(world)}/custom-field-jobs/{job['id']}/preview/")
+    jobs.confirm(AssignmentJob.objects.get(pk=job["id"]), world.engineer_a, acknowledge_overwrite=True)
+
+    class NoDns:
+        def write(self, *a, **kw):
+            raise VendorUnavailable("DNS resolution failed.")
+
+    done = jobs.execute(job["id"], writer=NoDns())
+    assert (done.state, done.error_code) == ("failed", "vsa_unreachable")
+    assert {r["result"] for r in items(world, eng, job["id"])} == {"not_run"}
+
+
+def test_unexpected_error_ends_the_job_and_marks_the_device_being_sent_unknown(
+    world, ready, django_capture_on_commit_callbacks
+):
+    ws = workstations(world, 2)
+    eng = world.client(world.engineer_a)
+    job = eng.post(
+        f"{base(world)}/custom-field-jobs/",
+        {"field": str(ring(world).id), "value": "Ring 1", "assets": [str(o.asset_id) for o in ws]},
+        format="json",
+    ).json()
+    with django_capture_on_commit_callbacks(execute=True):
+        eng.post(f"{base(world)}/custom-field-jobs/{job['id']}/preview/")
+    jobs.confirm(AssignmentJob.objects.get(pk=job["id"]), world.engineer_a, acknowledge_overwrite=True)
+
+    class Broken:
+        def write(self, *a, **kw):
+            raise RuntimeError("boom")
+
+    done = jobs.execute(job["id"], writer=Broken())
+    assert (done.state, done.error_code) == ("failed", "internal_error")
+    assert sorted(r["result"] for r in items(world, eng, job["id"])) == ["not_run", "unknown"]

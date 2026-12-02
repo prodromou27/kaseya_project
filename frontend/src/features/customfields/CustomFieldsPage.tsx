@@ -59,7 +59,7 @@ export function FieldValue({ fields, fieldId, value, onField, onValue, allowEmpt
     <div className="flex flex-wrap items-end gap-3">
       <label className="list-label">Custom field
         <select className="input w-64" value={fieldId} onChange={(e) => { onField(e.target.value); onValue(""); }}>
-          <option value="">Choose a field…</option>
+          <option value="">Choose a fieldâ€¦</option>
           {fields.filter((f) => f.editable).map((f) => <option key={f.id} value={f.id}>{f.name} ({f.type})</option>)}
         </select>
       </label>
@@ -67,12 +67,12 @@ export function FieldValue({ fields, fieldId, value, onField, onValue, allowEmpt
         <label className="list-label">Value{allowEmpty ? " (or from the file)" : ""}
           {field.type === "Boolean" ? (
             <select className="input w-40" value={value} onChange={(e) => onValue(e.target.value)}>
-              <option value="">{allowEmpty ? "From the file" : "Choose…"}</option><option value="true">True</option><option value="false">False</option>
+              <option value="">{allowEmpty ? "From the file" : "Chooseâ€¦"}</option><option value="true">True</option><option value="false">False</option>
             </select>
           ) : field.allowed_values?.length ? (
             // CFV-01: a predefined list of values -> pick from a dropdown, so the value cannot be mistyped.
             <select className="input w-56" value={value} onChange={(e) => onValue(e.target.value)}>
-              <option value="">{allowEmpty ? "From the file" : "Choose a value…"}</option>
+              <option value="">{allowEmpty ? "From the file" : "Choose a valueâ€¦"}</option>
               {field.allowed_values.map((v) => <option key={v} value={v}>{v}</option>)}
             </select>
           ) : (
@@ -161,7 +161,7 @@ function SelectDevices({ customer, onJob }: { customer: Customer; onJob: (id: st
             </table>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
               <button type="button" className="btn-secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
-              <span>Page {page} of {Math.max(1, Math.ceil(data.count / PAGE))} · {data.count} devices</span>
+              <span>Page {page} of {Math.max(1, Math.ceil(data.count / PAGE))} Â· {data.count} devices</span>
               <button type="button" className="btn-secondary" disabled={!data.next} onClick={() => setPage((p) => p + 1)}>Next</button>
               <label className="ml-4 flex items-center gap-1"><input type="checkbox" checked={allMatching} onChange={(e) => setAllMatching(e.target.checked)} />
                 Use all {data.count} devices matching these filters</label>
@@ -215,7 +215,7 @@ function FillEmpty({ customer, onJob }: { customer: Customer; onJob: (id: string
         placeholder. A device that already has any value, on the device or from its organisation, site or group, is
         left unchanged, and so is a device whose value is set by someone else before the change is applied. Servers are
         never changed. You see the full preview before anything is written. Later, filter the devices whose field is
-        still the placeholder (Device assignments, or Devices → More filters) and set the final values.
+        still the placeholder (Device assignments, or Devices â†’ More filters) and set the final values.
       </Notice>
       <QueryBoundary query={fields}>
         {(list) => list.some((f) => f.editable && f.type === "Text") ? (
@@ -223,7 +223,7 @@ function FillEmpty({ customer, onJob }: { customer: Customer; onJob: (id: string
             <div className="flex flex-wrap items-end gap-3">
               <label className="list-label">Field
                 <select className="input w-64" value={fieldId} onChange={(e) => setFieldId(e.target.value)}>
-                  <option value="">Choose a text field…</option>
+                  <option value="">Choose a text fieldâ€¦</option>
                   {list.filter((f) => f.editable && f.type === "Text").map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </select>
               </label>
@@ -232,7 +232,7 @@ function FillEmpty({ customer, onJob }: { customer: Customer; onJob: (id: string
                 return allowed.length ? (
                   <label className="list-label">Placeholder value
                     <select className="input w-40" value={value} onChange={(e) => setValue(e.target.value)}>
-                      <option value="">Choose a value…</option>
+                      <option value="">Choose a valueâ€¦</option>
                       {allowed.map((v) => <option key={v} value={v}>{v}</option>)}
                     </select>
                   </label>
@@ -250,15 +250,15 @@ function FillEmpty({ customer, onJob }: { customer: Customer; onJob: (id: string
                 <select className="input max-w-64" value={group} onChange={(e) => setGroup(e.target.value)}>
                   <option value="">All groups</option>
                   {(facets.data?.groups ?? []).filter((x) => !site || (facets.data?.sites ?? []).some((y) => y.site_external_id === site && y.site_name === x.site_name))
-                    .map((x) => <option key={x.group_external_id} value={x.group_external_id}>{x.group_name || x.group_external_id} · {x.site_name}</option>)}
+                    .map((x) => <option key={x.group_external_id} value={x.group_external_id}>{x.group_name || x.group_external_id} Â· {x.site_name}</option>)}
                 </select>
               </label>
             </div>
             <p role="status" className="text-sm">
-              {devices.data ? <><strong>{devices.data.count}</strong> device{devices.data.count === 1 ? "" : "s"} will be checked; only those without a value are changed.</> : "Counting devices…"}
+              {devices.data ? <><strong>{devices.data.count}</strong> device{devices.data.count === 1 ? "" : "s"} will be checked; only those without a value are changed.</> : "Counting devicesâ€¦"}
             </p>
             <button type="button" className="btn-primary" disabled={!fieldId || !value.trim() || !devices.data?.count || create.isPending} onClick={() => create.mutate()}>
-              {create.isPending ? "Preparing…" : "Review devices"}
+              {create.isPending ? "Preparingâ€¦" : "Review devices"}
             </button>
             {create.isError ? <p role="alert" className="text-sm text-red-700">{describeError(create.error)}</p> : null}
           </div>
@@ -373,7 +373,7 @@ function History({ customer, onOpen }: { customer: Customer; onOpen: (id: string
                   <td className="pr-3">{j.source_label}</td>
                   <td className="pr-3 tabular-nums">{j.counts.items ?? 0}</td>
                   <td className="pr-3"><Badge tone={j.state === "completed" ? "good" : j.state === "failed" ? "bad" : "info"}>{j.state_label}</Badge></td>
-                  <td className="text-xs">{Object.entries(j.counts.result ?? {}).filter(([k]) => k !== "not_run").map(([k, n]) => `${k.replace(/_/g, " ")}: ${n}`).join(" · ")}</td>
+                  <td className="text-xs">{Object.entries(j.counts.result ?? {}).filter(([k]) => k !== "not_run").map(([k, n]) => `${k.replace(/_/g, " ")}: ${n}`).join(" Â· ")}</td>
                 </tr>
               ))}
             </tbody>
@@ -402,7 +402,7 @@ function FieldOverview({ customer }: { customer: Customer }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        {customer.my_capabilities.includes(CAP.cfAssign) ? <button type="button" className="btn-secondary" disabled={refresh.isPending} onClick={() => refresh.mutate()}>{refresh.isPending ? "Reading…" : "Read fields from VSA X"}</button> : null}
+        {customer.my_capabilities.includes(CAP.cfAssign) ? <button type="button" className="btn-secondary" disabled={refresh.isPending} onClick={() => refresh.mutate()}>{refresh.isPending ? "Readingâ€¦" : "Read fields from VSA X"}</button> : null}
         <span className="text-xs text-slate-500">Only device fields that are not read-only or expired can be made editable, and never credential-like ones.</span>
       </div>
       {refresh.isError ? <p role="alert" className="text-sm text-red-700">{describeError(refresh.error)}</p> : null}
@@ -414,10 +414,10 @@ function FieldOverview({ customer }: { customer: Customer }) {
             <tbody>
               {list.map((f) => (
                 <tr key={f.id} className="border-t border-slate-100 align-top">
-                  <td className="py-1 pr-3"><span className="font-medium">{f.name}</span> <span className="text-xs text-slate-500">#{f.external_id} · {f.integration}</span>{f.description ? <span className="block text-xs text-slate-500">{f.description}</span> : null}</td>
+                  <td className="py-1 pr-3"><span className="font-medium">{f.name}</span> <span className="text-xs text-slate-500">#{f.external_id} Â· {f.integration}</span>{f.description ? <span className="block text-xs text-slate-500">{f.description}</span> : null}</td>
                   <td className="pr-3">{f.type}</td>
                   <td className="pr-3 text-xs">{f.contexts.join(", ")}</td>
-                  <td className="pr-3 text-xs">{f.default_value || "—"}</td>
+                  <td className="pr-3 text-xs">{f.default_value || "â€”"}</td>
                   <td className="pr-3">{f.editable ? <Badge tone="good">Editable</Badge> : <span className="text-xs text-slate-600">{f.reason}{f.expiration_date ? ` (${f.expiration_date.slice(0, 10)})` : ""}</span>}</td>
                   {me.is_super_admin ? (
                     <td className="text-xs">
@@ -445,20 +445,40 @@ function WaitingForYou({ customer, openId, onOpen }: { customer: Customer; openI
     queryFn: ({ signal }) => api.get<Paginated<CfJob>>(`/customers/${customer.id}/custom-field-jobs/`, { state: "previewed,awaiting_approval" }, signal),
     refetchInterval: 15000,
   });
+  const qc = useQueryClient();
+  const discard = useMutation({
+    mutationFn: (ids: string[]) => Promise.all(ids.map((id) => api.post<CfJob>(`/customers/${customer.id}/custom-field-jobs/${id}/cancel/`, {}))),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["cf-jobs", customer.id] }); },
+  });
   const list = (jobs.data?.results ?? []).filter((j) => j.id !== openId);
+  const empty = list.filter((j) => j.state === "previewed" && !j.counts.to_change);
   if (!list.length) return null;
   return (
     <section aria-label="Waiting for you to apply" className="rounded border border-sky-200 bg-sky-50/60 p-3">
-      <h3 className="text-sm font-semibold">Waiting for you to apply ({list.length})</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">Waiting for you to apply ({list.length})</h3>
+        {empty.length ? (
+          <button type="button" className="btn-secondary" disabled={discard.isPending} onClick={() => discard.mutate(empty.map((j) => j.id))}>
+            Discard {empty.length} with nothing to apply
+          </button>
+        ) : null}
+      </div>
+      {discard.isError ? <p role="alert" className="text-sm text-red-700">{describeError(discard.error)}</p> : null}
       <ul className="mt-1 divide-y divide-sky-100 text-sm">
         {list.map((j) => (
           <li key={j.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
             <span>
               <span className="font-mono">{j.field_name}</span> = <span className="font-mono">{j.per_device_values ? "(per device)" : j.value}</span>
-              {" "}on {j.counts.to_change ?? j.counts.items ?? 0} device{(j.counts.to_change ?? j.counts.items) === 1 ? "" : "s"}
-              <span className="block text-xs text-slate-500">{j.state === "awaiting_approval" ? "Needs a second approval" : "Prepared"} by {j.created_by} · {formatUtc(j.created_at)}</span>
+              {j.state === "previewed" && !j.counts.to_change
+                ? <> <Badge tone="neutral">nothing to apply</Badge></>
+                : <>{" "}on {j.counts.to_change ?? j.counts.items ?? 0} device{(j.counts.to_change ?? j.counts.items) === 1 ? "" : "s"}</>}
+              <span className="block text-xs text-slate-500">{j.state === "awaiting_approval" ? "Needs a second approval" : "Prepared"} by {j.created_by} Â· {formatUtc(j.created_at)}</span>
             </span>
-            <button type="button" className="btn-primary" onClick={() => onOpen(j.id)}>Review and apply</button>
+            <span className="flex gap-2">
+              <button type="button" className="btn-primary" onClick={() => onOpen(j.id)}>{j.state === "previewed" && !j.counts.to_change ? "Review" : "Review and apply"}</button>
+              <button type="button" className="btn-secondary" aria-label={`Discard ${j.field_name} set to ${j.value}, prepared ${formatUtc(j.created_at)}`} disabled={discard.isPending}
+                onClick={() => discard.mutate([j.id])}>Discard</button>
+            </span>
           </li>
         ))}
       </ul>

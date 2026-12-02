@@ -1,5 +1,11 @@
 # Changelog
 
+## CFA-14 - 2026-12-02 - Custom field jobs never stay on "Applying"
+
+- A job no longer stays on **Applying** for good when VSA X cannot be reached (live: DNS for the VSA X host failed inside the write and the task stopped). Nothing was sent, so the job ends as **failed** (`vsa unreachable`) with the remaining devices *Not run*. Any other unexpected error also ends the job (`internal error`); the device being sent then shows *Unknown outcome* and **Retry failed** reads it before sending anything.
+- After **3 updates in a row** are answered OK but not applied (a firewall such as the F5 block page), the remaining **updates** are not sent: they show *Skipped - not sent: the previous updates were answered OK but not applied*. First-time assigns still go on. Before, each blocked update cost about 7.5 s of read-backs.
+- **Waiting for you to apply**: each prepared job has a **Discard** button, prepared jobs where no device needs a change are marked *nothing to apply*, and **Discard N with nothing to apply** closes them all at once.
+
 ## NPS-01 - 2026-12-01 - Match by name (groups) and Rings by name
 
 - **Group moves -> Match by name**: paste or upload device names and choose the group from the dropdown. Each line lists **every** VSA X device whose name starts with the same first characters (13 by default, 5-63), with its current group and what would happen (move, already in the group, other organisation, not in VSA X). Tick the devices to move; a line matching more than 10 devices starts unticked. The ticked devices are moved (administrators) or suggested (engineers) with the same steps as Move a list, including the stop on "answered OK but did not apply".

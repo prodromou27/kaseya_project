@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -216,6 +216,27 @@ describe("Custom fields", () => {
     expect(screen.getByText("Unassigned")).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText(/I confirm setting/));
     expect(screen.getByRole("button", { name: "Apply changes" })).toBeDisabled();
+  });
+
+  it("discards prepared jobs from the waiting list, all with nothing to apply at once", async () => {
+    const empty1 = job({ id: "e1", state: "previewed", counts: { to_change: 0, action: { skip: 3 } } });
+    const empty2 = job({ id: "e2", state: "previewed", counts: { to_change: 0, action: { skip: 1 } } });
+    const real = job({ id: "r1", state: "previewed", value: "Ring 2", counts: { to_change: 9, action: { update: 9 } } });
+    const { calls } = routes({
+      [`GET ${base}/custom-field-jobs/`]: { body: page([empty1, empty2, real]) },
+      [`POST ${base}/custom-field-jobs/e1/cancel/`]: { body: { ...empty1, state: "cancelled" } },
+      [`POST ${base}/custom-field-jobs/e2/cancel/`]: { body: { ...empty2, state: "cancelled" } },
+      [`POST ${base}/custom-field-jobs/r1/cancel/`]: { body: { ...real, state: "cancelled" } },
+    });
+    renderApp("/custom-fields");
+    const waiting = await screen.findByRole("region", { name: "Waiting for you to apply" });
+    expect(within(waiting).getAllByText("nothing to apply")).toHaveLength(2);
+    expect(waiting).toHaveTextContent("on 9 devices");
+    await userEvent.click(within(waiting).getByRole("button", { name: "Discard 2 with nothing to apply" }));
+    const cancelled = () => calls.filter((c) => c.method === "POST" && c.url.endsWith("/cancel/")).map((c) => c.url.split("/").at(-3));
+    await waitFor(() => expect(cancelled()).toEqual(["e1", "e2"]));
+    await userEvent.click(within(waiting).getAllByRole("button", { name: /^Discard PatchRing set to Ring 2/ })[0]!);
+    await waitFor(() => expect(cancelled()).toEqual(["e1", "e2", "r1"]));
   });
 
   it("lets engineers preview but leaves applying to an administrator", async () => {

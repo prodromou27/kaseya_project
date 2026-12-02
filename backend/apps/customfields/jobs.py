@@ -22,6 +22,7 @@ from rest_framework.exceptions import PermissionDenied
 from apps.accounts import scope
 from apps.accounts.roles import Cap
 from apps.audit.services import record_event
+from apps.integrations.http import ConnectorError
 
 from . import definitions
 from .models import AssignmentItem, AssignmentJob, CustomFieldDefinition
@@ -33,6 +34,11 @@ READ_BACK_DELAYS = (0, 2, 5)  # seconds before each read-back attempt (eventual 
 # One more look when VSA X's own answer says the new value was stored but reading back still disagrees (slow update).
 LATE_READ_BACK_DELAY = 15
 RATE_LIMIT_DELAYS = (5, 15, 30)
+UPDATES_BLOCKED_AFTER = 3  # updates in a row answered OK but not applied: the rest of the updates are not sent
+UPDATES_BLOCKED_NOTE = (
+    "Not sent: the previous updates were answered OK but not applied (often a firewall in front of VSA X). "
+    "Retry after the firewall allows the update calls."
+)
 STALE_RUN = timedelta(minutes=10)
 ACTIVE = (Job.State.QUEUED, Job.State.RUNNING, Job.State.AWAITING_APPROVAL)
 sleep = time.sleep  # replaced in tests
@@ -522,15 +528,39 @@ def execute(job_id: str, *, adapter: Any = None, writer: Any = None) -> Job:
     pace = 1.0 / float(job.integration_instance.max_rps or 1)
     live = _live_assets(job)
     ok, reason = definitions.eligibility(CustomFieldDefinition.objects.get(pk=job.field_id))
+    not_applied_in_a_row = 0
     for item in job.items.filter(result=Item.Result.PENDING).order_by("position"):
         job.refresh_from_db(fields=["cancel_requested"])
         if job.cancel_requested:
             job.items.filter(result=Item.Result.PENDING).update(result=Item.Result.CANCELLED)
             return _finish(job, Job.State.CANCELLED, "")
-        _execute_item(job, item, adapter, writer, ok, reason, live)
+        if item.device_assigned and not_applied_in_a_row >= UPDATES_BLOCKED_AFTER:
+            # Live 2026-12-01: a WAF answered every update with its block page. Stop sending updates; assigns go on.
+            _record(job, item, Item.Result.SKIPPED, "updates_blocked", note=UPDATES_BLOCKED_NOTE)
+            continue
+        try:
+            _execute_item(job, item, adapter, writer, ok, reason, live)
+        except VsaUnreachable as exc:
+            # Live 2026-12-02: DNS for the VSA X host failed. Nothing was sent; end the job instead of crashing the
+            # task, which left it "running" (Applying) for good.
+            job.items.filter(result__in=(Item.Result.PENDING, Item.Result.SENDING)).update(result=Item.Result.NOT_RUN)
+            return _finish(job, Job.State.FAILED, "vsa_unreachable", note=f"Could not reach VSA X: {exc}")
+        except Exception:
+            logger.exception("custom_field_job_crashed")
+            # The device being sent may or may not have the value: unknown (Retry failed reads it first).
+            job.items.filter(result=Item.Result.SENDING).update(result=Item.Result.UNKNOWN)
+            job.items.filter(result=Item.Result.PENDING).update(result=Item.Result.NOT_RUN)
+            return _finish(job, Job.State.FAILED, "internal_error")
+        if item.device_assigned:
+            item.refresh_from_db(fields=["error_code"])
+            not_applied_in_a_row = not_applied_in_a_row + 1 if item.error_code == "update_not_applied" else 0
         Job.objects.filter(pk=job.pk).update(heartbeat_at=timezone.now())
         sleep(pace)
     return _finish(job, Job.State.COMPLETED, "")
+
+
+class VsaUnreachable(Exception):
+    """The VSA X host could not be reached before a write was sent (DNS, egress policy)."""
 
 
 def _done(item: Item, result: str, code: str = "", **fields: Any) -> None:
@@ -569,6 +599,8 @@ def _execute_item(
         try:
             answer = writer.write(field.external_id, device, requested, update=assigned)
             break
+        except ConnectorError as exc:  # raised by the egress/DNS check, before anything is sent
+            raise VsaUnreachable(str(exc) or type(exc).__name__) from exc
         except WriteRejected as exc:
             if exc.status == 429 and attempt < len(RATE_LIMIT_DELAYS):
                 continue  # refused without being applied: safe to try again after backing off

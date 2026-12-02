@@ -19,6 +19,7 @@ export const RESULT_TONE: Record<string, Tone> = {
 };
 /** Plain-language result codes (backend ``jobs._execute_item`` / ``_verify``); unknown codes are shown as they are. */
 const RESULT_REASON: Record<string, string> = {
+  updates_blocked: "Not sent: the updates before it were answered OK but not applied (often a firewall in front of VSA X). Use Retry failed once the firewall allows the update calls.",
   update_not_applied: "VSA X answered OK but the device still has its previous value, so the change was not applied. Check the value in VSA X; use Retry failed once the cause is fixed (the device is read first, nothing is sent twice if it already has the value).",
   value_not_confirmed: "VSA X answered OK but reading the device back shows a different value.",
   read_back_failed: "Sent, but the value could not be read back yet; Retry failed reads it again first.",
