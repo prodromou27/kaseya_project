@@ -53,7 +53,7 @@ function routes(customer = admin) {
 describe("patch policies", () => {
   it("keeps explicit No Policy, missing entry and unknown apart, with a stated denominator", async () => {
     routes(customerA);
-    renderApp("/patch-policies");
+    renderApp("/patch-policies?tab=overview");
     expect(await screen.findByText("No Policy (explicit)")).toBeInTheDocument();
     expect(screen.getByText("not the same as no policy")).toBeInTheDocument();
     expect(screen.getByText("2 of 3 verified; 1 excluded")).toBeInTheDocument();
@@ -71,7 +71,7 @@ describe("patch policies", () => {
 
   it("customer admin proposes an expectation and sees the separate-approver rule", async () => {
     const { calls } = routes();
-    renderApp("/patch-policies");
+    renderApp("/patch-policies?tab=overview");
     await screen.findByRole("table", { name: "Expected policies" });
     await userEvent.selectOptions(screen.getByLabelText("Scope"), "51");
     await userEvent.selectOptions(screen.getByLabelText("Expected policy"), "301");

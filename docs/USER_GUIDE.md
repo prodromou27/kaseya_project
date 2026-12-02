@@ -167,6 +167,26 @@ Policy rules describe configuration, not what was installed. Drift appears only 
 expectation covers the device. Each device's **Policies** tab shows its applied policies and the rules of its patch
 policy.
 
+**Policy status** (the first tab) answers "is each policy keeping its devices patched?". One row per policy, plus rows
+for *No policy*, *No Patch Management entry* and *Not collected*, so every device is counted once. Each policy shows:
+devices, missing Critical and Important OS updates, up to date, no update data, the last update installed on any of its
+devices, devices with no update installed in 30 days, devices offline for more than 7 days, patch failures in the last 7
+days, devices not on the approved expected policy, and its configuration (schedule, reboot option, number of OS and
+software rules, *changed since previous sync*).
+
+The verdict and its reasons (worst first):
+
+| Verdict | When |
+|---|---|
+| At risk | a device is missing a Critical OS update, patch failures on 20% or more of its devices in 7 days, or its configuration could not be collected |
+| Attention | any patch failure in 7 days, missing Important updates, no update installed in 30 days, offline over 7 days, configuration changed since the previous sync, or devices off the baseline |
+| Not enough data | none of the above, but update data was collected for fewer than half its devices |
+| Healthy | none of the above |
+
+Click a policy name, or any number, to list the devices behind it. The same view is a report: **Reports -> Patch policy
+status** (CSV, Excel, PDF; can be scheduled). VSA X does not report a policy's deployment runs, so the status is worked
+out from what each device reports; it is not a record of what the policy executed.
+
 ## 8c. Device health
 
 **Device health** groups devices on six dimensions: connectivity, agent installed, agent version, system disk free

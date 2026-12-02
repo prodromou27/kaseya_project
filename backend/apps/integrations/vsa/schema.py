@@ -675,6 +675,26 @@ def normalize_patch_policy(body: Any, policy_id: str) -> PatchPolicyDefinitionDa
     )
 
 
+# ---------------------------------------------------------------------------------------------- VER-01 environment
+
+
+def normalize_environment(body: Any) -> dict[str, str]:
+    """``GET /environment`` -> {product_version, server_type, language}. CustomerId/CustomerName/License are dropped:
+    they describe the whole (shared) tenant."""
+    if not isinstance(body, dict) or not isinstance(body.get("Data"), dict):
+        raise RecordInvalid("invalid_environment_envelope")
+    data = body["Data"]
+    version = data.get("ProductVersion")
+    if not isinstance(version, str) or not version.strip():
+        raise RecordInvalid("missing_product_version")
+    server_type, language = data.get("ServerType"), data.get("Language")
+    return {
+        "product_version": version.strip()[:120],
+        "server_type": server_type.strip()[:16] if isinstance(server_type, str) else "",
+        "language": language.strip()[:8] if isinstance(language, str) else "",
+    }
+
+
 # ---------------------------------------------------------------------------------------------- VSA1-01 rate limits
 
 

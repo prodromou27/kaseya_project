@@ -233,6 +233,10 @@ def _collect_tenant_context(run: SyncRun, adapter: VsaXAdapter) -> None:
     """Tenant-wide read-only context (automation results), throttled per integration; never affects the sync."""
     from apps.automation.collector import collect, collect_script_values
 
+    from .environment import record_environment
+
+    if record_environment(run.integration_instance, adapter):  # VER-01: installed version (best effort)
+        SyncRun.objects.filter(pk=run.pk).update(api_requests=F("api_requests") + 1)
     try:
         collect(run.integration_instance, adapter)
     except Exception:

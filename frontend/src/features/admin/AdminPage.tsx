@@ -125,6 +125,18 @@ function IntegrationsPanel() {
             : null}
         </span>
       ) },
+    { header: "VSA X version", cell: ({ row }) => {
+        const i = row.original;
+        if (!i.vsa_version) return <span className="text-xs text-slate-500">not available</span>;
+        const recent = i.vsa_version_changed_at && Date.now() - new Date(i.vsa_version_changed_at).getTime() < 14 * 86400000;
+        return (
+          <span className="text-xs">
+            {i.vsa_version}{i.vsa_server_type ? ` (${i.vsa_server_type})` : ""}
+            {i.vsa_version_checked_at ? <span className="block text-slate-500">checked {formatUtc(i.vsa_version_checked_at)}</span> : null}
+            {recent ? <span className="block"><Badge tone="warn">updated from {i.vsa_previous_version}</Badge> re-check fields</span> : null}
+          </span>
+        );
+      } },
     { header: "TLS verify", cell: ({ row }) => (row.original.verify_tls ? "On (enforced)" : "OFF") },
     { header: "Enabled", cell: ({ row }) => (row.original.enabled ? "Yes" : "No") },
     { header: "Status", accessorKey: "status", cell: ({ getValue }) => <Badge tone={statusTone[String(getValue())]}>{String(getValue())}</Badge> },

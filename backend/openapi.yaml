@@ -4668,6 +4668,61 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/{customer_pk}/patch-policies/status/:
+    get:
+      operationId: customers_patch_policies_status_retrieve
+      description: 'PPS-01: one row per patch policy (and per no-policy state) with
+        a derived verdict and its reasons.'
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/customers/{customer_pk}/patch-policies/status-devices/:
+    get:
+      operationId: customers_patch_policies_status_devices_retrieve
+      description: 'PPS-01: devices of one policy row (``policy:<id>``, ``explicit_none``,
+        ``not_reported``, ``unknown``).'
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: issue
+        schema:
+          type: string
+      - in: query
+        name: policy
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/customers/{customer_pk}/patch-policies/summary/:
     get:
       operationId: customers_patch_policies_summary_retrieve
@@ -8779,6 +8834,28 @@ components:
           type: string
           maxLength: 32
         last_test_result: {}
+        vsa_version:
+          type: string
+          readOnly: true
+        vsa_server_type:
+          type: string
+          readOnly: true
+        vsa_language:
+          type: string
+          readOnly: true
+        vsa_version_checked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        vsa_previous_version:
+          type: string
+          readOnly: true
+        vsa_version_changed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         verify_tls:
           type: boolean
           readOnly: true
@@ -8821,6 +8898,12 @@ components:
       - status
       - updated_at
       - verify_tls
+      - vsa_language
+      - vsa_previous_version
+      - vsa_server_type
+      - vsa_version
+      - vsa_version_changed_at
+      - vsa_version_checked_at
       - write_credential_configured
       - write_credential_set_at
       - write_credential_set_by
@@ -10828,6 +10911,28 @@ components:
           type: string
           maxLength: 32
         last_test_result: {}
+        vsa_version:
+          type: string
+          readOnly: true
+        vsa_server_type:
+          type: string
+          readOnly: true
+        vsa_language:
+          type: string
+          readOnly: true
+        vsa_version_checked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        vsa_previous_version:
+          type: string
+          readOnly: true
+        vsa_version_changed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         verify_tls:
           type: boolean
           readOnly: true
@@ -11781,6 +11886,7 @@ components:
       - os_updates
       - patch_failures
       - patch_policy_coverage
+      - patch_policy_status
       - patch_status
       - security_observations
       - server_owner_patching
@@ -11803,6 +11909,7 @@ components:
         * `os_updates` - os_updates
         * `patch_failures` - patch_failures
         * `patch_policy_coverage` - patch_policy_coverage
+        * `patch_policy_status` - patch_policy_status
         * `patch_status` - patch_status
         * `security_observations` - security_observations
         * `server_owner_patching` - server_owner_patching

@@ -17,13 +17,13 @@ const ok: ConnectionTestResult = {
   endpoint_limits: [{ endpoint: "Get Device Assets", rules: [{ limit: 3600, remaining: 0, period_seconds: 3600, reset_seconds: 3580, retry_seconds: 122 }] }],
 };
 
-function routes(result: ConnectionTestResult) {
+function routes(result: ConnectionTestResult, inst: Integration = integration) {
   const admin = makeMe({ is_super_admin: true, global_capabilities: ["system.manage", "system.cross_customer", "system.audit.read"] });
   return mockFetch({
     "GET /api/v1/auth/me/": { body: admin },
     "GET /api/v1/customers/": { body: page([]) },
     "GET /api/v1/mappings/": { body: page([]) },
-    "GET /api/v1/integrations/": { body: page([integration]) },
+    "GET /api/v1/integrations/": { body: page([inst]) },
     "POST /api/v1/integrations/i1/test-connection/": { body: result },
   } as never);
 }
@@ -46,5 +46,22 @@ describe("connection test", () => {
     await userEvent.click(await screen.findByRole("tab", { name: "Integrations" }));
     await userEvent.click(await screen.findByRole("button", { name: "Test connection" }));
     expect(await screen.findByText(/rejected the credentials/)).toHaveTextContent("auth_failed, HTTP 401");
+  });
+
+  it("shows the installed VSA X version and flags a recent update", async () => {
+    const now = new Date().toISOString();
+    routes(ok, { ...integration, vsa_version: "1.1.0 build 123 release 1001, US", vsa_server_type: "SaaS",
+      vsa_version_checked_at: now, vsa_previous_version: "1.0.0 build 99", vsa_version_changed_at: now });
+    renderApp("/admin");
+    await userEvent.click(await screen.findByRole("tab", { name: "Integrations" }));
+    expect(await screen.findByText(/1\.1\.0 build 123 release 1001, US \(SaaS\)/)).toBeInTheDocument();
+    expect(screen.getByText("updated from 1.0.0 build 99")).toBeInTheDocument();
+  });
+
+  it("says when the version is not available", async () => {
+    routes(ok);
+    renderApp("/admin");
+    await userEvent.click(await screen.findByRole("tab", { name: "Integrations" }));
+    expect(await screen.findByText("not available")).toBeInTheDocument();
   });
 });

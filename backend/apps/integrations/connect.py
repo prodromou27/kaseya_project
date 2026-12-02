@@ -104,7 +104,7 @@ def connect(user: Any, request: Any, *, base_url: str, token_id: str, token_secr
             request=request,
             metadata={"via": "connect_wizard"},
         )
-    result = _test_connection(instance)
+    result = _test_connection(instance, actor=user, request=request)
     instance.last_test_at, instance.last_test_outcome, instance.last_test_result = (
         timezone.now(),
         result["outcome"],

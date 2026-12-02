@@ -33,6 +33,8 @@ ALLOWED_PATHS = [
     re.compile(r"/api/v3/patchmanagement/policies/[0-9]{1,18}"),
     # VSA1-01 connection test (docs-verified 2026-11-13): read-only rate-limit status for the token.
     re.compile(r"/api/v3/ratelimits"),
+    # VER-01 (docs-verified 2026-12-02): installed product version. Only ProductVersion/ServerType/Language are kept.
+    re.compile(r"/api/v3/environment"),
     # VSA4-03 (docs-verified 2026-11-13): per-device notifications and custom fields. The tenant-wide
     # /api/v3/notifications route is deliberately NOT allowed: it cannot be filtered by organisation.
     re.compile(r"/api/v3/devices/[A-Za-z0-9-]{1,64}/notifications"),
@@ -362,6 +364,10 @@ class VsaXAdapter:
     def get_rate_limits(self) -> Any:
         """``GET /api/v3/ratelimits`` -> raw body. Used only by the administrator connection test."""
         return self.client.get_json("/api/v3/ratelimits", {}).json
+
+    def get_environment(self) -> Any:
+        """``GET /api/v3/environment`` -> raw body. The caller keeps only the version fields (never licence data)."""
+        return self.client.get_json("/api/v3/environment", {}, max_retries=DETAIL_RETRIES).json
 
     def get_patch_policy(self, policy_id: str) -> Any:
         """``GET /api/v3/patchmanagement/policies/:id`` → raw body (policy *configuration*, not deployment state)."""

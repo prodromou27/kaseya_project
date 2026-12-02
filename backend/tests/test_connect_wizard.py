@@ -32,7 +32,7 @@ def stubs(settings, monkeypatch):
     monkeypatch.setattr(
         integration_views,
         "_test_connection",
-        lambda inst: {"outcome": state["outcome"], "message": "stub", "data_basis": "live", "latency_ms": 1},
+        lambda inst, **kw: {"outcome": state["outcome"], "message": "stub", "data_basis": "live", "latency_ms": 1},
     )
     monkeypatch.setattr(integration_views, "_discover_organizations", lambda inst: Response({"organizations": ORGS}))
     return state

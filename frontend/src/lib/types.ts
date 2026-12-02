@@ -96,6 +96,13 @@ export type Integration = {
   last_test_at: string | null;
   last_test_outcome: string;
   last_test_result: Partial<ConnectionTestResult>;
+  /** VER-01: installed VSA X version from GET /environment (no licence data). */
+  vsa_version?: string;
+  vsa_server_type?: string;
+  vsa_language?: string;
+  vsa_version_checked_at?: string | null;
+  vsa_previous_version?: string;
+  vsa_version_changed_at?: string | null;
   status: string;
   is_fixture: boolean;
 };

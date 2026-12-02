@@ -23,6 +23,7 @@ This update does not promote any route below to live-verified or authorize a VSA
 | Capability | Documented route or source | Status | Phase 1 treatment |
 |---|---|---|---|
 | Connection/rate budget | `GET /api/v3/ratelimits` | DOCUMENTED | test & monitor |
+| Installed version (VER-01) | `GET /api/v3/environment` (ProductVersion, ServerType, Language; License/CustomerName dropped) | DOCUMENTED | test connection + each sync |
 | Device list/detail | `GET /api/v3/devices`, `GET /api/v3/devices/{id}` | DOCUMENTED | mandatory |
 | Device assets | `GET /api/v3/assets`, `GET /api/v3/assets/{id}` | DOCUMENTED | mandatory, validate asset/device ID relationship |
 | Software installed | `InstalledSoftware` in asset include sections | DOCUMENTED | version inventory only |

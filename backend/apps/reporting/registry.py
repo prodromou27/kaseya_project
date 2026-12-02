@@ -509,6 +509,117 @@ def _policy_rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any]) -
         ]
 
 
+# ---------------------------------------------------------------------------------------------- PPS-01
+
+
+class PolicyStatusFilters(serializers.Serializer):
+    policy = serializers.RegexField(r"^(policy:[0-9]{1,18}|explicit_none|not_reported|unknown)$", required=False)
+
+
+PPS_COLUMNS = (
+    "hostname",
+    "site",
+    "group",
+    "policy",
+    "policy_verdict",
+    "policy_reasons",
+    "update_data",
+    "missing_critical",
+    "missing_important",
+    "last_os_install",
+    "no_install_30d",
+    "last_seen_online",
+    "offline_7d",
+    "patch_failures_7d",
+    "patch_failures_30d",
+    "baseline",
+)
+PPS_SUMMARY_COLUMNS = (
+    "policy",
+    "verdict",
+    "devices",
+    "missing_critical",
+    "missing_important",
+    "up_to_date",
+    "update_data_missing",
+    "last_os_install",
+    "no_install_30d",
+    "offline_7d",
+    "patch_failures_7d",
+    "off_baseline",
+    "reasons",
+)
+
+
+def _pps(customer: Any, pins: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    from apps.patching import policy_status
+
+    facts = policy_status.device_facts(customer.id, pins["generation_ids"])
+    return facts, policy_status.summarize(facts, policy_status.definitions(customer.id, pins["generation_ids"]))
+
+
+def _policy_status_rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any]) -> list[list[Any]]:
+    from apps.patching.policies import Drift
+
+    facts, summary = _pps(customer, pins)
+    by_key = {s["key"]: s for s in summary}
+    order = {s["key"]: i for i, s in enumerate(summary)}
+    out = []
+    for f in sorted(facts, key=lambda f: (order[f["key"]], f["hostname"].lower())):
+        if filters.get("policy") and f["key"] != filters["policy"]:
+            continue
+        s = by_key[f["key"]]
+        out.append(
+            [
+                f["hostname"],
+                f["site_name"],
+                f["group_name"],
+                s["name"],
+                s["verdict_label"],
+                "; ".join(s["reasons"]),
+                f["update_data"],
+                "" if f["missing_critical"] is None else f["missing_critical"],
+                "" if f["missing_important"] is None else f["missing_important"],
+                f["last_install"],
+                "yes" if f["no_install_30d"] else "",
+                f["last_seen_online"] or "",
+                "yes" if f["offline_7d"] else "",
+                f["failures_7d"],
+                f["failures_30d"],
+                Drift.LABELS.get(f["drift"], f["drift"]),
+            ]
+        )
+    return out
+
+
+def _policy_status_sections(
+    customer: Any, filters: dict[str, Any], pins: dict[str, Any], main: list[list[Any]]
+) -> list[Any]:
+    from apps.reporting.renderers import Section
+
+    _, summary = _pps(customer, pins)
+    rows = [
+        [
+            s["name"],
+            s["verdict_label"],
+            s["devices"],
+            s["missing_critical"],
+            s["missing_important"],
+            s["up_to_date"],
+            s["not_collected"],
+            s["last_install"] or "",
+            s["no_install_30d"],
+            s["offline_7d"],
+            s["failures_7d"],
+            s["off_baseline"],
+            "; ".join(s["reasons"]),
+        ]
+        for s in summary
+        if not filters.get("policy") or s["key"] == filters["policy"]
+    ]
+    return [Section("Policies", PPS_SUMMARY_COLUMNS, rows, place="before")]
+
+
 # ---------------------------------------------------------------------------------------------- R09/R13/R14 (VSA4)
 
 
@@ -1263,6 +1374,26 @@ REPORT_TYPES: dict[str, ReportType] = {
         "Not reported = OS update data not collected (never counted as up to date). "
         "Failures are VSA X notifications matched on their text and only "
         "cover devices whose notifications were collected. Installed dates are the vendor value without a timezone.",
+    ),
+    "patch_policy_status": ReportType(
+        key="patch_policy_status",
+        title="Patch policy status",
+        description="Per VSA X patch policy: a derived verdict (At risk, Attention, Healthy, Not enough data) with its "
+        "reasons, then every device with its missing Critical/Important OS updates, last installed update, last seen, "
+        "patch failures and baseline state.",
+        formats=ALL_FORMATS,
+        required_capabilities=SNAPSHOT_CAPS,
+        filter_serializer=PolicyStatusFilters,
+        columns=PPS_COLUMNS,
+        rows=_policy_status_rows,
+        sections=_policy_status_sections,
+        main_name="Devices",
+        pin=_pin_generations,
+        limitations="Derived status: VSA X does not expose a patch policy's deployment runs. At risk = a device "
+        "missing a Critical OS update, failures on 20% or more of the policy's devices in 7 days, or the policy "
+        "configuration not collected. Attention = any failure in 7 days, missing Important updates, no OS update "
+        "installed in 30 days, offline over 7 days, configuration changed or devices off the approved baseline. "
+        "Installed dates are the vendor value without a timezone.",
     ),
     "patch_failures": ReportType(
         key="patch_failures",

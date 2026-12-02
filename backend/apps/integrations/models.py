@@ -105,6 +105,13 @@ class IntegrationInstance(models.Model):
     last_test_at = models.DateTimeField(null=True, blank=True)
     last_test_outcome = models.CharField(max_length=32, blank=True)
     last_test_result = models.JSONField(default=dict, blank=True)
+    # VER-01: installed VSA X version from GET /environment (test connection and each sync). No licence data.
+    vsa_version = models.CharField(max_length=120, blank=True)
+    vsa_server_type = models.CharField(max_length=16, blank=True)
+    vsa_language = models.CharField(max_length=8, blank=True)
+    vsa_version_checked_at = models.DateTimeField(null=True, blank=True)
+    vsa_previous_version = models.CharField(max_length=120, blank=True)
+    vsa_version_changed_at = models.DateTimeField(null=True, blank=True)
     is_fixture = models.BooleanField(
         default=False, help_text="True for demo/fixture-backed instances. Never mixed with live data."
     )

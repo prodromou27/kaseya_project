@@ -122,6 +122,12 @@ class IntegrationInstanceSerializer(serializers.ModelSerializer):
             "last_test_at",
             "last_test_outcome",
             "last_test_result",
+            "vsa_version",
+            "vsa_server_type",
+            "vsa_language",
+            "vsa_version_checked_at",
+            "vsa_previous_version",
+            "vsa_version_changed_at",
             "verify_tls",
             "max_rps",
             "status",
@@ -138,6 +144,12 @@ class IntegrationInstanceSerializer(serializers.ModelSerializer):
             "credential_configured",
             "credential_set_at",
             "write_credential_set_at",
+            "vsa_version",
+            "vsa_server_type",
+            "vsa_language",
+            "vsa_version_checked_at",
+            "vsa_previous_version",
+            "vsa_version_changed_at",
             # Set only by the test-workstation validation (portal or manage.py vsa_custom_field_validate).
             "custom_field_write_route",
             "custom_field_route_validated_at",
@@ -309,7 +321,7 @@ class IntegrationInstanceViewSet(
     def test_connection(self, request: Request, pk: str | None = None) -> Response:
         """VSA1-01: one read-only ``GET /api/v3/ratelimits``. Records outcome, latency and reported limits only."""
         instance = self.get_object()
-        result = _test_connection(instance)
+        result = _test_connection(instance, actor=request.user, request=request)
         instance.last_test_at = timezone.now()
         instance.last_test_outcome = result["outcome"]
         instance.last_test_result = result
@@ -573,7 +585,7 @@ _TEST_MESSAGES = {
 }
 
 
-def _test_connection(instance: IntegrationInstance) -> dict[str, Any]:
+def _test_connection(instance: IntegrationInstance, *, actor: Any = None, request: Any = None) -> dict[str, Any]:
     import time
 
     from .http import ConnectorError
@@ -586,8 +598,13 @@ def _test_connection(instance: IntegrationInstance) -> dict[str, Any]:
     started = time.monotonic()
     out: dict[str, Any] = {"data_basis": "fixture" if instance.is_fixture else "live"}
     try:
-        limits = normalize_rate_limits(VsaXAdapter(instance).get_rate_limits())
+        adapter = VsaXAdapter(instance)
+        limits = normalize_rate_limits(adapter.get_rate_limits())
         out.update(outcome="ok", **limits)
+        # VER-01: installed version (best effort; never changes the outcome).
+        from .environment import record_environment
+
+        out["vsa_version"] = record_environment(instance, adapter, actor=actor, request=request).get("product_version")
     except CredentialUnavailable:
         out["outcome"] = "credential_unavailable"
     except RecordInvalid:

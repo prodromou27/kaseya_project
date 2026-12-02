@@ -30,6 +30,25 @@ class FakeResponse:
         return copy.deepcopy(self.body)
 
 
+# Documented example of GET /api/v3/environment (abridged), https://api.vsax.net/ 2026-12-02. Fixture only. The
+# licence and tenant-name parts are kept here to prove they are dropped.
+DOC_ENVIRONMENT: dict[str, Any] = {
+    "Data": {
+        "ProductVersion": "1.1.0 build 123 release 1001, US",
+        "CustomerId": "customer-instance.com",
+        "CustomerName": "Some Customer / Some Company.",
+        "ServerType": "SaaS",
+        "Language": "en",
+        "License": {
+            "ExpirationDate": "2024-12-01T00:00:00",
+            "Devices": {"TotalInUse": 1477, "Limit": 10000},
+            "Webroot": {"Devices": {"TotalInUse": 0, "Limit": 10000}, "ExpirationDate": "2024-12-01T00:00:00"},
+        },
+    },
+    "Meta": {"ResponseCode": 200},
+}
+
+
 # Documented example of GET /api/v3/ratelimits (abridged), https://api.vsax.net/ 2026-11-13. Fixture only.
 DOC_RATE_LIMITS: dict[str, Any] = {
     "Data": {
@@ -249,6 +268,8 @@ class FixtureVsaTransport:
             if "InstalledUpdates" in asset:
                 data["InstalledUpdates"] = asset["InstalledUpdates"]
             return FakeResponse(200, {"Data": data, "Meta": {"ResponseCode": 200}})
+        if path == "/api/v3/environment":
+            return FakeResponse(200, copy.deepcopy(DOC_ENVIRONMENT))
         if path == "/api/v3/ratelimits":
             return FakeResponse(200, copy.deepcopy(DOC_RATE_LIMITS))
         policy = re.fullmatch(r"/api/v3/patchmanagement/policies/([0-9]+)", path)

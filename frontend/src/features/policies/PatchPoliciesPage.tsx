@@ -22,6 +22,7 @@ import {
 import { PolicyDefinitionView } from "./PolicyDefinitionView";
 import { PatchFailures } from "./PatchFailures";
 import { PatchReport } from "./PatchReport";
+import { PolicyStatus } from "./PolicyStatus";
 import { Tabs } from "../../components/Tabs";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { SelectCustomer } from "../../components/SelectCustomer";
@@ -216,9 +217,10 @@ function View({ customer }: { customer: Customer }) {
 }
 
 function Workspace({ customer }: { customer: Customer }) {
-  const { filters, update } = useUrlFilters({ tab: "overview" });
+  const { filters, update } = useUrlFilters({ tab: "status" });
   return (
-    <Tabs label="Patch policies" active={["failures", "report"].includes(filters.tab) ? filters.tab : "overview"} onChange={(tab) => update({ tab }, true)} tabs={[
+    <Tabs label="Patch policies" active={["overview", "failures", "report"].includes(filters.tab) ? filters.tab : "status"} onChange={(tab) => update({ tab, policy: undefined, issue: undefined } as never, true)} tabs={[
+      { id: "status", label: "Policy status", content: <PolicyStatus customer={customer} /> },
       { id: "overview", label: "Policies & drift", content: <View customer={customer} /> },
       { id: "failures", label: "Patch failures", content: <PatchFailures customer={customer} /> },
       { id: "report", label: "Patch report", content: <PatchReport customer={customer} /> },

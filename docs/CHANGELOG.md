@@ -1,5 +1,15 @@
 # Changelog
 
+## PPS-01 / VER-01 - 2026-12-02 - Patch policy status and installed VSA X version
+
+- **Patch policies -> Policy status** (new first tab): one row per VSA X patch policy, plus *No policy*, *No Patch Management entry* and *Not collected*, so every device is counted. Per policy: devices, missing Critical / Important OS updates, up to date, no update data, last update installed, no install in 30 days, offline over 7 days, patch failures in 7 days, devices off the approved baseline and the configuration (schedule, reboot option, rule counts, *changed since previous sync*).
+- Each policy gets a verdict with its reasons: **At risk** (a device missing a Critical update, failures on 20% or more of its devices in 7 days, or configuration not collected), **Attention** (any failure, missing Important updates, no install in 30 days, offline over 7 days, configuration changed, devices off baseline), **Healthy**, or **Not enough data** (update data for fewer than half its devices). Worst first.
+- Clicking a policy or a count lists the devices behind it (missing updates, last install, last seen, failures, baseline), with links to each device.
+- New report **Patch policy status** (CSV, Excel, PDF, schedulable): the policy table, then every device with its policy's verdict.
+- The status is derived from data already collected; VSA X has no API for a policy's deployment runs. No new per-device calls.
+- **Installed VSA X version**: read with the documented `GET /api/v3/environment` on *Test connection* and once per sync, shown in Administration -> Integrations (*VSA X version*), with *updated from ...* for 14 days after a change (audit event `integration.vsa_version_changed`). Only the version, server type and language are kept; the tenant name and licence counts in the same response are never stored or shown (shared tenant). A failed call never fails the test or the sync.
+- API: `GET /customers/{id}/patch-policies/status/`, `GET /customers/{id}/patch-policies/status-devices/?policy=&issue=`; integrations expose `vsa_version`, `vsa_server_type`, `vsa_language`, `vsa_version_checked_at`, `vsa_previous_version`, `vsa_version_changed_at` (read-only). Migration `integrations.0018`.
+
 ## CFA-14 - 2026-12-02 - Custom field jobs never stay on "Applying"
 
 - A job no longer stays on **Applying** for good when VSA X cannot be reached (live: DNS for the VSA X host failed inside the write and the task stopped). Nothing was sent, so the job ends as **failed** (`vsa unreachable`) with the remaining devices *Not run*. Any other unexpected error also ends the job (`internal error`); the device being sent then shows *Unknown outcome* and **Retry failed** reads it before sending anything.

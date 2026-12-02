@@ -173,7 +173,11 @@ Weekly: failed sync review, quarantine mappings, stale dataset queue. Monthly: r
 16. **Connection test:** Administration → Integrations → *Test connection*. It makes one read-only
     `GET /api/v3/ratelimits` call, then shows the outcome, latency and per-endpoint remaining/limit values; use these
     to size the per-sync budgets. An invalid token shows `auth_failed` and is never retried. Fixture instances show
-    the documented example. The last result is stored on the integration, without credentials.
+    the documented example. The last result is stored on the integration, without credentials. The test (and each
+    sync) also reads the installed **VSA X version** (`GET /api/v3/environment`), shown in the *VSA X version* column;
+    after an upgrade it shows *updated from ...* for 14 days: re-check the fields you rely on. Only the version, server
+    type and language are stored; the tenant name and licence counts in that response are dropped. If the token may not
+    read it, the column shows *not available* and nothing else is affected.
 17. **Expected subnets:** Groups & network → a group → *Network review*. A customer administrator proposes a subnet for
     the group or its site, and a **different** administrator approves it. Addresses outside approved subnets are
     review flags, not proof of misconfiguration. Addresses of an IP version with no expectation are *not evaluated*.

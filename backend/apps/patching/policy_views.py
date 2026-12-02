@@ -28,7 +28,7 @@ from apps.customers.views import CustomerScopedMixin
 from apps.inventory.models import GroupNode, OrganizationNode, SiteNode
 from apps.inventory.queries import current_generations
 
-from . import policy_queries
+from . import policy_queries, policy_status
 from .models import ExpectedPatchPolicy, PatchPolicyDefinition
 
 
@@ -53,6 +53,29 @@ class CustomerPatchPolicyViewSet(CustomerScopedMixin, viewsets.GenericViewSet):
     @action(detail=False, methods=["get"])
     def devices(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         rows = policy_queries.filter_rows(policy_queries.device_rows(self.get_customer().id), request.query_params)
+        page = self.paginate_queryset(rows)  # type: ignore[arg-type]
+        return self.get_paginated_response(page)
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=["get"])
+    def status(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """PPS-01: one row per patch policy (and per no-policy state) with a derived verdict and its reasons."""
+        return Response(policy_status.status(self.get_customer().id))
+
+    @extend_schema(
+        parameters=[OpenApiParameter("policy", str, required=True), OpenApiParameter("issue", str)],
+        responses={200: OpenApiTypes.OBJECT},
+    )
+    @action(detail=False, methods=["get"], url_path="status-devices")
+    def status_devices(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """PPS-01: devices of one policy row (``policy:<id>``, ``explicit_none``, ``not_reported``, ``unknown``)."""
+        key = request.query_params.get("policy", "")
+        issue = request.query_params.get("issue", "")
+        if not policy_status.valid_key(key):
+            raise ValidationError({"policy": "Unknown policy key."})
+        if issue and issue not in policy_status.ISSUES:
+            raise ValidationError({"issue": "Unknown issue."})
+        rows = policy_status.devices(self.get_customer().id, key, issue)
         page = self.paginate_queryset(rows)  # type: ignore[arg-type]
         return self.get_paginated_response(page)
 
