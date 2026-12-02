@@ -187,6 +187,10 @@ Click a policy name, or any number, to list the devices behind it. The same view
 status** (CSV, Excel, PDF; can be scheduled). VSA X does not report a policy's deployment runs, so the status is worked
 out from what each device reports; it is not a record of what the policy executed.
 
+## 8b2. Lifecycle
+
+**Lifecycle** shows end-of-support dates for operating systems and software, each with its cited source. Click a status tile (End of support, Ends within 180 days, Supported, Unknown) to list all its devices, or click the **Devices** (or **Installations**) number of a release row to list exactly the devices on that release. The list opens below the table and the page scrolls to it; each device name opens the device.
+
 ## 8c. Device health
 
 **Device health** groups devices on six dimensions: connectivity, agent installed, agent version, system disk free

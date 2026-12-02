@@ -224,6 +224,12 @@ def test_customer_view_classifies_and_never_guesses(world, env, monkeypatch):  #
         f"/api/v1/customers/{world.customer_a.id}/lifecycle/devices/", {"on": "2026-11-13", "status": "end_of_support"}
     ).json()
     assert [r["os_name"] for r in devices["results"]] == ["Windows 10 Pro"]
+    # Each group's number opens exactly its devices (group key from the summary).
+    url = f"/api/v1/customers/{world.customer_a.id}/lifecycle/devices/"
+    for g in body["os"]["groups"]:
+        rows = client.get(url, {"on": "2026-11-13", "group": g["key"]}).json()["results"]
+        assert len(rows) == g["count"] and {r["status"] for r in rows} == {g["status"]}
+    assert client.get(url, {"on": "2026-11-13", "group": "nope"}).json()["count"] == 0
     # Another customer's member cannot read it.
     assert world.client(world.engineer_b).get(f"/api/v1/customers/{world.customer_a.id}/lifecycle/").status_code == 404
 

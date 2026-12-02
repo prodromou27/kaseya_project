@@ -1,5 +1,9 @@
 # Changelog
 
+## LCY-02 - 2026-12-02 - Lifecycle: device counts open their devices
+
+- **Lifecycle**: the **Devices** / **Installations** number of each release row is now a link that lists exactly the devices of that release (before, only the four status tiles opened a list). The list scrolls into view. API: `GET /customers/{id}/lifecycle/devices/?group=<key>`; summary groups carry `key`.
+
 ## FIX - 2026-12-02 - Broken characters on the Custom fields page
 
 - **Custom fields** showed `â€¦` instead of `…` (for example *Choose a text field…*), `Â·` instead of `·`, and similar, in 15 places. The page file had been re-saved with the wrong encoding in CFA-14; the characters are restored. A frontend test now fails if any source file contains such double-encoded characters.

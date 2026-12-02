@@ -223,14 +223,23 @@ def software_rows(
     return rows
 
 
+GROUP_FIELD = {"os": "os_name", "software": "name"}
+
+
+def group_key(row: dict[str, Any], key: str) -> str:
+    """Stable identifier of a summary group (status + matched entry, or reason + reported value when unknown)."""
+    return f"{row['status']}|" + (str(row["entry"]["id"]) if row["entry"] else f"{row['reason']}|{row.get(key) or ''}")
+
+
 def _groups(rows: list[dict[str, Any]], key: str) -> list[dict[str, Any]]:
     """Aggregate rows by matched entry (or by reported value when unknown)."""
-    grouped: dict[tuple, dict[str, Any]] = {}
+    grouped: dict[str, dict[str, Any]] = {}
     for r in rows:
-        ident = (r["status"], r["entry"]["id"] if r["entry"] else f"{r['reason']}|{r.get(key) or ''}")
+        ident = group_key(r, key)
         g = grouped.setdefault(
             ident,
             {
+                "key": ident,
                 "status": r["status"],
                 "reason": r["reason"],
                 "entry": r["entry"],

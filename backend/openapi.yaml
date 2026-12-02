@@ -3631,6 +3631,11 @@ paths:
           type: string
         required: true
       - in: query
+        name: group
+        schema:
+          type: string
+        description: 'A group ``key`` from the summary: only that release/version'
+      - in: query
         name: kind
         schema:
           type: string

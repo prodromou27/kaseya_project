@@ -236,6 +236,7 @@ class CustomerLifecycleViewSet(CustomerScopedMixin, viewsets.GenericViewSet):
             OpenApiParameter("on", str),
             OpenApiParameter("kind", str, enum=["os", "software"]),
             OpenApiParameter("status", str, enum=[*lifecycle.STATUSES]),
+            OpenApiParameter("group", str, description="A group ``key`` from the summary: only that release/version"),
         ],
         responses={200: OpenApiTypes.OBJECT},
     )
@@ -251,4 +252,6 @@ class CustomerLifecycleViewSet(CustomerScopedMixin, viewsets.GenericViewSet):
         rows = lifecycle.os_rows(customer_id, on) if kind == "os" else lifecycle.software_rows(customer_id, on)
         if wanted:
             rows = [r for r in rows if r["status"] == wanted]
+        if group := request.query_params.get("group", "")[:600]:
+            rows = [r for r in rows if lifecycle.group_key(r, lifecycle.GROUP_FIELD[kind]) == group]
         return Response({"evaluated_on": on, "kind": kind, "count": len(rows), "results": rows[:2000]})

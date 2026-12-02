@@ -951,7 +951,7 @@ export type LifecycleEntryRef = {
   reviewed_by: string | null;
 };
 
-export type LifecycleGroup = { status: LifecycleStatus; reason: string; entry: LifecycleEntryRef | null; reported: string; count: number };
+export type LifecycleGroup = { key: string; status: LifecycleStatus; reason: string; entry: LifecycleEntryRef | null; reported: string; count: number };
 
 export type LifecycleSummary = {
   evaluated_on: string;

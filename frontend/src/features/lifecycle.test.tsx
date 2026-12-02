@@ -19,8 +19,8 @@ const summary: LifecycleSummary = {
     devices: 5,
     totals: { end_of_support: 2, ending_soon: 0, supported: 0, unknown: 3 },
     groups: [
-      { status: "end_of_support", reason: "matched", entry, reported: "", count: 2 },
-      { status: "unknown", reason: "no_entry", entry: null, reported: "Windows 11 Enterprise", count: 3 },
+      { key: "end_of_support|e1", status: "end_of_support", reason: "matched", entry, reported: "", count: 2 },
+      { key: "unknown|no_entry|Windows 11 Enterprise", status: "unknown", reason: "no_entry", entry: null, reported: "Windows 11 Enterprise", count: 3 },
     ],
   },
   software: { installations: 0, totals: { end_of_support: 0, ending_soon: 0, supported: 0, unknown: 0 }, devices_with_end_of_support: 0, groups: [] },
@@ -51,6 +51,17 @@ describe("lifecycle page", () => {
     await userEvent.click(screen.getByRole("button", { name: /^End of support/ }));
     expect(await screen.findByRole("table", { name: "Devices: End of support" })).toHaveTextContent("PC-OLD");
     expect(calls.some((c) => c.url.includes("/lifecycle/devices/?kind=os&status=end_of_support"))).toBe(true);
+  });
+
+  it("opens the devices of one release from its device count", async () => {
+    const { calls } = routes();
+    renderApp("/lifecycle");
+    await userEvent.click(await screen.findByRole("button", { name: "Show the 2 devices: End of support: Windows 10 22H2" }));
+    expect(await screen.findByRole("table", { name: "Devices: End of support: Windows 10 22H2" })).toHaveTextContent("PC-OLD");
+    const url = calls.filter((c) => c.url.includes("/lifecycle/devices/")).at(-1)?.url ?? "";
+    expect(url).toContain("group=end_of_support%7Ce1");
+    await userEvent.click(screen.getByRole("button", { name: "Show the 3 devices: Unknown: Windows 11 Enterprise" }));
+    expect(await screen.findByRole("heading", { name: "Unknown: Windows 11 Enterprise" })).toBeInTheDocument();
   });
 });
 

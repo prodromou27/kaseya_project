@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
@@ -39,7 +39,13 @@ function Totals({ summary, kind, onPick }: { summary: LifecycleSummary; kind: Ki
   );
 }
 
-function groupColumns(summary: LifecycleSummary, kind: Kind): ColumnDef<LifecycleGroup, unknown>[] {
+type Pick = { status: LifecycleStatus; group?: string; title: string };
+
+function groupTitle(summary: LifecycleSummary, g: LifecycleGroup): string {
+  return `${summary.labels[g.status]}: ${g.entry?.label ?? (g.reported || "(not reported)")}`;
+}
+
+function groupColumns(summary: LifecycleSummary, kind: Kind, onPick: (p: Pick) => void): ColumnDef<LifecycleGroup, unknown>[] {
   return [
     { header: "Status", cell: ({ row }) => <Badge tone={LIFECYCLE_TONE[row.original.status]}>{summary.labels[row.original.status]}</Badge> },
     {
@@ -48,7 +54,16 @@ function groupColumns(summary: LifecycleSummary, kind: Kind): ColumnDef<Lifecycl
         ? <span>{row.original.entry.label}{row.original.entry.version_prefix ? <span className="block text-xs text-slate-500">version {row.original.entry.version_prefix}.*</span> : null}</span>
         : <span>{row.original.reported || "(not reported)"} <span className="block text-xs text-slate-500">{summary.reasons[row.original.reason] ?? row.original.reason}</span></span>,
     },
-    { header: kind === "os" ? "Devices" : "Installations", cell: ({ row }) => <span className="tabular-nums">{row.original.count}</span> },
+    {
+      header: kind === "os" ? "Devices" : "Installations",
+      cell: ({ row }) => (
+        <button type="button" className="tabular-nums text-sky-800 underline hover:text-sky-950"
+                aria-label={`Show the ${row.original.count} ${kind === "os" ? "devices" : "installations"}: ${groupTitle(summary, row.original)}`}
+                onClick={() => onPick({ status: row.original.status, group: row.original.key, title: groupTitle(summary, row.original) })}>
+          {row.original.count}
+        </button>
+      ),
+    },
     { header: "End of support", cell: ({ row }) => row.original.entry?.end_of_support ?? "—" },
     { header: "Extended support until", cell: ({ row }) => row.original.entry?.extended_until ?? "—" },
     {
@@ -60,10 +75,11 @@ function groupColumns(summary: LifecycleSummary, kind: Kind): ColumnDef<Lifecycl
   ];
 }
 
-function Devices({ customer, kind, status, summary }: { customer: Customer; kind: Kind; status: LifecycleStatus; summary: LifecycleSummary }) {
+function Devices({ customer, kind, pick, summary }: { customer: Customer; kind: Kind; pick: Pick; summary: LifecycleSummary }) {
+  const { status, group } = pick;
   const query = useQuery({
-    queryKey: ["lifecycle", customer.id, "devices", kind, status],
-    queryFn: ({ signal }) => api.get<{ count: number; results: LifecycleRow[] }>(`/customers/${customer.id}/lifecycle/devices/`, { kind, status }, signal),
+    queryKey: ["lifecycle", customer.id, "devices", kind, status, group ?? ""],
+    queryFn: ({ signal }) => api.get<{ count: number; results: LifecycleRow[] }>(`/customers/${customer.id}/lifecycle/devices/`, { kind, status, group }, signal),
   });
   const columns: ColumnDef<LifecycleRow, unknown>[] = [
     { header: "Device", cell: ({ row }) => <Link to={`/assets/${row.original.asset_id}`} className="text-sky-800 hover:underline">{row.original.hostname || "(no hostname)"}</Link> },
@@ -75,7 +91,7 @@ function Devices({ customer, kind, status, summary }: { customer: Customer; kind
   return (
     <QueryBoundary query={query}>
       {(data) => (
-        <DataTable caption={`${kind === "os" ? "Devices" : "Installations"}: ${summary.labels[status]}`} columns={columns} rows={data.results}
+        <DataTable caption={`${kind === "os" ? "Devices" : "Installations"}: ${pick.title}`} columns={columns} rows={data.results}
                    total={data.count} getRowId={(r) => `${r.asset_id}-${r.name ?? ""}-${r.installed_version ?? ""}`} emptyTitle="None." />
       )}
     </QueryBoundary>
@@ -84,7 +100,11 @@ function Devices({ customer, kind, status, summary }: { customer: Customer; kind
 
 function View({ customer }: { customer: Customer }) {
   const [kind, setKind] = useState<Kind>("os");
-  const [status, setStatus] = useState<LifecycleStatus | null>(null);
+  const [pick, setPick] = useState<Pick | null>(null);
+  const listRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (pick) listRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [pick]);
   const query = useQuery({
     queryKey: ["lifecycle", customer.id],
     queryFn: ({ signal }) => api.get<LifecycleSummary>(`/customers/${customer.id}/lifecycle/`, undefined, signal),
@@ -105,28 +125,28 @@ function View({ customer }: { customer: Customer }) {
             <div role="tablist" aria-label="Lifecycle scope" className="flex gap-2">
               {(["os", "software"] as Kind[]).map((k) => (
                 <button key={k} type="button" role="tab" aria-selected={kind === k}
-                        className={kind === k ? "btn-primary" : "btn-secondary"} onClick={() => { setKind(k); setStatus(null); }}>
+                        className={kind === k ? "btn-primary" : "btn-secondary"} onClick={() => { setKind(k); setPick(null); }}>
                   {k === "os" ? "Operating systems" : "Software"}
                 </button>
               ))}
             </div>
-            <Totals summary={s} kind={kind} onPick={setStatus} />
+            <Totals summary={s} kind={kind} onPick={(status) => setPick({ status, title: s.labels[status] })} />
             {kind === "software" ? (
               <p className="text-xs text-slate-500">
                 {s.software.devices_with_end_of_support} device(s) have at least one software installation past end of support.
                 Only installations matched to a reviewed catalog product can be classified.
               </p>
             ) : null}
-            <DataTable caption={kind === "os" ? "Operating system releases" : "Software version lines"} columns={groupColumns(s, kind)}
+            <DataTable caption={kind === "os" ? "Operating system releases" : "Software version lines"} columns={groupColumns(s, kind, setPick)}
                        rows={part.groups} getRowId={(g) => `${g.status}-${g.entry?.id ?? g.reason}-${g.reported}`}
                        emptyTitle={kind === "os" ? "No devices in the current snapshot." : "No software installations in the current snapshot."} />
-            {status ? (
-              <section aria-label="Lifecycle devices" className="space-y-2">
+            {pick ? (
+              <section ref={listRef} aria-label="Lifecycle devices" className="scroll-mt-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold">{s.labels[status]}</h2>
-                  <button type="button" className="btn-secondary py-0.5 text-xs" onClick={() => setStatus(null)}>Close</button>
+                  <h2 className="text-sm font-semibold">{pick.title}</h2>
+                  <button type="button" className="btn-secondary py-0.5 text-xs" onClick={() => setPick(null)}>Close</button>
                 </div>
-                <Devices customer={customer} kind={kind} status={status} summary={s} />
+                <Devices key={`${pick.status}-${pick.group ?? ""}`} customer={customer} kind={kind} pick={pick} summary={s} />
               </section>
             ) : null}
           </div>
