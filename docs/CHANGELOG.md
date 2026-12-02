@@ -1,5 +1,9 @@
 # Changelog
 
+## FIX - 2026-12-02 - Broken characters on the Custom fields page
+
+- **Custom fields** showed `â€¦` instead of `…` (for example *Choose a text field…*), `Â·` instead of `·`, and similar, in 15 places. The page file had been re-saved with the wrong encoding in CFA-14; the characters are restored. A frontend test now fails if any source file contains such double-encoded characters.
+
 ## NPS-04 - 2026-12-02 - Match by name and Rings by name compare the whole name
 
 - **Group moves -> Match by name** and **Custom fields -> Rings by name** now compare each line's **whole name, to the last letter** (case and domain ignored). A line selects only the device with exactly that name; devices that merely start the same way (`INSRASPROU1` for the line `insrasprou`, `MCWDCAL2CKALB012` for `MCWDCAL2CKALB01`) are no longer listed or ticked. A device VSA X stores cut to the Windows limit of 15 characters still matches its full name.
