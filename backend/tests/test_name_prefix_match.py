@@ -39,12 +39,16 @@ def test_prefix_matches_all_devices_sharing_the_first_13_characters(world, demo)
     assert {i["position"] for i in items} == {0}
 
 
-def test_short_line_matches_only_the_exact_name(world, demo):  # noqa: F811
-    rename(world, ["MCWDCAL2CKALB01", "MCWDCAL2CKALB012"])
-    items = run(world, demo, "MCWDCAL2CKALB01\nPC", length=20)
-    assert [(i["position"], i["match_status"], i.get("hostname")) for i in items] == [
-        (0, "matched", "MCWDCAL2CKALB01"),
-        (1, "too_short", None),
+def test_short_line_is_compared_by_its_whole_length(world, demo):  # noqa: F811
+    """Product owner 2026-12-02: a name shorter than the characters to compare is still compared (all of it).
+    Below 5 characters (the minimum) a line still only matches a device with exactly that name."""
+    rename(world, ["MCWDCAL2CKALB01", "MCWDCAL2CKALB012", "PC"])
+    items = run(world, demo, "MCWDCAL2CKALB01\nPC\nAB", length=20)
+    assert sorted((i["position"], i["match_status"], i.get("hostname") or "", i["key"]) for i in items) == [
+        (0, "matched", "MCWDCAL2CKALB01", "mcwdcal2ckalb01"),
+        (0, "matched", "MCWDCAL2CKALB012", "mcwdcal2ckalb01"),
+        (1, "matched", "PC", "pc"),
+        (2, "too_short", "", "ab"),
     ]
 
 

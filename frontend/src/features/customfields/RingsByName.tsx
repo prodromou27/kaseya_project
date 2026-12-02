@@ -20,7 +20,7 @@ type Check = { prefix_length: number; rows: Row[] };
 
 const STATUS: Record<string, [string, "good" | "warn" | "neutral"]> = {
   matched: ["matched", "good"], excluded: ["excluded", "neutral"], not_found: ["not in VSA X", "warn"],
-  too_short: ["too short to compare", "neutral"], invalid: ["not a device name", "neutral"], duplicate: ["same start as a line above", "neutral"],
+  too_short: ["shorter than 5 characters", "neutral"], invalid: ["not a device name", "neutral"], duplicate: ["same start as a line above", "neutral"],
 };
 
 export function RingsByName({ customer, onJob }: { customer: Customer; onJob: (id: string) => void }) {

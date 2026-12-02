@@ -32,7 +32,7 @@ const SKIPPED: [string, string][] = [
   ["not_in_vsa", "not in VSA X"], ["already_there", "already in the group"], ["other_organization", "other organisation"],
   ["ambiguous", "several matches"], ["stale", "inventory out of date"], ["no_group", "no group reported"],
   ["other_customer", "other customer"], ["duplicate", "listed twice"], ["invalid", "not a device name"], ["unsupported", "asset tag"],
-  ["too_short", "too short to compare"], ["not_onboarding", "not in an onboarding group"],
+  ["too_short", "shorter than 5 characters"], ["not_onboarding", "not in an onboarding group"],
 ];
 
 const BOM = String.fromCharCode(0xfeff); // Excel opens UTF-8 CSV correctly with a byte-order mark

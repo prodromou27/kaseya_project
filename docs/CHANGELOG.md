@@ -6,6 +6,7 @@
 - After **3 updates in a row** are answered OK but not applied (a firewall such as the F5 block page), the remaining **updates** are not sent: they show *Skipped - not sent: the previous updates were answered OK but not applied*. First-time assigns still go on. Before, each blocked update cost about 7.5 s of read-backs.
 - **Stop job** (replaces *Cancel remaining devices*) ends a queued or running job at once, also when the worker running it has died: devices not started are *Cancelled*, a device being sent shows *Unknown outcome* (Retry failed reads it first). A worker still running the job stops before the next device.
 - *Another job for this field is waiting or running* now names that job (field = value, when prepared) and points to **Stop job**.
+- **Match by name / Rings by name**: a name shorter than *Characters to compare* is now compared by all its characters (`MCWDCAL2CKALB01` with 20 also finds `MCWDCAL2CKALB012`). Below 5 characters a line still only matches a device with exactly that name.
 - **Waiting for you to apply**: each prepared job has a **Discard** button, prepared jobs where no device needs a change are marked *nothing to apply*, and **Discard N with nothing to apply** closes them all at once.
 
 ## NPS-01 - 2026-12-01 - Match by name (groups) and Rings by name

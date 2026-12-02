@@ -395,8 +395,8 @@ different ending). Instead of the full name, the portal compares the **first 13 
 
 - **Group moves -> Match by name**: paste the names (one per line) or upload TXT, CSV or Excel, choose **Move to
   group** and press **Check list**. Each device shows its current group and the result: *move*, already in the group,
-  another organisation, not in VSA X, or *too short to compare* (a line shorter than the compared characters only
-  matches a device with exactly that name), or **not in an onboarding group**: Match by name only moves devices that
+  another organisation, not in VSA X, or *shorter than 5 characters* (a line shorter than the compared characters is
+  compared by all its characters; below 5 characters it only matches a device with exactly that name), or **not in an onboarding group**: Match by name only moves devices that
   are still in a group marked *Use as an onboarding group* (Groups & network -> the group); when no group is marked, the
   page says so and moves nothing. Untick the devices that should not move; a line matching more than 10
   devices starts unticked. Then move the ticked devices exactly as in *Move a list* (engineers suggest them instead).

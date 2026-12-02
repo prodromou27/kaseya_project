@@ -354,9 +354,10 @@ def match_prefix(
     workstations_only: bool = True,
 ) -> list[dict[str, Any]]:
     """Every device of this customer's current inventory whose hostname starts with the line's first ``length``
-    characters (case-insensitive; a line's domain part is ignored). A shorter line only matches a device with exactly
-    that name. One dict per matched device, or one per line without devices (``not_found``, ``too_short``,
-    ``invalid``, ``duplicate``); each carries ``key`` and ``many``. A device is listed once, under its first line."""
+    characters (case-insensitive; a line's domain part is ignored). A shorter line is compared by all of its
+    characters; below 5 characters it only matches a device with exactly that name. One dict per matched device, or
+    one per line without devices (``not_found``, ``too_short``, ``invalid``, ``duplicate``); each carries ``key`` and
+    ``many``. A device is listed once, under its first line."""
     by_host = sorted((r for r in _rows(customer.id, instance.id) if r["host"]), key=lambda r: r["host"])
     seen_keys: set[str] = set()
     seen_assets: set[str] = set()
@@ -368,8 +369,10 @@ def match_prefix(
         if not _valid("hostname", host):
             out.append({**base, "key": "", "many": False, "match_status": "invalid", "match_note": "Not a valid name"})
             continue
-        short = len(host) < length
-        key = host if short else host[:length]
+        # Product owner 2026-12-02: a line shorter than ``length`` is compared by all of its characters. Below the
+        # minimum (5) it only matches a device with exactly that name, so "PC" cannot select half the inventory.
+        short = len(host) < PREFIX_MIN
+        key = host[:length]
         line = {**base, "key": key, "many": False}
         if key in seen_keys:
             out.append({**line, "match_status": "duplicate", "match_note": "Same start as a line above"})
@@ -378,7 +381,11 @@ def match_prefix(
         found = [r for r in by_host if (r["host"] == key if short else r["host"].startswith(key))]
         fresh = [r for r in found if str(r["asset_id"]) not in seen_assets]
         if not found:
-            status, note = ("too_short", "Shorter than the characters compared") if short else ("not_found", "")
+            status, note = (
+                ("too_short", "Shorter than 5 characters and no device has exactly this name")
+                if short
+                else ("not_found", "")
+            )
             out.append({**line, "match_status": status, "match_note": note})
             continue
         if not fresh:
