@@ -239,6 +239,21 @@ describe("Custom fields", () => {
     await waitFor(() => expect(cancelled()).toEqual(["e1", "e2", "r1"]));
   });
 
+  it("stops a running job at once", async () => {
+    const running = job({ state: "running", counts: { to_change: 4, result: { pending: 3, verified: 1 } } });
+    const { calls } = routes({
+      [`GET ${base}/custom-field-jobs/`]: { body: page([running]) },
+      [`GET ${base}/custom-field-jobs/j1/`]: { body: running },
+      [`GET ${base}/custom-field-jobs/j1/items/`]: { body: page([]) },
+      [`POST ${base}/custom-field-jobs/j1/cancel/`]: { body: { ...running, state: "cancelled", error_code: "stopped" } },
+    });
+    renderApp("/custom-fields");
+    await userEvent.click(await screen.findByRole("tab", { name: "Assignment history" }));
+    await userEvent.click(await screen.findByRole("button", { name: "PatchRing = Ring 0" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Stop job" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/j1/cancel/"))).toBe(true));
+  });
+
   it("lets engineers preview but leaves applying to an administrator", async () => {
     const previewed = job({ state: "previewed", state_label: "Preview ready", counts: { to_change: 1, action: { assign: 1 } } });
     routes({

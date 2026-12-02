@@ -882,3 +882,39 @@ def test_unexpected_error_ends_the_job_and_marks_the_device_being_sent_unknown(
     done = jobs.execute(job["id"], writer=Broken())
     assert (done.state, done.error_code) == ("failed", "internal_error")
     assert sorted(r["result"] for r in items(world, eng, job["id"])) == ["not_run", "unknown"]
+
+
+def _stalled(world, ready):
+    """A job left 'running' by a task that died (live 2026-12-02), on another device than _update_tbd_job's."""
+    from django.utils import timezone
+
+    from apps.customfields import matching
+
+    ws = workstations(world, 2)[1]
+    job = jobs.create(
+        world.customer_a,
+        world.admin_a,
+        ring(world),
+        value="Ring 1",
+        source="selection",
+        items=matching.match_selected(world.customer_a, ready, [str(ws.asset_id)]),
+    )
+    AssignmentJob.objects.filter(pk=job.pk).update(state="running", heartbeat_at=timezone.now())
+    job.items.update(result="sending")
+    return job
+
+
+def test_stop_ends_a_running_job_at_once(world, ready):
+    job = _stalled(world, ready)
+    resp = world.client(world.admin_a).post(f"{base(world)}/custom-field-jobs/{job.id}/cancel/")
+    assert resp.status_code == 200, resp.content
+    job.refresh_from_db()
+    assert (job.state, job.error_code) == ("cancelled", "stopped")
+    assert set(job.items.values_list("result", flat=True)) == {"unknown"}
+
+
+def test_the_blocking_job_is_named(world, ready, django_capture_on_commit_callbacks):
+    _stalled(world, ready)
+    with pytest.raises(Exception) as exc:
+        _update_tbd_job(world, ready, django_capture_on_commit_callbacks)
+    assert "PatchRing = Ring 1" in str(exc.value) and "Stop job" in str(exc.value)

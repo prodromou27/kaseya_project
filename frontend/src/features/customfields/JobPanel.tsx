@@ -303,14 +303,19 @@ export function JobPanel({ customer, jobId, onClose, onRetry }: { customer: Cust
                 <div className="space-y-2">
                   <p role="status" className="text-sm">{j.cancel_requested ? "Stopping after the current device…" : `Applying: ${processed} of ${total} devices processed.`}</p>
                   <div className="h-2 w-full rounded bg-slate-100" aria-hidden="true"><div className="h-2 rounded bg-sky-600" style={{ width: `${total ? (100 * processed) / total : 0}%` }} /></div>
-                  {!j.cancel_requested ? <button type="button" className="btn-secondary" onClick={() => act.mutate({ path: "cancel" })}>Cancel remaining devices</button> : null}
+                  {!j.cancel_requested ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" className="btn-secondary" disabled={act.isPending} onClick={() => act.mutate({ path: "cancel" })}>Stop job</button>
+                      <span className="text-xs text-slate-600">Stops now: devices not started are not sent. A device being sent at that moment shows <em>Unknown outcome</em>; Retry failed reads it first.</span>
+                    </div>
+                  ) : null}
                 </div>
               );
             })() : null}
 
             {done ? (
               <>
-                {j.error_code ? <Notice tone="warn">Stopped: {j.error_code.replace(/_/g, " ")}.</Notice> : null}
+                {j.error_code === "stopped" ? <Notice tone="info">Stopped by an administrator.</Notice> : j.error_code ? <Notice tone="warn">Stopped: {j.error_code.replace(/_/g, " ")}.</Notice> : null}
                 <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
                   <Count label="Verified" value={c.result?.verified} tone="good" />
                   <Count label="Already correct" value={c.result?.already_correct} tone="good" />

@@ -429,7 +429,9 @@ date).
 4. **Apply (administrators only).** Engineers prepare and preview a job; a customer administrator then opens it under
    from **Waiting for you to apply** at the top of the Custom fields page, checks the preview and applies it with one
    confirmation (which also names how many devices have a different value that will be overwritten). A preview older
-   than 30 minutes is refreshed automatically when the job is opened. When you are an administrator, **Apply changes** also approves the job (one step); it only waits for a second administrator when the server requires one (`REQUIRE_SECOND_APPROVER`). Progress is shown; you can cancel the devices not started yet.
+   than 30 minutes is refreshed automatically when the job is opened. When you are an administrator, **Apply changes** also approves the job (one step); it only waits for a second administrator when the server requires one (`REQUIRE_SECOND_APPROVER`). Progress is shown; **Stop job** ends the job at once (devices not started are not sent; a device being sent at
+   that moment shows *Unknown outcome* until Retry failed reads it). A job for the same field that is still running
+   blocks a new one: the message names it, open it from *Assignment history* and press **Stop job**.
    **Discard** removes a prepared job from the list; jobs marked *nothing to apply* (every device already correct) can
    all be closed with **Discard N with nothing to apply**. If 3 updates in a row are answered OK but not applied (a
    firewall in front of VSA X), the remaining updates are not sent and show *Skipped*; use **Retry failed** once the

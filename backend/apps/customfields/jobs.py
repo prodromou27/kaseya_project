@@ -383,9 +383,15 @@ def confirm(job: Job, user: Any, *, acknowledge_overwrite: bool, request: Any = 
         available, reason = availability(job.integration_instance)
         if not available:
             raise serializers.ValidationError({"state": reason})
-        if Job.objects.filter(customer=job.customer, field=job.field, state__in=ACTIVE).exclude(pk=job.pk).exists():
+        other = Job.objects.filter(customer=job.customer, field=job.field, state__in=ACTIVE).exclude(pk=job.pk).first()
+        if other is not None:
+            what = f"{job.field.name} = {other.value or '(per device)'}"
             raise serializers.ValidationError(
-                {"state": "Another job for this field is waiting or running. Let it finish."}
+                {
+                    "state": f"Another job for this field is {other.get_state_display().lower()} ({what}, "
+                    f"prepared {timezone.localtime(other.created_at):%d %b %H:%M}). Let it finish, or open it from "
+                    "Assignment history and press Stop job."
+                }
             )
         threshold = job.integration_instance.custom_field_approval_threshold
         job.approval_required = job.field.requires_approval or bool(threshold and to_change > threshold)
@@ -450,8 +456,13 @@ def cancel(job: Job, user: Any, request: Any = None) -> Job:
     with transaction.atomic():
         job = Job.objects.select_for_update().get(pk=job.pk)
         if job.state in (Job.State.QUEUED, Job.State.RUNNING):
+            # Stops at once, also when the worker running it has died (live 2026-12-02). A worker still running it
+            # sees the new state before the next device. A device being sent is "unknown" until read back.
             job.cancel_requested = True
             job.save(update_fields=["cancel_requested"])
+            job.items.filter(result=Item.Result.PENDING).update(result=Item.Result.CANCELLED)
+            job.items.filter(result=Item.Result.SENDING).update(result=Item.Result.UNKNOWN)
+            _finish(job, Job.State.CANCELLED, "stopped")
         elif job.state in (Job.State.DRAFT, Job.State.PREVIEWING, Job.State.PREVIEWED, Job.State.AWAITING_APPROVAL):
             job.state, job.finished_at = Job.State.CANCELLED, timezone.now()
             job.save(update_fields=["state", "finished_at"])
@@ -530,7 +541,9 @@ def execute(job_id: str, *, adapter: Any = None, writer: Any = None) -> Job:
     ok, reason = definitions.eligibility(CustomFieldDefinition.objects.get(pk=job.field_id))
     not_applied_in_a_row = 0
     for item in job.items.filter(result=Item.Result.PENDING).order_by("position"):
-        job.refresh_from_db(fields=["cancel_requested"])
+        job.refresh_from_db(fields=["cancel_requested", "state"])
+        if job.state != Job.State.RUNNING:
+            return job  # stopped by an administrator
         if job.cancel_requested:
             job.items.filter(result=Item.Result.PENDING).update(result=Item.Result.CANCELLED)
             return _finish(job, Job.State.CANCELLED, "")
