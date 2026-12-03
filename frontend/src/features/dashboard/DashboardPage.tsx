@@ -7,13 +7,13 @@ import { Badge, PageHeader, statusTone } from "../../components/ui";
 import { useMe } from "../../lib/auth";
 import { useCustomers } from "../../lib/customerContext";
 import type { Customer, Me } from "../../lib/types";
-import { KpiTiles } from "./KpiTiles";
+import { OperationsDashboard } from "./OperationsDashboard";
 import { SetupChecklist } from "./SetupChecklist";
 import { SystemStatusBanner } from "../admin/SystemStatusPanel";
 import { Trends } from "./Trends";
 import { DataSources } from "../inventory/DataSources";
 import { AllCustomersPage } from "../customers/AllCustomersPage";
-import { AttentionPanels, RecentReports, ScorecardButton } from "../customers/CustomerWorkspace";
+import { RecentReports, ScorecardButton } from "../customers/CustomerWorkspace";
 
 const ROLE_LABEL: Record<string, string> = { admin: "Customer admin", engineer: "Engineer", viewer: "Viewer" };
 
@@ -38,8 +38,8 @@ function CustomerLine({ me, customer }: { me: Me; customer: Customer }) {
 }
 
 /**
- * One customer at a glance (UX-10): data freshness, six key figures, four equal panels, then history and reports.
- * Each number is shown once and links to the page that explains it.
+ * One customer at a glance (OPS-03, spec §8.1): data freshness, the Operations dashboard (key figures, alerts, update
+ * status, top patch errors, sites needing attention), then history and reports. Every number links to its devices.
  */
 export function DashboardPage() {
   const me = useMe();
@@ -70,8 +70,7 @@ export function DashboardPage() {
       {selected ? (
         <div className="space-y-4">
           <div className="[&>section]:mb-0"><DataSources key={`sources-${selected.id}`} customer={selected} compact /></div>
-          <KpiTiles key={selected.id} customer={selected} />
-          <AttentionPanels key={`panels-${selected.id}`} customer={selected} />
+          <OperationsDashboard key={selected.id} customer={selected} />
           <div className="flex flex-col gap-3 xl:flex-row">
             <div className="min-w-0 xl:flex-[2]"><Trends customer={selected} /></div>
             <div className="min-w-0 empty:hidden xl:flex-1"><RecentReports key={`reports-${selected.id}`} customer={selected} /></div>

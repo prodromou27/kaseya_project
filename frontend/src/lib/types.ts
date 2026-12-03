@@ -1030,3 +1030,34 @@ export type DataCoverage = {
   kinds: Record<CoverageKind, KindCoverage>;
   complete: boolean;
 };
+
+// ---------------------------------------------------------------- OPS-01/02: operations dashboard and alerts
+
+export type IssueCategory = "patching" | "health" | "placement";
+export type Issue = {
+  key: string;
+  category: IssueCategory;
+  title: string;
+  devices: number;
+  since: string;
+  link: string;
+  action_label: string;
+  acknowledged: boolean;
+  snoozed_until: string | null;
+};
+export type IssueList = { issues: Issue[]; computed_at: string };
+
+export type OperationsSummary = {
+  kpis: {
+    devices: number; online: number; offline: number; patch_compliance_pct: number | null; patch_target_pct: number;
+    failed_patch_devices: number; new_devices_30d: number;
+  };
+  update_status: {
+    os: { compliant: number; missing_critical: number; missing_other: number; not_reporting: number };
+    third_party: { current: number; outdated: number; unknown: number };
+  };
+  compliance_trend: { day: string; pct: number | null }[];
+  top_errors: { kind: "os" | "third_party"; message: string; count: number }[];
+  sites: { site_external_id: string; site_name: string; devices: number; low_disk: number; not_seen: number; no_group: number; issues: number }[];
+};
+export type PortalSettings = { patch_target_pct: number; onboarding_stuck_days: number };

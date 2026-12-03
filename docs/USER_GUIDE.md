@@ -62,18 +62,33 @@ With no customer selected, the dashboard shows totals (customers, devices, custo
 out-of-date data) and lists **Your customers** with their key measures; amber figures need attention. Click a customer
 to open its dashboard.
 
-With a customer selected, the dashboard reads top to bottom:
+With a customer selected, the dashboard (OPS-03) reads top to bottom:
 
 1. **Header**: the customer, your role, **Customer details** and **Monthly scorecard (PDF)**.
-2. **Data freshness**: one line when the data is up to date; the full sources panel (with the reason) when a sync
-   failed, paused or the data is out of date. **Sync now** is here. Syncs also run by themselves three times a day
-   (06:00, 13:00 and 19:00 portal time, unless an administrator changed the times).
-3. **Six figures**: devices, offline/stale, disk critical, antivirus issues, critical updates, outdated software. "!"
-   means review, "✓" means fine; the bar shows the share of devices. Click a figure to open the filtered list.
-4. **Patching, Compliance, Servers, Network**: each number links to its list; **Open →** opens the page.
-5. **History** and **Recent reports**. History draws lines from the second day of data.
+2. **Data freshness**: one line when the data is up to date; the full sources panel when a sync failed, paused or the
+   data is out of date. Syncs also run by themselves three times a day (06:00, 13:00 and 19:00 portal time, unless an
+   administrator changed the times); **Sync now** is in the header.
+3. **Key figures**: *Devices* (online · offline), *Patch compliance* against its target (devices reporting Windows
+   update data with no update missing, of those reporting; *—* when no device reports; "!" when below target),
+   *Failed patches* (devices with a patch failure in the last 7 days) and *New in 30 days*. Click a figure for its devices.
+4. **Alerts**: what needs attention, with tabs *All*, *Patching*, *Health* and *Placement*. Each alert shows how many
+   devices, since when, and one action (for example *Open devices*). The alerts are: OS and third-party patch errors,
+   low disk space (below the warning threshold, 15% free by default), devices not seen recently, devices with no
+   agent group, devices in the wrong group (when a placement rule is set up), devices on an unexpected subnet (when
+   expected subnets are approved) and devices stuck in an onboarding group (more than 14 days by default). Use **⋯** to
+   **Acknowledge** an alert (it comes back if more devices are affected) or **Snooze 7 days**; this only hides it for
+   you. **Show N hidden** lists them again, and **Show again** brings one back. There is no pending-reboot alert: VSA X
+   does not provide that information to the portal.
+5. **Update status**: switch between *OS* and *Third-party*. The ring and its table show how many devices (or
+   installations) are up to date, missing critical updates, missing others or not reporting; each row opens the list.
+   Below, patch compliance for the last 30 days with the target as a dashed line; **Show trend as table** shows the numbers.
+6. **Top patch errors** (last 7 days, grouped by message) and **Sites needing attention** (sites with low-disk,
+   not-seen or no-group devices; click a site for its devices).
+7. **History** and **Recent reports**.
 
-The customer's **Summary** tab (Administration → Customers) shows the same blocks plus **Details from VSA**.
+Administrators change the patch compliance target and the onboarding days under Settings → Portal → *Dashboard & alerts*.
+
+The customer's **Summary** tab (Administration → Customers) keeps the six health figures and the Patching, Compliance, Servers and Network panels, plus **Details from VSA**.
 
 The dashboard summarizes device inventory, installed software, version-compliance classifications, OS update availability and integration health. Each card links to a filtered list. Every metric must display the **data-as-of** timestamp and warn if the source is stale or incomplete. **Unknown** means no justified classification, not automatically compliant.
 

@@ -37,11 +37,16 @@ class Issue(TypedDict):
 
 # key -> (category, title, link, action label)
 DEFINITIONS: dict[str, tuple[str, str, str, str]] = {
-    "patch_errors:os": ("patching", "OS patch errors in the last 7 days", "/patch-failures?kind=os", "Review errors"),
+    "patch_errors:os": (
+        "patching",
+        "OS patch errors in the last 7 days",
+        "/patch-policies?tab=failures&kind=os",
+        "Review errors",
+    ),
     "patch_errors:third_party": (
         "patching",
         "Third-party patch errors in the last 7 days",
-        "/patch-failures?kind=third_party",
+        "/patch-policies?tab=failures&kind=third_party",
         "Review errors",
     ),
     "low_disk": ("health", "Low disk space", "/device-health?disk=warning,critical", "Open devices"),
@@ -52,7 +57,7 @@ DEFINITIONS: dict[str, tuple[str, str, str, str]] = {
         "Open devices",
     ),
     "no_group": ("placement", "Devices with no agent group", "/groups", "Open groups"),
-    "wrong_group": ("placement", "Devices in the wrong group", "/group-moves?view=placement", "Plan moves"),
+    "wrong_group": ("placement", "Devices in the wrong group", "/group-moves?tab=placement", "Plan moves"),
     "unexpected_subnet": ("placement", "Devices on an unexpected subnet", "/groups?view=subnets", "Review subnets"),
     "stuck_onboarding": ("placement", "Devices stuck in onboarding", "/groups", "Open groups"),
 }

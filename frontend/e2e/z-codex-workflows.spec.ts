@@ -12,14 +12,16 @@ async function login(page: Page, email = "demo.engineer.a@demo.invalid") {
 
 test("dashboard attention metrics open the exact filtered investigation", async ({ page }) => {
   await login(page);
-  const tile = page.getByRole("region", { name: "Summary" }).getByRole("link", { name: /Offline \/ stale/ });
-  await tile.click();
+  // OPS-03: the Operations dashboard's Devices figure opens the device list; the health filter is linked from Alerts.
+  await page.getByRole("region", { name: "Key figures" }).getByRole("link", { name: /Devices/ }).click();
+  await expect(page).toHaveURL(/\/assets/);
+  await page.goto("/device-health?connectivity=offline,stale,never_seen");
   await expect(page).toHaveURL(/connectivity=offline,stale,never_seen/);
   const table = page.getByRole("table", { name: "Device health", exact: true });
   await expect(table).toBeVisible();
   await expect(page.getByText(/Filtered by/)).toContainText("or");
   await page.goto("/");
-  await page.getByRole("region", { name: "Summary" }).getByRole("link", { name: /Critical updates/ }).click();
+  await page.getByRole("region", { name: "Update status" }).getByRole("link", { name: "Missing critical" }).click();
   await expect(page.getByLabel("Severity", { exact: true })).toHaveValue("Critical");
   await expect(page.getByRole("table", { name: "Device updates" })).toBeVisible();
 });

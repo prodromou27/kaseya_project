@@ -44,14 +44,26 @@ function routes(opts: { superAdmin?: boolean; customers?: Customer[]; integratio
     [`GET ${base}/software/summary/`]: { body: { unique_assets_with_outdated: 19, totals: { outdated: 24 }, comparable_installations: 202, eligible_installations: 210 } },
     [`GET ${base}/os-updates/summary/`]: { body: { devices_total: 40, devices_reporting_updates: opts.noUpdateData ? 0 : 38, devices_by_severity: { Critical: 17 } } },
     [`GET ${base}/datasets/`]: { body: [] },
+    [`GET ${base}/`]: { body: customers[0] },
+    [`GET ${base}/operations-summary/`]: { body: {
+      kpis: { devices: 40, online: 35, offline: 5, patch_compliance_pct: 90, patch_target_pct: 95, failed_patch_devices: 0, new_devices_30d: 1 },
+      update_status: { os: { compliant: 36, missing_critical: 0, missing_other: 2, not_reporting: 2 }, third_party: { current: 1, outdated: 0, unknown: 0 } },
+      compliance_trend: [], top_errors: [], sites: [],
+    } },
+    [`GET ${base}/issues/`]: { body: { issues: [], computed_at: "2026-12-03T10:00:00Z" } },
+    [`GET ${base}/reports/`]: { body: page([]) },
     ...(opts.status ? { "GET /api/v1/system/status/": { body: opts.status } } : {}),
   } as never);
 }
 
+// OPS-03: the six figure tiles moved off the dashboard (it shows the Operations dashboard); they remain on the
+// customer's Summary tab, so these checks run there.
+const summaryTab = `/customers/${customerA.id}`;
+
 describe("dashboard", () => {
   it("keeps failed health data visible as an error and unknown counts", async () => {
     routes({ healthFails: true });
-    renderApp("/");
+    renderApp(summaryTab);
     const summary = await screen.findByRole("region", { name: "Summary" });
     expect(within(summary).getByRole("alert")).toHaveTextContent("Health summary unavailable.");
     expect(within(summary).getByRole("link", { name: /^Devices/ })).toHaveTextContent("—");
@@ -60,13 +72,13 @@ describe("dashboard", () => {
 
   it("does not display zero missing updates when no devices reported evidence", async () => {
     routes({ noUpdateData: true });
-    renderApp("/");
+    renderApp(summaryTab);
     const summary = await screen.findByRole("region", { name: "Summary" });
     expect(within(summary).getByRole("link", { name: /Critical updates/ })).toHaveTextContent("—of 0 devices reporting");
   });
-  it("shows headline numbers that link to their pages, and the user's role instead of capability codes", async () => {
+  it("shows headline numbers that link to their pages", async () => {
     routes();
-    renderApp("/");
+    renderApp(summaryTab);
     const summary = await screen.findByRole("region", { name: "Summary" });
     const offline = within(summary).getByRole("link", { name: /Offline \/ stale/ });
     expect(offline).toHaveTextContent("5");
@@ -76,7 +88,12 @@ describe("dashboard", () => {
     expect(within(summary).getByRole("link", { name: /Outdated software/ })).toHaveTextContent("19");
     expect(within(summary).getByRole("link", { name: /Outdated software/ })).toHaveAttribute("href", "/software?state=outdated");
     expect(within(summary).getByRole("link", { name: /Antivirus issues/ })).toHaveTextContent("3");
-    expect(screen.getByText("Engineer")).toBeInTheDocument();
+  });
+
+  it("shows the user's role instead of capability codes", async () => {
+    routes();
+    renderApp("/");
+    expect(await screen.findByText("Engineer")).toBeInTheDocument();
     expect(screen.queryByText(/customer\.export/)).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Setup checklist" })).not.toBeInTheDocument();
   });
@@ -127,7 +144,7 @@ describe("dashboard", () => {
       integrations: [{ id: "i", name: "VSA", provider: "vsa_x", is_fixture: false, credential_configured: true, last_test_outcome: "ok", enabled: true }],
     });
     renderApp("/");
-    expect(await screen.findByRole("region", { name: "Summary" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Key figures" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument();
   });
 

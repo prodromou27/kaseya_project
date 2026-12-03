@@ -1,5 +1,12 @@
 # Changelog
 
+## OPS-03 - 2026-12-03 - Operations dashboard with alerts and update status
+
+- The dashboard of a selected customer is now the **Operations dashboard** (spec §8.1): key figures (devices online/offline, patch compliance against target, failed patches, new in 30 days), **Alerts** with All / Patching / Health / Placement tabs and per-user **Acknowledge** / **Snooze 7 days**, **Update status** (OS / Third-party ring with a table, 30-day compliance trend with a dashed target line and a table view), **Top patch errors** and **Sites needing attention**. Every number links to its devices.
+- The six health figure tiles and the four panels moved to the customer's **Summary** tab only.
+- New Settings → Portal → **Dashboard & alerts** (super administrators): patch compliance target and onboarding days.
+- Verification: fixture-based tests only (frontend 239, new backend tests 16); not tested against a live VSA X tenant.
+
 ## OPS-02 - 2026-12-03 - Operations summary and portal settings (backend)
 
 - New `GET /api/v1/customers/{id}/operations-summary/` (customer read) for the Operations dashboard: devices (online/offline), patch compliance against the target, devices with failed patches (7 days), new devices (30 days); OS and third-party update status; 30-day patch compliance trend; top 5 patch error messages; up to 10 sites needing attention (low disk, not seen, no group).

@@ -60,6 +60,7 @@ def test_patch_error_issue_from_notifications(world, synced):
     found = _by_key(issues.compute(world.customer_a, world.engineer_a))
     assert found["patch_errors:os"]["devices"] == 1
     assert found["patch_errors:os"]["category"] == "patching"
+    assert found["patch_errors:os"]["link"] == "/patch-policies?tab=failures&kind=os"
     assert "patch_errors:third_party" not in found
 
 

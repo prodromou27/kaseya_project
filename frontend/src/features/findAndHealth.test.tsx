@@ -51,7 +51,7 @@ describe("find a device from the header", () => {
 describe("customer health on the dashboard", () => {
   it("shows every customer's health when none is selected and opens one in place", async () => {
     window.sessionStorage.removeItem("okp.selectedCustomer");
-    mockFetch({
+    const { calls } = mockFetch({
       "GET /api/v1/auth/me/": { body: makeMe() },
       "GET /api/v1/customers/": { body: page([customerA, customerB]) },
       "GET /api/v1/customers/overview/": { body: { results: [
@@ -65,7 +65,7 @@ describe("customer health on the dashboard", () => {
     expect(await screen.findByRole("heading", { name: "Your customers" })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("link", { name: "BETA" }));
     await waitFor(() => expect(window.sessionStorage.getItem("okp.selectedCustomer")).toBe(customerB.id));
-    expect(await screen.findByRole("heading", { name: "Compliance" })).toBeInTheDocument(); // the customer summary, on the dashboard
-    expect(screen.getByRole("heading", { name: "Patching" })).toBeInTheDocument();
+    // The customer's Operations dashboard loads in place (OPS-03).
+    await waitFor(() => expect(calls.some((c) => c.url === `/api/v1/customers/${customerB.id}/operations-summary/`)).toBe(true));
   });
 });

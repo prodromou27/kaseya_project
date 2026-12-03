@@ -38,7 +38,8 @@ export function CommandBar({ children, className = "" }: { children: ReactNode; 
 
 export type WidgetMenuItem = { label: string; onSelect: () => void };
 
-function WidgetMenu({ title, items }: { title: string; items: WidgetMenuItem[] }) {
+/** A "⋯" button with a small menu; `label` is the accessible name of both (e.g. "Patching options"). */
+export function OptionsMenu({ label, items }: { label: string; items: WidgetMenuItem[] }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -52,10 +53,10 @@ function WidgetMenu({ title, items }: { title: string; items: WidgetMenuItem[] }
   }, [open]);
   return (
     <div ref={box} className="relative">
-      <button ref={button} type="button" aria-label={`${title} options`} aria-haspopup="menu" aria-expanded={open}
+      <button ref={button} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open}
         onClick={() => setOpen((o) => !o)} className="rounded px-1.5 text-lg leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-800">⋯</button>
       {open ? (
-        <div role="menu" aria-label={`${title} options`} className="absolute right-0 z-30 mt-1 min-w-40 rounded-md border border-slate-200 bg-white p-1 shadow-lg">
+        <div role="menu" aria-label={label} className="absolute right-0 z-30 mt-1 min-w-40 rounded-md border border-slate-200 bg-white p-1 shadow-lg">
           {items.map((item) => (
             <button key={item.label} type="button" role="menuitem" className="w-full rounded px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100"
               onClick={() => { setOpen(false); item.onSelect(); }}>{item.label}</button>
@@ -77,7 +78,7 @@ export function Widget({ title, menu, detailsTo, children, className = "" }: {
         <h2 id={id} className="text-sm font-semibold text-slate-900">{title}</h2>
         <div className="flex items-center gap-2">
           {detailsTo ? <Link to={detailsTo} className="text-xs font-medium text-sky-800 hover:underline">View details</Link> : null}
-          {menu?.length ? <WidgetMenu title={title} items={menu} /> : null}
+          {menu?.length ? <OptionsMenu label={`${title} options`} items={menu} /> : null}
         </div>
       </div>
       {children}

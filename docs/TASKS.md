@@ -247,7 +247,7 @@ Plan: [superpowers/plans/2026-12-03-redesign-stage3-operations.md](superpowers/p
 
 - [x] **OPS-01** Computed issues (patch errors, low disk, not seen, no group, wrong group, unexpected subnet, stuck in onboarding) with since dates; acknowledge/snooze per user, audited.
 - [x] **OPS-02** Operations summary API (KPIs, update status, compliance trend, top errors, sites needing attention) and portal settings (patch target, onboarding days).
-- [ ] **OPS-03** Operations dashboard: KPI tiles, Alerts widget, Update status, Top patch errors, Sites needing attention.
+- [x] **OPS-03** Operations dashboard: KPI tiles, Alerts widget, Update status, Top patch errors, Sites needing attention.
 
 ## REV-01 - current implementation review fixes (2026-12-03)
 
