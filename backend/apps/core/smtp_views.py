@@ -20,6 +20,8 @@ from . import email
 from .models import SmtpSettings
 
 FIELDS = ("enabled", "host", "port", "security", "username", "from_address")
+# Changing where the password goes requires entering it again, so a stored password is never sent to a new server.
+_PASSWORD_BOUND = ("host", "port", "username")
 
 
 class SmtpSettingsSerializer(serializers.ModelSerializer):
@@ -41,8 +43,22 @@ class SmtpSettingsSerializer(serializers.ModelSerializer):
     def get_updated_by(self, obj: SmtpSettings) -> str | None:
         return obj.updated_by.email if obj.updated_by_id else None
 
+    def validate_password(self, value: str) -> str:
+        if value and not value.isascii():
+            raise ValidationError("Use only ASCII characters; SMTP sign-in cannot send other characters.")
+        return value
+
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         inst = self.instance
+        if (
+            inst is not None
+            and inst.password_ciphertext
+            and not attrs.get("password")
+            and not attrs.get("clear_password")
+        ):
+            moved = [k for k in _PASSWORD_BOUND if k in attrs and attrs[k] != getattr(inst, k)]
+            if moved:
+                raise ValidationError({"password": f"Enter the password again when changing the {', '.join(moved)}."})
         enabled = attrs.get("enabled", inst.enabled if inst else False)
         host = attrs.get("host", inst.host if inst else "")
         sender = attrs.get("from_address", inst.from_address if inst else "")
@@ -117,13 +133,17 @@ class SmtpTestView(APIView):
         except (email.EmailNotConfigured, CredentialUnavailable) as exc:
             self._audit(request, "failure", type(exc).__name__)
             raise ValidationError({"detail": str(exc)}) from exc
-        except (smtplib.SMTPException, OSError, ssl.SSLError) as exc:
+        except (smtplib.SMTPException, OSError, ssl.SSLError, ValueError) as exc:
             # Only the error class: server replies can echo user input (never the password, but stay safe).
             reason = type(exc).__name__
             code = getattr(exc, "smtp_code", None)
             self._audit(request, "failure", reason, code)
             hint = f" (server code {code})" if isinstance(code, int) else ""
             raise ValidationError({"detail": f"The test email could not be sent: {reason}{hint}."}) from exc
+        except Exception as exc:  # any other failure: still a plain 400 and an audit event
+            reason = type(exc).__name__
+            self._audit(request, "failure", reason)
+            raise ValidationError({"detail": f"The test email could not be sent: {reason}."}) from exc
         self._audit(request, "success", "")
         return Response({"sent": True})
 

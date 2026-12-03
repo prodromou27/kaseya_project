@@ -7,6 +7,7 @@ that integration (a scheduled sync followed by Sync now within the hour does not
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
 from datetime import timedelta
 
 from django.db.models import Sum
@@ -41,3 +42,18 @@ def remaining(run: SyncRun, kind: str) -> int:
     )
     current = SyncRun.objects.filter(pk=run.pk).values_list(counter, flat=True).first() or 0
     return max(0, budget - used - current)
+
+
+CHECK_EVERY = 25
+
+
+def guarded[T](run: SyncRun, kind: str, items: Iterable[T], check_every: int = CHECK_EVERY) -> Iterator[T]:
+    """Yield ``items`` but re-check the shared hourly allowance every ``check_every`` items and stop when it is used up.
+
+    Two runs of the same integration (different customers, parallel workers) can both start with the full allowance;
+    re-checking bounds the overshoot to about ``check_every`` calls per parallel run.
+    """
+    for i, item in enumerate(items):
+        if i and i % check_every == 0 and remaining(run, kind) <= 0:
+            return
+        yield item

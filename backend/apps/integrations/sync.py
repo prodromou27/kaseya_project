@@ -478,7 +478,7 @@ def _collect_installed_updates(run: SyncRun, generation: DatasetGeneration, adap
     remaining = allowance.remaining(run, "installed_updates")
     guard = _DetailGuard("installed_updates")
     try:
-        for po in pending_installed(generation, remaining):
+        for po in allowance.guarded(run, "installed_updates", pending_installed(generation, remaining)):
             SyncRun.objects.filter(pk=run.pk).update(
                 installed_updates_requested=F("installed_updates_requested") + 1, api_requests=F("api_requests") + 1
             )
@@ -511,7 +511,7 @@ def _collect_applied_policies(run: SyncRun, generation: DatasetGeneration, adapt
     guard = _DetailGuard("applied_policies")
     abandoned: DetailsAbandoned | None = None
     try:
-        for po in policies.pending(generation, remaining):
+        for po in allowance.guarded(run, "applied_policies", policies.pending(generation, remaining)):
             SyncRun.objects.filter(pk=run.pk).update(
                 applied_policies_requested=F("applied_policies_requested") + 1, api_requests=F("api_requests") + 1
             )
@@ -567,7 +567,7 @@ def _collect_device_details(run: SyncRun, generation: DatasetGeneration, adapter
     remaining = allowance.remaining(run, "notifications")
     guard = _DetailGuard("notifications")
     try:
-        for fetch in details.pending(generation, "notifications", remaining):
+        for fetch in allowance.guarded(run, "notifications", details.pending(generation, "notifications", remaining)):
             SyncRun.objects.filter(pk=run.pk).update(
                 notifications_requested=F("notifications_requested") + 1, api_requests=F("api_requests") + 1
             )
@@ -590,7 +590,9 @@ def _collect_device_details(run: SyncRun, generation: DatasetGeneration, adapter
         remaining = allowance.remaining(run, "custom_fields")
         guard = _DetailGuard("custom_fields")
         try:
-            for fetch in details.pending(generation, "custom_fields", remaining):
+            for fetch in allowance.guarded(
+                run, "custom_fields", details.pending(generation, "custom_fields", remaining)
+            ):
                 SyncRun.objects.filter(pk=run.pk).update(
                     custom_fields_requested=F("custom_fields_requested") + 1, api_requests=F("api_requests") + 1
                 )

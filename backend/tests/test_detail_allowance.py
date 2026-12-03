@@ -124,3 +124,22 @@ def test_migration_raises_small_budgets(world, env):  # noqa: F811
         inst.notifications_budget,
         inst.custom_fields_budget,
     ) == (3000, 0, 3000, 3000)
+
+
+def test_guard_stops_when_a_parallel_run_uses_the_allowance(world, env):  # noqa: F811
+    """Review fix: two runs starting together both see the full allowance; the loop re-checks and stops."""
+    _budget(env, "notifications", 100)
+    other = _run_row(env, 5)
+    current = _run_row(env, 0)
+    taken = []
+    for item in allowance.guarded(current, "notifications", range(50), check_every=5):
+        taken.append(item)
+        if item == 7:  # the parallel run spends the whole hour's allowance meanwhile
+            SyncRun.objects.filter(pk=other.pk).update(notifications_requested=100)
+    assert taken == list(range(10))  # stops at the next check after the allowance is gone
+
+
+def test_guard_passes_everything_while_allowance_lasts(world, env):  # noqa: F811
+    _budget(env, "notifications", 100)
+    current = _run_row(env, 0)
+    assert list(allowance.guarded(current, "notifications", range(30), check_every=5)) == list(range(30))

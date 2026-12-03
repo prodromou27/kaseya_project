@@ -1,5 +1,10 @@
 # Changelog
 
+## DSF-07 - 2026-12-03 - Stage 1 review fixes
+
+- Sync: each per-device loop re-checks the shared hourly allowance every 25 calls, so two runs of the same integration starting together (two customers, parallel workers) stop once the hour's allowance is used.
+- Email: changing the server, port or username now requires entering the password again, so a saved password is never sent to a different server. Passwords must be ASCII (SMTP sign-in cannot send other characters). Any unexpected test-send error now returns a plain 400 and is audited instead of a server error.
+
 ## DSF-06 - 2026-12-03 - Settings → Portal → Email (SMTP)
 
 - Verification: full backend suite 972 passed, full frontend suite 196 passed (fixtures and stubs only; no real mail server or VSA X).

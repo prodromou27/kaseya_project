@@ -83,10 +83,11 @@ def test_save_encrypts_password_and_never_returns_it(world):
 def test_blank_password_keeps_the_stored_one(world):
     sa = world.client(world.super_admin)
     sa.patch(URL, VALID, format="json")
-    resp = sa.patch(URL, {"host": "relay.example.test", "password": ""}, format="json")
+    resp = sa.patch(URL, {"from_address": "noreply@example.test", "password": ""}, format="json")
     assert resp.status_code == 200 and resp.json()["has_password"] is True
     row = SmtpSettings.objects.get(pk=1)
-    assert row.host == "relay.example.test" and decrypt_secret("smtp", row.password_ciphertext) == PASSWORD
+    assert row.from_address == "noreply@example.test"
+    assert decrypt_secret("smtp", row.password_ciphertext) == PASSWORD
     resp = sa.patch(URL, {"clear_password": True}, format="json")
     assert resp.json()["has_password"] is False
 
@@ -148,3 +149,32 @@ def test_send_test_when_not_configured(world, stub):
 def test_send_portal_email_refuses_when_disabled(world):
     with pytest.raises(email.EmailNotConfigured):
         email.send_portal_email(["a@example.test"], "s", "b")
+
+
+def test_changing_server_requires_the_password_again(world):
+    """Review fix: the stored password is never sent to a server it was not entered for."""
+    sa = world.client(world.super_admin)
+    sa.patch(URL, VALID, format="json")
+    for change in ({"host": "attacker.example.test"}, {"port": 2525}, {"username": "other@example.test"}):
+        resp = sa.patch(URL, change, format="json")
+        assert resp.status_code == 400, change
+        assert "password" in resp.json()["error"]["details"]
+    assert sa.patch(URL, {"host": "relay.example.test", "password": "new-pass"}, format="json").status_code == 200
+    assert sa.patch(URL, {"from_address": "noreply@example.test"}, format="json").status_code == 200  # not sensitive
+    assert sa.patch(URL, {"host": "relay2.example.test", "clear_password": True}, format="json").status_code == 200
+
+
+def test_non_ascii_password_is_refused(world):
+    resp = world.client(world.super_admin).patch(URL, {**VALID, "password": "pässword"}, format="json")
+    assert resp.status_code == 400
+
+
+def test_unexpected_send_error_is_a_400_and_audited(world, stub):
+    sa = world.client(world.super_admin)
+    sa.patch(URL, VALID, format="json")
+    stub.fail = UnicodeError(f"label empty or too long {PASSWORD}")
+    resp = sa.post(f"{URL}test/")
+    assert resp.status_code == 400 and PASSWORD not in resp.content.decode()
+    assert "UnicodeError" in resp.content.decode()
+    ev = AuditEvent.objects.get(action="system.smtp_tested")
+    assert ev.outcome == "failure" and ev.metadata["reason"] == "UnicodeError"
