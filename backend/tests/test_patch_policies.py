@@ -187,6 +187,50 @@ def test_per_device_and_definition_failures_are_isolated(world, env):  # noqa: F
     assert PatchPolicyDefinition.objects.get(generation_id=r.generation_id, policy_id="302").status == "failed"
 
 
+def _second_sync_failing(world, env, settings, failing):  # noqa: F811
+    """First sync collects every device; the second answers ``failing(url)`` for the applied-policy calls."""
+    settings.DETAIL_REFRESH_HOURS_APPLIED_POLICIES = 0
+    settings.DETAIL_REFRESH_MAX_HOURS = 0
+    _set_budget(env, 10)
+    r1 = run(env["ma"], world.engineer_a, FixtureVsaTransport(_assets(), patch_policies=POLICIES))
+    assert r1.state == "completed"
+    t = FixtureVsaTransport(_assets(), patch_policies=POLICIES)
+    original = t.get
+    t.get = lambda url, **kw: failing(url) or original(url, **kw)  # type: ignore[method-assign]
+    r2 = run(env["ma"], world.engineer_a, t)
+    assert r2.state == "completed", r2.error_code
+    return {
+        o.asset.external_id: o
+        for o in AppliedPolicyObservation.objects.filter(generation_id=r2.generation_id).select_related("asset")
+    }
+
+
+def test_policy_kept_when_vsa_stops_answering_during_collection(world, env, settings):  # noqa: F811
+    """POL-05: VSA X timing out (detail collection abandoned) must not blank every device's patch policy."""
+    second = _second_sync_failing(
+        world, env, settings, lambda url: FakeResponse(503) if url.endswith("/appliedpolicies") else None
+    )
+    assert {o.status for o in second.values()} == {"carried_forward"}
+    assert second["11-dev-001"].patch_policy_name == "WS weekly"
+    assert second["11-dev-004"].patch_state == "assigned"
+    # The policies' configuration is kept too, so Policy status does not report "configuration not collected".
+    gen = second["11-dev-001"].generation_id
+    defs = dict(PatchPolicyDefinition.objects.filter(generation_id=gen).values_list("policy_id", "status"))
+    assert defs == {"301": "collected", "302": "collected"}
+    assert PatchPolicyDefinition.objects.get(generation_id=gen, policy_id="301").os_rules
+
+
+def test_policy_kept_when_one_device_call_fails(world, env, settings):  # noqa: F811
+    """POL-05: one failed appliedpolicies call keeps that device's last known policy instead of "unknown"."""
+    second = _second_sync_failing(
+        world, env, settings, lambda url: FakeResponse(404) if url.endswith("11-dev-001/appliedpolicies") else None
+    )
+    o = second["11-dev-001"]
+    assert (o.status, o.patch_state, o.patch_policy_name) == ("carried_forward", "assigned", "WS weekly")
+    assert AppliedPolicy.objects.filter(policy_observation=o).count() == 3
+    assert second["11-dev-002"].status == "collected"
+
+
 def test_db_rejects_policy_row_with_mismatched_customer(world, env):  # noqa: F811
     _set_budget(env, 10)
     r = run(env["ma"], world.engineer_a, FixtureVsaTransport(_assets(), patch_policies=POLICIES))

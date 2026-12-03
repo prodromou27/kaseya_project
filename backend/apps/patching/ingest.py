@@ -165,7 +165,9 @@ def carry_forward(generation: Any) -> int:
     PERF-03: done in bulk (a handful of queries per sync instead of about four per device)."""
     waiting = {
         po.asset_id: po
-        for po in PatchObservation.objects.filter(generation=generation, installed_status=UpdateStatus.NOT_REQUESTED)
+        for po in PatchObservation.objects.filter(
+            generation=generation, installed_status__in=(UpdateStatus.NOT_REQUESTED, UpdateStatus.FAILED)
+        )
     }
     if not waiting:
         return 0

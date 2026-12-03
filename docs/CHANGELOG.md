@@ -1,5 +1,10 @@
 # Changelog
 
+## POL-05 - 2026-12-03 - Patch policy kept when VSA X does not answer during a sync
+
+- **Device scopes** (Needs attention -> Patch policy), the **patch report** and **Policy status** showed *Not collected* for devices whose patch policy the portal already knew. Two sync paths dropped it: a device whose `appliedpolicies` call failed lost its last known policy, and when VSA X stopped answering (three timeouts or 5xx in a row) the sync skipped the step that keeps every other device's last known policy and the policies' configuration. Both now keep the last collected values (shown as *carried forward*). The same applies to installed updates and to per-device notifications and custom fields.
+- A device whose policy was never read still shows *Not collected*. If **every** device shows it, check *Settings -> Integrations -> Applied policies budget / sync*: at 0 the portal never reads patch policies.
+
 ## UX-13 - 2026-12-03 - App review, pass 2: reports, downloads, badges
 
 - **Reports -> New report** starts with a gallery: every report you may run as a card, grouped by subject (Overview, Devices, Patching, Software), with what it contains and its formats, without internal codes such as *(R09)*. Clicking a card fills in the form below (the format moves to one the report offers).

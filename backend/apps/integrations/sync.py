@@ -477,20 +477,23 @@ def _collect_installed_updates(run: SyncRun, generation: DatasetGeneration, adap
     budget = run.integration_instance.installed_updates_budget
     remaining = max(0, budget - run.installed_updates_requested)
     guard = _DetailGuard("installed_updates")
-    for po in pending_installed(generation, remaining):
-        SyncRun.objects.filter(pk=run.pk).update(
-            installed_updates_requested=F("installed_updates_requested") + 1, api_requests=F("api_requests") + 1
-        )
-        try:
-            body = adapter.get_installed_updates(po.asset.external_id)
-            record_installed(po, normalize_installed_updates(body, po.asset.external_id))
-            guard.ok()
-        except (VendorClientError, RecordInvalid, ValueError):
-            record_installed_failure(po)
-        except (VendorUnavailable, VendorBadResponse):
-            record_installed_failure(po)
-            guard.unavailable()
-    carry_forward(generation)
+    try:
+        for po in pending_installed(generation, remaining):
+            SyncRun.objects.filter(pk=run.pk).update(
+                installed_updates_requested=F("installed_updates_requested") + 1, api_requests=F("api_requests") + 1
+            )
+            try:
+                body = adapter.get_installed_updates(po.asset.external_id)
+                record_installed(po, normalize_installed_updates(body, po.asset.external_id))
+                guard.ok()
+            except (VendorClientError, RecordInvalid, ValueError):
+                record_installed_failure(po)
+            except (VendorUnavailable, VendorBadResponse):
+                record_installed_failure(po)
+                guard.unavailable()
+    finally:
+        # POL-05: also when VSA X stops answering (collection abandoned), devices keep their last known updates.
+        carry_forward(generation)
     run.refresh_from_db()
 
 
@@ -506,32 +509,46 @@ def _collect_applied_policies(run: SyncRun, generation: DatasetGeneration, adapt
     policies.ensure_observations(generation)
     remaining = max(0, run.integration_instance.applied_policies_budget - run.applied_policies_requested)
     guard = _DetailGuard("applied_policies")
-    for po in policies.pending(generation, remaining):
-        SyncRun.objects.filter(pk=run.pk).update(
-            applied_policies_requested=F("applied_policies_requested") + 1, api_requests=F("api_requests") + 1
-        )
-        try:
-            policies.record(po, normalize_applied_policies(adapter.get_applied_policies(po.asset.external_id)))
-            guard.ok()
-        except (VendorClientError, RecordInvalid, PageInvalid, ValueError):
-            policies.record_failure(po)
-        except (VendorUnavailable, VendorBadResponse):
-            policies.record_failure(po)
-            guard.unavailable()
-    policies.carry_forward(generation)
-    for policy_id in policies.referenced_policy_ids(generation):
-        SyncRun.objects.filter(pk=run.pk).update(api_requests=F("api_requests") + 1)
-        try:
-            policies.record_definition(
-                generation, normalize_patch_policy(adapter.get_patch_policy(policy_id), policy_id)
+    abandoned: DetailsAbandoned | None = None
+    try:
+        for po in policies.pending(generation, remaining):
+            SyncRun.objects.filter(pk=run.pk).update(
+                applied_policies_requested=F("applied_policies_requested") + 1, api_requests=F("api_requests") + 1
             )
-            guard.ok()
-        except (VendorClientError, RecordInvalid, ValueError):
-            policies.record_definition_failure(generation, policy_id)
-        except (VendorUnavailable, VendorBadResponse):
-            policies.record_definition_failure(generation, policy_id)
-            guard.unavailable()
+            try:
+                policies.record(po, normalize_applied_policies(adapter.get_applied_policies(po.asset.external_id)))
+                guard.ok()
+            except (VendorClientError, RecordInvalid, PageInvalid, ValueError):
+                policies.record_failure(po)
+            except (VendorUnavailable, VendorBadResponse):
+                policies.record_failure(po)
+                guard.unavailable()
+    except DetailsAbandoned as exc:
+        abandoned = exc
+    finally:
+        # POL-05: also when VSA X stops answering (collection abandoned), devices keep their last known policy
+        # instead of every device showing "Not collected" on Device scopes, the patch report and Policy status.
+        policies.carry_forward(generation)
+    if abandoned is None:
+        try:
+            for policy_id in policies.referenced_policy_ids(generation):
+                SyncRun.objects.filter(pk=run.pk).update(api_requests=F("api_requests") + 1)
+                try:
+                    policies.record_definition(
+                        generation, normalize_patch_policy(adapter.get_patch_policy(policy_id), policy_id)
+                    )
+                    guard.ok()
+                except (VendorClientError, RecordInvalid, ValueError):
+                    policies.record_definition_failure(generation, policy_id)
+                except (VendorUnavailable, VendorBadResponse):
+                    policies.record_definition_failure(generation, policy_id)
+                    guard.unavailable()
+        except DetailsAbandoned as exc:
+            abandoned = exc
+    policies.carry_forward_definitions(generation)
     run.refresh_from_db()
+    if abandoned is not None:
+        raise abandoned
 
 
 def _collect_device_details(run: SyncRun, generation: DatasetGeneration, adapter: VsaXAdapter) -> None:
@@ -573,19 +590,24 @@ def _collect_device_details(run: SyncRun, generation: DatasetGeneration, adapter
     if approved:  # data minimisation: nothing is requested unless the customer approved specific field names
         remaining = max(0, inst.custom_fields_budget - run.custom_fields_requested)
         guard = _DetailGuard("custom_fields")
-        for fetch in details.pending(generation, "custom_fields", remaining):
-            SyncRun.objects.filter(pk=run.pk).update(
-                custom_fields_requested=F("custom_fields_requested") + 1, api_requests=F("api_requests") + 1
-            )
-            try:
-                rows = adapter.get_custom_fields(fetch.asset.external_id)
-                details.record_custom_fields(fetch, normalize_custom_fields(rows), approved)
-                guard.ok()
-            except (VendorClientError, RecordInvalid, PageInvalid, ValueError):
-                details.record_failure(fetch)
-            except (VendorUnavailable, VendorBadResponse):
-                details.record_failure(fetch)
-                guard.unavailable()
+        try:
+            for fetch in details.pending(generation, "custom_fields", remaining):
+                SyncRun.objects.filter(pk=run.pk).update(
+                    custom_fields_requested=F("custom_fields_requested") + 1, api_requests=F("api_requests") + 1
+                )
+                try:
+                    rows = adapter.get_custom_fields(fetch.asset.external_id)
+                    details.record_custom_fields(fetch, normalize_custom_fields(rows), approved)
+                    guard.ok()
+                except (VendorClientError, RecordInvalid, PageInvalid, ValueError):
+                    details.record_failure(fetch)
+                except (VendorUnavailable, VendorBadResponse):
+                    details.record_failure(fetch)
+                    guard.unavailable()
+        finally:
+            details.carry_forward(generation, "custom_fields", approved)
+            run.refresh_from_db()
+        return
     details.carry_forward(generation, "custom_fields", approved)
     run.refresh_from_db()
 

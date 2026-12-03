@@ -161,7 +161,11 @@ Weekly: failed sync review, quarantine mappings, stale dataset queue. Monthly: r
     hierarchy is complete.
 13. **Applied policies budget:** Administration → Integrations, "Applied policies budget / sync". Each unit is one
     `GET /devices/:id/appliedpolicies` call (documented limit 3600 per hour). Start at 0 until the pilot has measured
-    the API budget. Devices outside the budget carry forward their last response, or stay *unknown*.
+    the API budget. Devices outside the budget carry forward their last response, or stay *unknown*. **With the
+    budget at 0 no device's patch policy is ever read**: Device scopes, the patch report and Policy status then show
+    *Not collected* for every device. Devices whose call fails, and every device when VSA X stops answering during
+    the sync, also keep their last known policy and policy configuration (POL-05); a device never read successfully
+    shows *Not collected* until a sync reads it.
 14. **Expected patch policies:** Patch policies → *Expected policies*. A customer administrator proposes an
     expectation for an organisation, site or group, and a **different** administrator approves it. Retire an
     expectation to stop it driving drift. Every step is audited.

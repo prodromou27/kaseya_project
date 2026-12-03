@@ -119,12 +119,15 @@ def record_failure(po: AppliedPolicyObservation) -> None:
 
 
 def carry_forward(generation: Any) -> int:
-    """Devices not fetched this run keep their last successful response (its timestamp is preserved).
+    """Devices not fetched this run, or whose fetch failed this run (POL-05), keep their last successful response
+    (its timestamp is preserved). A device never collected successfully stays not requested / failed.
 
     PERF-03: done in bulk (a handful of queries per sync instead of several per device)."""
     waiting = {
         po.asset_id: po
-        for po in AppliedPolicyObservation.objects.filter(generation=generation, status=UpdateStatus.NOT_REQUESTED)
+        for po in AppliedPolicyObservation.objects.filter(
+            generation=generation, status__in=(UpdateStatus.NOT_REQUESTED, UpdateStatus.FAILED)
+        )
     }
     if not waiting:
         return 0
@@ -177,6 +180,47 @@ def referenced_policy_ids(generation: Any) -> list[str]:
         .distinct()
     )
     return sorted(set(ids), key=lambda x: int(x))[:MAX_DEFINITIONS_PER_SYNC]
+
+
+def carry_forward_definitions(generation: Any) -> int:
+    """POL-05: a policy referenced by this generation's devices whose configuration was not collected this sync
+    (VSA X stopped answering, or the call failed) keeps its last collected configuration. A policy never collected
+    stays as it is (missing or failed)."""
+    have = set(
+        PatchPolicyDefinition.objects.filter(
+            generation=generation, status=PatchPolicyDefinition.Status.COLLECTED
+        ).values_list("policy_id", flat=True)
+    )
+    wanted = [pid for pid in referenced_policy_ids(generation) if pid not in have]
+    if not wanted:
+        return 0
+    previous = (
+        PatchPolicyDefinition.objects.filter(
+            customer_id=generation.customer_id, policy_id__in=wanted, status=PatchPolicyDefinition.Status.COLLECTED
+        )
+        .exclude(generation_id=generation.id)
+        .order_by("policy_id", "-fetched_at", "-pk")
+        .distinct("policy_id")
+    )
+    n = 0
+    for p in previous:
+        PatchPolicyDefinition.objects.update_or_create(
+            generation=generation,
+            policy_id=p.policy_id,
+            defaults={
+                "customer_id": generation.customer_id,
+                "status": PatchPolicyDefinition.Status.COLLECTED,
+                "name": p.name,
+                "description": p.description,
+                "general_settings": p.general_settings,
+                "os_rules": p.os_rules,
+                "software_rules": p.software_rules,
+                "content_hash": p.content_hash,
+                "fetched_at": p.fetched_at,
+            },
+        )
+        n += 1
+    return n
 
 
 def content_hash(d: PatchPolicyDefinitionData) -> str:

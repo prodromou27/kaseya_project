@@ -162,7 +162,10 @@ def carry_forward(generation: Any, kind: str, approved: set[str] | None = None) 
     status = DeviceDetailFetch.Status
     waiting = {
         f.asset_id: f
-        for f in DeviceDetailFetch.objects.filter(generation=generation, kind=kind, status=status.NOT_REQUESTED)
+        # POL-05: a fetch that failed this sync also keeps the last collected values.
+        for f in DeviceDetailFetch.objects.filter(
+            generation=generation, kind=kind, status__in=(status.NOT_REQUESTED, status.FAILED)
+        )
     }
     if not waiting or (kind == "custom_fields" and not approved):
         return 0
