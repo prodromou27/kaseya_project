@@ -9,8 +9,8 @@ from django.contrib.auth import authenticate, login, logout
 from django.http import HttpResponseRedirect
 from django.middleware.csrf import get_token
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
-from rest_framework import mixins, status, viewsets
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
@@ -107,6 +107,25 @@ class MeView(APIView):
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request: Request) -> Response:
         return Response(me_payload(request.user, scope.membership_capabilities(request.user)))
+
+
+class PreferencesView(APIView):
+    """FRM-01: the signed-in user's own display preferences. Only ``theme`` (light | dark) is accepted."""
+
+    @extend_schema(
+        request=inline_serializer("PreferencesInput", {"theme": serializers.ChoiceField(choices=["light", "dark"])}),
+        responses={200: OpenApiTypes.OBJECT},
+    )
+    def patch(self, request: Request) -> Response:
+        theme = request.data.get("theme") if isinstance(request.data, dict) else None
+        if theme not in ("light", "dark"):
+            raise ValidationError({"theme": "Choose light or dark."})
+        user = request.user
+        prefs = dict(user.preferences) if isinstance(user.preferences, dict) else {}
+        prefs["theme"] = theme
+        user.preferences = prefs
+        user.save(update_fields=["preferences", "updated_at"])
+        return Response(me_payload(user, scope.membership_capabilities(user)))
 
 
 class OIDCLoginView(APIView):

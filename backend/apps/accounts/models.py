@@ -72,6 +72,8 @@ class User(AbstractBaseUser):
         limit_choices_to={"is_global": True},
     )
     date_joined = models.DateTimeField(default=timezone.now)
+    # FRM-01: per-user display preferences (only known keys are stored; see accounts.views.PreferencesView).
+    preferences = models.JSONField(default=dict, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     USERNAME_FIELD = "email"

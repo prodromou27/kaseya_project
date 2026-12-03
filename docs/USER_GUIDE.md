@@ -34,6 +34,9 @@ sign-out button (the arrow icon). Each page title shows its menu section above i
 title is one row while nothing needs action (an amber dot and *stale* when the data is past its freshness threshold);
 when a sync failed, paused, quarantined records or seems stuck, it opens into the full card with the reason.
 
+**Light or dark:** the moon/sun button at the top switches the portal between a light and a dark theme. Your choice
+is saved for your account, so it follows you to other browsers.
+
 ## 2. Dashboard
 
 With no customer selected, the dashboard shows totals (customers, devices, customers needing attention, customers with

@@ -103,6 +103,9 @@ def me_payload(user: User, membership_caps: dict[Any, frozenset[str]]) -> dict[s
         "is_super_admin": user.is_super_admin,
         # One authorization (2026-11-24): what an approver saves takes effect at once unless REQUIRE_SECOND_APPROVER.
         "one_step_approval": one_step(),
+        "preferences": {
+            "theme": user.preferences.get("theme", "light") if isinstance(user.preferences, dict) else "light"
+        },
         "memberships": [
             {
                 "customer": {"id": str(m.customer_id), "code": m.customer.code, "name": m.customer.name},

@@ -6,6 +6,7 @@ import { LoadingState } from "../components/States";
 import { api, describeError } from "../lib/api";
 import { useMe } from "../lib/auth";
 import { useCustomers } from "../lib/customerContext";
+import { ThemeToggle } from "../lib/theme";
 import { AlertBell } from "../features/alerts/AlertsPage";
 import { isHere, NAV_GROUPS, type NavItem } from "./nav";
 
@@ -44,6 +45,7 @@ function AccountStatus() {
   });
   return (
     <div className="flex min-w-0 items-center gap-2 text-sm">
+      <ThemeToggle />
       <AlertBell />
       <span className="ml-1 hidden items-center gap-2 border-l border-slate-200 pl-3 lg:flex">
         <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-100 text-xs font-semibold text-sky-800">{initials(me.display_name || me.email)}</span>
@@ -244,7 +246,7 @@ export function AppShell() {
   return (
     <div className="min-h-screen bg-canvas text-slate-800">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:p-2">Skip to content</a>
-      <aside id="main-nav" className={`${menuOpen ? "block" : "hidden"} fixed inset-y-0 left-0 z-30 w-60 overflow-y-auto overflow-x-hidden bg-slate-900 shadow-xl transition-[width] duration-200 md:block md:shadow-none ${railed ? "md:w-16" : "md:w-60"}`}>
+      <aside id="main-nav" className={`nav-scope ${menuOpen ? "block" : "hidden"} fixed inset-y-0 left-0 z-30 w-60 overflow-y-auto overflow-x-hidden shadow-xl transition-[width] duration-200 md:block md:shadow-none ${railed ? "md:w-16" : "md:w-60"}`}>
         <MainNav onNavigate={() => setMenuOpen(false)} railed={railed} onToggleRail={toggleRail} />
       </aside>
       <div className={`min-w-0 transition-[margin] duration-200 ${railed ? "md:ml-16" : "md:ml-60"}`}>

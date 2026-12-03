@@ -10,6 +10,7 @@ import { NotFoundPage, NotYetAvailablePage } from "../features/placeholder/NotYe
 import { ApiError } from "../lib/api";
 import { RequireAuth } from "../lib/auth";
 import { CustomerProvider } from "../lib/customerContext";
+import { ThemeProvider } from "../lib/theme";
 import { AppShell } from "./AppShell";
 
 const AdminPage = lazy(() => import("../features/admin/AdminPage").then((module) => ({ default: module.AdminPage })));
@@ -59,7 +60,9 @@ export function AppRoutes() {
         element={
           <RequireAuth fallback={<LoadingState label="Checking your session…" />}>
             <CustomerProvider>
-              <AppShell />
+              <ThemeProvider>
+                <AppShell />
+              </ThemeProvider>
             </CustomerProvider>
           </RequireAuth>
         }

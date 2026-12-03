@@ -11,6 +11,8 @@ export type Me = {
   global_capabilities: string[];
   is_super_admin: boolean;
   one_step_approval?: boolean;
+  /** FRM-01: display preferences (absent on older servers). */
+  preferences?: { theme?: string };
   memberships: { customer: CustomerRef; role: string; capabilities: string[] }[];
 };
 

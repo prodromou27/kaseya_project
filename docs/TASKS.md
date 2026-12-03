@@ -231,6 +231,15 @@ Plan: [superpowers/plans/2026-12-03-redesign-stage1-data-sync.md](superpowers/pl
 - [x] **DSF-05** SMTP settings: encrypted password, TLS required, audited test send.
 - [x] **DSF-06** Administration → Email (SMTP) tab.
 
+## Redesign stage 2 - frame and design system (2026-12-03)
+
+Plan: [superpowers/plans/2026-12-03-redesign-stage2-frame.md](superpowers/plans/2026-12-03-redesign-stage2-frame.md); spec §5, §6.
+
+- [x] **FRM-01** Design tokens; light/dark theme saved per user.
+- [ ] **FRM-02** New menu (Main / Operations / Administration) with old pages under it; Search everything.
+- [ ] **FRM-03** Header: breadcrumb, freshness/coverage, Sync now, customer switch, theme toggle, bell, account menu.
+- [ ] **FRM-04** Shared CommandBar, Widget, KpiTile, StatusIcon.
+
 ## REV-01 - current implementation review fixes (2026-12-03)
 
 - [x] **REV-01** Resolve the seven source-review findings: live move preflight and per-device exclusion; custom-field freshness; explicit bulk mapping acceptance; software tab/saved-view separation; durable cancellable group batches; export scope identity; source-specific placement availability. Additive migration 0022; 930 full backend tests, 16 permission/safety checks, 34 final retention/safety checks, 187 frontend tests, 52 functional browser scenarios plus two final all-page accessibility scenarios. Type/lint/format/schema/build gates pass. Fixture-only; real worker/live/deployment gates remain open. See [REVIEW_FIXES.md](REVIEW_FIXES.md) and its retained evidence.

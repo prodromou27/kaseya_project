@@ -357,6 +357,28 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/auth/me/preferences/:
+    patch:
+      operationId: auth_me_preferences_partial_update
+      description: 'FRM-01: the signed-in user''s own display preferences. Only ``theme``
+        (light | dark) is accepted.'
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferencesInput'
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/auth/oidc/callback/:
     get:
       operationId: auth_oidc_callback_retrieve
@@ -11736,6 +11758,11 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedPreferencesInput:
+      type: object
+      properties:
+        theme:
+          $ref: '#/components/schemas/ThemeEnum'
     PatchedProduct:
       type: object
       properties:
@@ -13429,6 +13456,14 @@ components:
       - mapping
       - next_run_at
       - time_zone
+    ThemeEnum:
+      enum:
+      - light
+      - dark
+      type: string
+      description: |-
+        * `light` - light
+        * `dark` - dark
     TriggerEnum:
       enum:
       - manual

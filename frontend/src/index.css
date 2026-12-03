@@ -2,16 +2,22 @@
 
 @theme {
   --font-sans: "Segoe UI", Inter, ui-sans-serif, system-ui, sans-serif;
-  --color-canvas: #f6f8fb;
+  /* FRM-01 design tokens (spec §6). Dark values are remapped under html[data-theme="dark"] below. */
+  --color-canvas: #f5f7fa;
   --color-surface: #ffffff;
   --color-ink: #172b4d;
-  --color-action: #0369a1;
+  --color-line: #e3e8ef;
+  --color-action: #0f6cbd;
+  --color-action-hover: #0c5a9e;
+  --color-nav: #0b1f3a;
+  --radius-card: 6px;
   /* Secondary copy must meet AA on both white surfaces and the canvas. */
   --color-slate-500: #52627a;
 }
 
 @layer base {
-  body { margin: 0; background: var(--color-canvas); font-family: var(--font-sans); color: #1e293b; }
+  body { margin: 0; background: var(--color-canvas); font-family: var(--font-sans); color: var(--color-slate-800); }
+  table, .tabular { font-variant-numeric: tabular-nums; }
   button, select, summary { cursor: pointer; }
   button:disabled, select:disabled { cursor: not-allowed; }
   input, select, textarea { min-width: 0; max-width: 100%; }
@@ -22,8 +28,11 @@
 
 @layer components {
   .btn-primary {
-    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md bg-sky-700 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium shadow-sm disabled:cursor-not-allowed disabled:opacity-50;
+    background-color: var(--color-action);
+    color: #fff;
   }
+  .btn-primary:hover:not(:disabled) { background-color: var(--color-action-hover); }
   .btn-secondary {
     @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
   }
@@ -74,7 +83,7 @@
 }
 
 :focus-visible {
-  outline: 2px solid #0369a1;
+  outline: 2px solid var(--color-action);
   outline-offset: 2px;
 }
 
@@ -92,4 +101,72 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* FRM-01 dark theme. Existing pages use the Tailwind palette, so the neutral scale and the tinted status steps are
+   remapped here: light tints (50-200) become dark tints and dark text steps (700-900) become light text. The navy
+   sidebar (.nav-scope) keeps its light-theme values in both themes. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #0f1724;
+  --color-surface: #172131;
+  --color-ink: #e6ecf3;
+  --color-line: #2c3c56;
+  --color-action: #3a96dd;
+  --color-action-hover: #5aa9e6;
+  --color-white: #172131;
+  --color-slate-50: #1b2638;
+  --color-slate-100: #223047;
+  --color-slate-200: #2c3c56;
+  --color-slate-300: #3d5070;
+  --color-slate-400: #6b7d99;
+  --color-slate-500: #9aa8bd;
+  --color-slate-600: #b3bfd0;
+  --color-slate-700: #c8d2df;
+  --color-slate-800: #dde4ee;
+  --color-slate-900: #eef2f7;
+  --color-slate-950: #f8fafc;
+  --color-sky-50: #0f2a40;
+  --color-sky-100: #123552;
+  --color-sky-200: #1d4a6e;
+  --color-sky-700: #7cc4f2;
+  --color-sky-800: #93cff5;
+  --color-sky-900: #b8def8;
+  --color-amber-50: #33260b;
+  --color-amber-100: #40300c;
+  --color-amber-200: #5c4512;
+  --color-amber-700: #f5c56b;
+  --color-amber-800: #f7d084;
+  --color-amber-900: #f9dc9f;
+  --color-red-50: #3a1518;
+  --color-red-100: #4a1a1e;
+  --color-red-200: #6b2228;
+  --color-red-700: #f4a3a3;
+  --color-red-800: #f7b6b6;
+  --color-red-900: #f9c9c9;
+  --color-emerald-50: #0d2e22;
+  --color-emerald-100: #10392a;
+  --color-emerald-200: #17533c;
+  --color-emerald-700: #6fd7a8;
+  --color-emerald-800: #8ce0b9;
+  --color-emerald-900: #a9e9cb;
+}
+/* White text stays white (buttons, avatars) even though --color-white is the dark surface. */
+html[data-theme="dark"] .text-white { color: #fff; }
+html[data-theme="dark"] .shadow-card, html[data-theme="dark"] .list-workspace, html[data-theme="dark"] .filter-bar { box-shadow: none; }
+.nav-scope {
+  --color-white: #ffffff;
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-sky-700: #0369a1;
+  --color-sky-800: #075985;
+  background-color: var(--color-nav);
 }

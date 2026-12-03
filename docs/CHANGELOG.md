@@ -1,5 +1,11 @@
 # Changelog
 
+## FRM-01 - 2026-12-03 - Design tokens and a dark theme per user
+
+- New design tokens (spec §6): action blue `#0f6cbd`, canvas, surface, line and navy sidebar colours, tabular figures in tables.
+- **Light and dark theme**: a moon/sun button in the header switches it. The choice is saved for your account (new `PATCH /api/v1/auth/me/preferences/`, `preferences.theme` in `/auth/me/`) and remembered in the browser if saving fails. Existing pages follow the theme; the navy sidebar looks the same in both.
+- Database: migration `accounts 0003_user_preferences` (one column with an empty default, additive).
+
 ## DSF-07 - 2026-12-03 - Stage 1 review fixes
 
 - Sync: each per-device loop re-checks the shared hourly allowance every 25 calls, so two runs of the same integration starting together (two customers, parallel workers) stop once the hour's allowance is used.
