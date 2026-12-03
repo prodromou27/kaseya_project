@@ -116,6 +116,46 @@ function clean(filters: Record<string, string>): Record<string, string | boolean
   return out;
 }
 
+/** Reports grouped by subject for the gallery; a report not listed here shows under "Other". */
+const REPORT_GROUPS: { label: string; keys: string[] }[] = [
+  { label: "Overview", keys: ["customer_scorecard", "custom", "customer_audit_log"] },
+  { label: "Devices", keys: ["asset_inventory", "stale_devices", "agent_health", "disk_hardware", "security_observations",
+    "inventory_changes", "device_notifications", "group_network", "server_owner_patching"] },
+  { label: "Patching", keys: ["patch_status", "patch_policy_status", "patch_policy_coverage", "patch_failures", "os_updates", "os_update_coverage"] },
+  { label: "Software", keys: ["software_compliance", "software_distribution", "lifecycle"] },
+];
+
+/** "Asset inventory (RPT-01)", "Agent health (R09)" -> the name only: the internal code is not useful in the gallery. */
+const reportName = (title: string) => title.replace(/\s*\((?:RPT-|R)\d+[\w-]*\)\s*$/, "");
+
+/** Every report as a card with what it contains, grouped by subject; picking one fills the form below. */
+function ReportGallery({ templates, value, onPick }: { templates: ReportTemplate[]; value: string; onPick: (key: string) => void }) {
+  const known = new Set(REPORT_GROUPS.flatMap((g) => g.keys));
+  const groups = [
+    ...REPORT_GROUPS.map((g) => ({ label: g.label, items: g.keys.map((k) => templates.find((t) => t.key === k)).filter((t): t is ReportTemplate => Boolean(t)) })),
+    { label: "Other", items: templates.filter((t) => !known.has(t.key)) },
+  ].filter((g) => g.items.length);
+  return (
+    <section aria-label="Choose a report" className="space-y-3">
+      {groups.map((g) => (
+        <div key={g.label}>
+          <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{g.label}</h3>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {g.items.map((t) => (
+              <button key={t.key} type="button" aria-pressed={t.key === value} onClick={() => onPick(t.key)}
+                title={t.description} className={`flex flex-col items-start justify-start rounded-lg border bg-white p-3 text-left shadow-card transition-colors hover:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-500 ${t.key === value ? "border-sky-500 ring-1 ring-sky-500" : "border-slate-200"}`}>
+                <span className="block text-sm font-medium text-slate-900">{reportName(t.title)}</span>
+                <span className="mt-0.5 line-clamp-3 text-xs text-slate-500">{t.description}</span>
+                <span className="mt-auto block pt-1.5 text-[11px] text-slate-400">{t.formats.map(formatLabel).join(" · ")}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function NewReport({ customer, templates }: { customer: Customer; templates: ReportTemplate[] }) {
   const queryClient = useQueryClient();
   const [key, setKey] = useState(templates.find((template) => template.key === "asset_inventory")?.key ?? templates[0]?.key ?? "");
@@ -130,12 +170,18 @@ function NewReport({ customer, templates }: { customer: Customer; templates: Rep
   });
   if (!template) return <EmptyState title="No report templates are available to you for this customer." />;
   const submit = (e: FormEvent) => { e.preventDefault(); request.mutate(); };
+  const pick = (next: string) => {
+    setKey(next); setFilters({}); setOptions(DEFAULT_OPTIONS);
+    const formats = templates.find((t) => t.key === next)?.formats ?? [];
+    if (!formats.includes(format) && formats[0]) setFormat(formats[0]);
+  };
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+    <ReportGallery templates={templates} value={key} onPick={pick} />
     <form onSubmit={submit} aria-label="New report" className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Report">{(id) => (
-          <select id={id} className="input w-72" value={key} onChange={(e) => { setKey(e.target.value); setFilters({}); setOptions(DEFAULT_OPTIONS); }}>
+          <select id={id} className="input w-72" value={key} onChange={(e) => pick(e.target.value)}>
             {templates.map((t) => <option key={t.key} value={t.key}>{t.title}</option>)}
           </select>)}</Field>
         <Field label="Format">{(id) => (

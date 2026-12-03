@@ -109,7 +109,12 @@ function AssetTable({ customer }: { customer: Customer }) {
           const [instance, site] = event.target.value.split(":"); update({ site: site ?? "", instance: instance ?? "", group: "", group_id: "", view: "" });
         }}><option value="">All sites</option>{(facets.data?.sites ?? facets.data?.site?.map((id) => ({ site_external_id: id, site_name: id, generation__integration_instance_id: "", generation__integration_instance__name: "" })) ?? []).map((row) => <option key={`${row.generation__integration_instance_id}:${row.site_external_id}`} value={`${row.generation__integration_instance_id}:${row.site_external_id}`}>{row.site_name || row.site_external_id}{row.generation__integration_instance__name ? ` / ${row.generation__integration_instance__name}` : ""}</option>)}</select></label>
         <label className="list-label">Online state<select className="input" value={filters.offline} onChange={(event) => set("offline", event.target.value)}><option value="">Any last seen</option><option value="false">Seen within {filters.offline_days} days</option><option value="true">Offline &gt; {filters.offline_days} days / never</option></select></label>
-        {customer.my_capabilities.includes("customer.export") ? <><ExportButton customer={customer} reportType="asset_inventory" label="Export inventory" filters={exportFilters} /><ExportButton customer={customer} reportType="patch_status" label="Patch report" formats={["xlsx", "pdf", "csv"]} filters={exportFilters} /></> : null}
+        {customer.my_capabilities.includes("customer.export") ? (
+          <div role="group" aria-label="Download the filtered devices" className="flex flex-wrap items-end gap-2 lg:ml-auto lg:border-l lg:border-slate-200 lg:pl-3">
+            <ExportButton customer={customer} reportType="asset_inventory" label="Export inventory" filters={exportFilters} />
+            <ExportButton customer={customer} reportType="patch_status" label="Patch report" formats={["xlsx", "pdf", "csv"]} filters={exportFilters} />
+          </div>
+        ) : null}
       </div>
       <div className="mt-3 flex flex-wrap gap-2" aria-label="Device quick filters">
         <button type="button" className="list-preset" aria-pressed={active.length === 0} onClick={clear}>All devices</button>

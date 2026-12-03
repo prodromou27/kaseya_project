@@ -84,6 +84,26 @@ describe("reports", () => {
     expect(await screen.findByRole("link", { name: "Download PDF" })).toHaveAttribute("href", "/api/v1/reports/r1/download/");
   });
 
+  it("shows every report as a card grouped by subject; a card selects the report", async () => {
+    routes({
+      "GET /api/v1/report-templates/": { body: [
+        ...templates,
+        { key: "patch_policy_status", title: "Patch policy status", description: "Every policy with its verdict.", formats: ["xlsx", "pdf"],
+          required_capabilities: ["customer.export"], columns: [], limitations: "", filters: {} },
+      ] },
+    });
+    renderApp("/reports");
+    const gallery = await screen.findByRole("region", { name: "Choose a report" });
+    expect(within(gallery).getByRole("heading", { name: "Devices" })).toBeInTheDocument();
+    expect(within(gallery).getByRole("heading", { name: "Patching" })).toBeInTheDocument();
+    // The internal report code is left out of the card title.
+    expect(within(gallery).getByRole("button", { name: /^Asset inventory Devices\./ })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(gallery).getByRole("button", { name: /^Patch policy status/ }));
+    expect(screen.getByLabelText("Report")).toHaveValue("patch_policy_status");
+    // CSV is not offered for this report, so the format moves to the first one it has.
+    expect(screen.getByLabelText("Format")).toHaveValue("xlsx");
+  });
+
   it("saves and schedules the current report in one step", async () => {
     const { calls } = routes({
       [`POST ${base}/report-definitions/`]: { status: 201, body: { id: "d1" } },

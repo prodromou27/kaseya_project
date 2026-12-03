@@ -1,5 +1,11 @@
 # Changelog
 
+## UX-13 - 2026-12-03 - App review, pass 2: reports, downloads, badges
+
+- **Reports -> New report** starts with a gallery: every report you may run as a card, grouped by subject (Overview, Devices, Patching, Software), with what it contains and its formats, without internal codes such as *(R09)*. Clicking a card fills in the form below (the format moves to one the report offers).
+- **Devices**: *Export inventory* and *Patch report* sit together on the right as *Download the filtered devices*; each format list and its button read as one control.
+- **Badges** (*Up to date*, *Supported*, *offline* ...) never break across two lines, which kept table rows tall (for example on Servers & owners).
+
 ## UX-12 - 2026-12-03 - App review, pass 1: charts, dashboard, menu, tables
 
 - **Charts** (Dashboard history, Device health over time, Patch failures) are drawn at their real width: text stays readable on a phone, the plot fills the card, the axis rounds just above the largest value (130 devices -> 0-160, not 0-200), the bottom axis shows up to six dates (*24 Nov*), and the hover readout follows the cursor. End-of-line labels are shown only where there is room; the legend and *Show table* are always there.

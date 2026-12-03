@@ -148,13 +148,13 @@ function ServersTab({ customer, groups }: { customer: Customer; groups: OwnerGro
     ) },
     { id: "owner", header: "Owner", cell: ({ row }) => row.original.owner_group
       ? <span><span className="font-medium">{row.original.owner_group}</span>{row.original.owner_name ? <span className="block text-xs text-slate-500">{row.original.owner_name}</span> : null}</span>
-      : row.original.is_server ? <span className="text-xs font-medium text-amber-800">No owner</span> : <span className="text-xs text-slate-500">—</span> },
+      : row.original.is_server ? <span className="whitespace-nowrap text-xs font-medium text-amber-800">No owner</span> : <span className="text-xs text-slate-500">—</span> },
     { id: "source", header: "Server?", cell: ({ row }) => <Badge tone={SOURCE[row.original.server_source].tone}>{SOURCE[row.original.server_source].label}</Badge> },
     { id: "updates", header: "OS updates", cell: ({ row }) => <UpdatesCell row={row.original} /> },
     { id: "policy", header: "Patch policy", cell: ({ row }) => <span className={["explicit_none", "not_reported"].includes(row.original.patch_policy_state) ? "text-sm font-medium text-amber-800" : "text-sm"}>{policyText(row.original)}</span> },
     { id: "os", header: "OS support", cell: ({ row }) => (
       <span><Badge tone={LIFECYCLE[row.original.os_lifecycle].tone}>{LIFECYCLE[row.original.os_lifecycle].label}</Badge>
-        {row.original.os_end_of_support ? <span className="block text-xs text-slate-500">ends {row.original.os_end_of_support}</span> : null}</span>
+        {row.original.os_end_of_support ? <span className="block whitespace-nowrap text-xs text-slate-500">ends {row.original.os_end_of_support}</span> : null}</span>
     ) },
     { id: "action", header: "Action needed", cell: ({ row }) => row.original.reasons.length
       ? <ul className="list-disc pl-4 text-xs text-slate-800">{row.original.reasons.map((r) => <li key={r}>{r}</li>)}</ul>

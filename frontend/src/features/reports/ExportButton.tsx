@@ -38,18 +38,21 @@ export function ExportButton({
   });
 
   return (
-    <span className="flex items-center gap-2 text-sm">
+    <span className="flex flex-wrap items-center gap-2 text-sm">
+      {/* Format and action read as one control: [Excel v | Export inventory]. */}
+      <span className="inline-flex items-stretch">
       {formats.length > 1 ? (
         <>
           <label htmlFor={id} className="sr-only">{`${label} format`}</label>
-          <select id={id} className="input py-1" value={format} onChange={(e) => setFormat(e.target.value)}>
+          <select id={id} className="input rounded-r-none py-1" value={format} onChange={(e) => setFormat(e.target.value)}>
             {formats.map((f) => <option key={f} value={f}>{formatLabel(f)}</option>)}
           </select>
         </>
       ) : null}
-      <button type="button" className="btn-secondary" disabled={request.isPending} onClick={() => request.mutate()}>
+      <button type="button" className={`btn-secondary whitespace-nowrap ${formats.length > 1 ? "-ml-px rounded-l-none" : ""}`} disabled={request.isPending} onClick={() => request.mutate()}>
         {label}
       </button>
+      </span>
       <span aria-live="polite">
         {request.isError ? <span className="text-red-700">{describeError(request.error)}</span> : null}
         {run.data?.state === "completed" && run.data.download_available ? (
