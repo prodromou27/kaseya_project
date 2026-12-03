@@ -1,6 +1,7 @@
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView
 
+from apps.core.settings_views import PortalSettingsView
 from apps.core.smtp_views import SmtpSettingsView, SmtpTestView
 from apps.core.views import SystemStatusView
 
@@ -9,6 +10,7 @@ urlpatterns = [
     path("system/status/", SystemStatusView.as_view(), name="system-status"),
     path("system/smtp/", SmtpSettingsView.as_view(), name="system-smtp"),  # DSF-05
     path("system/smtp/test/", SmtpTestView.as_view(), name="system-smtp-test"),
+    path("system/portal-settings/", PortalSettingsView.as_view(), name="system-portal-settings"),  # OPS-02
     path("auth/", include("apps.accounts.urls")),
     path("", include("apps.accounts.admin_urls")),
     path("", include("apps.customers.urls")),

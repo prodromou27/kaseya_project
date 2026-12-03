@@ -39,3 +39,24 @@ class SmtpSettings(models.Model):
     def load(cls) -> SmtpSettings:
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+class PortalSettings(models.Model):
+    """OPS-02: portal-wide dashboard and alert settings (one row, pk=1), editable by super administrators."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    patch_target_pct = models.PositiveSmallIntegerField(
+        default=95, validators=[MinValueValidator(50), MaxValueValidator(100)]
+    )
+    onboarding_stuck_days = models.PositiveSmallIntegerField(
+        default=14, validators=[MinValueValidator(1), MaxValueValidator(365)]
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return "Portal settings"
+
+    @classmethod
+    def load(cls) -> PortalSettings:
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj

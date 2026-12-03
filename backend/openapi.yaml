@@ -4974,6 +4974,33 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/{customer_pk}/operations-summary/:
+    get:
+      operationId: customers_operations_summary_list
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      summary: Operations dashboard figures for this customer
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OperationsSummary'
+          description: ''
   /api/v1/customers/{customer_pk}/os-updates/:
     get:
       operationId: customers_os_updates_list
@@ -7855,6 +7882,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/SyncSchedule'
           description: ''
+  /api/v1/system/portal-settings/:
+    get:
+      operationId: system_portal_settings_retrieve
+      tags:
+      - system
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalSettings'
+          description: ''
+    patch:
+      operationId: system_portal_settings_partial_update
+      tags:
+      - system
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPortalSettings'
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalSettings'
+          description: ''
   /api/v1/system/smtp/:
     get:
       operationId: system_smtp_retrieve
@@ -10614,6 +10673,31 @@ components:
       - sha256
       - sheets
       - uploaded_by
+    OperationsSummary:
+      type: object
+      properties:
+        kpis:
+          $ref: '#/components/schemas/_Kpis'
+        update_status:
+          $ref: '#/components/schemas/_UpdateStatus'
+        compliance_trend:
+          type: array
+          items:
+            $ref: '#/components/schemas/_TrendPoint'
+        top_errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/_TopError'
+        sites:
+          type: array
+          items:
+            $ref: '#/components/schemas/_Site'
+      required:
+      - compliance_trend
+      - kpis
+      - sites
+      - top_errors
+      - update_status
     OriginEnum:
       enum:
       - manual
@@ -11984,6 +12068,17 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedPortalSettings:
+      type: object
+      properties:
+        patch_target_pct:
+          type: integer
+          maximum: 100
+          minimum: 50
+        onboarding_stuck_days:
+          type: integer
+          maximum: 365
+          minimum: 1
     PatchedPreferencesInput:
       type: object
       properties:
@@ -12316,6 +12411,17 @@ components:
         * `site` - Site
         * `group` - Group
         * `pair` - Site and group values
+    PortalSettings:
+      type: object
+      properties:
+        patch_target_pct:
+          type: integer
+          maximum: 100
+          minimum: 50
+        onboarding_stuck_days:
+          type: integer
+          maximum: 365
+          minimum: 1
     Product:
       type: object
       properties:
@@ -13814,6 +13920,130 @@ components:
       required:
       - token_id
       - token_secret
+    _Kpis:
+      type: object
+      properties:
+        devices:
+          type: integer
+        online:
+          type: integer
+        offline:
+          type: integer
+        patch_compliance_pct:
+          type: number
+          format: double
+          nullable: true
+        patch_target_pct:
+          type: integer
+        failed_patch_devices:
+          type: integer
+        new_devices_30d:
+          type: integer
+      required:
+      - devices
+      - failed_patch_devices
+      - new_devices_30d
+      - offline
+      - online
+      - patch_compliance_pct
+      - patch_target_pct
+    _OsStatus:
+      type: object
+      properties:
+        compliant:
+          type: integer
+        missing_critical:
+          type: integer
+        missing_other:
+          type: integer
+        not_reporting:
+          type: integer
+      required:
+      - compliant
+      - missing_critical
+      - missing_other
+      - not_reporting
+    _Site:
+      type: object
+      properties:
+        site_external_id:
+          type: string
+        site_name:
+          type: string
+        devices:
+          type: integer
+        low_disk:
+          type: integer
+        not_seen:
+          type: integer
+        no_group:
+          type: integer
+        issues:
+          type: integer
+      required:
+      - devices
+      - issues
+      - low_disk
+      - no_group
+      - not_seen
+      - site_external_id
+      - site_name
+    _ThirdPartyStatus:
+      type: object
+      properties:
+        current:
+          type: integer
+        outdated:
+          type: integer
+        unknown:
+          type: integer
+      required:
+      - current
+      - outdated
+      - unknown
+    _TopError:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/_TopErrorKindEnum'
+        message:
+          type: string
+        count:
+          type: integer
+      required:
+      - count
+      - kind
+      - message
+    _TopErrorKindEnum:
+      enum:
+      - os
+      - third_party
+      type: string
+      description: |-
+        * `os` - os
+        * `third_party` - third_party
+    _TrendPoint:
+      type: object
+      properties:
+        day:
+          type: string
+        pct:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - day
+      - pct
+    _UpdateStatus:
+      type: object
+      properties:
+        os:
+          $ref: '#/components/schemas/_OsStatus'
+        third_party:
+          $ref: '#/components/schemas/_ThirdPartyStatus'
+      required:
+      - os
+      - third_party
   securitySchemes:
     sessionAuth:
       type: apiKey

@@ -1,5 +1,11 @@
 # Changelog
 
+## OPS-02 - 2026-12-03 - Operations summary and portal settings (backend)
+
+- New `GET /api/v1/customers/{id}/operations-summary/` (customer read) for the Operations dashboard: devices (online/offline), patch compliance against the target, devices with failed patches (7 days), new devices (30 days); OS and third-party update status; 30-day patch compliance trend; top 5 patch error messages; up to 10 sites needing attention (low disk, not seen, no group).
+- Patch compliance = devices reporting OS update data with no available update, of those reporting; shown as *—* when no device reports.
+- New `GET/PATCH /api/v1/system/portal-settings/` (super administrators, audited): patch compliance target (95%) and onboarding days (14). Database: migration `core 0002_portal_settings` (additive).
+
 ## OPS-01 - 2026-12-03 - Computed alerts with acknowledge and snooze (backend)
 
 - New `GET /api/v1/customers/{id}/issues/` (customer read): the customer's current alerts, computed from data the portal already holds: OS and third-party patch errors (last 7 days), low disk (below the warning threshold, default 15% free), devices not seen recently, devices with no agent group, devices in the wrong group (placement plan), devices on an unexpected subnet and devices stuck in an onboarding group (more than 14 days). Each has a device count, a *since* date (restarts when an alert clears and comes back), a link to the devices and one action. Pending reboot is not built: VSA X documents no such field that the portal collects.

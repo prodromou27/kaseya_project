@@ -19,7 +19,6 @@ from .models import IssueAck, IssueState
 
 logger = logging.getLogger(__name__)
 
-ONBOARDING_STUCK_DAYS = 14  # default; PortalSettings overrides it (OPS-02)
 LOW_DISK_STATES = ("warning", "critical")  # below the warning threshold (default 15% free, spec §8.1)
 NOT_SEEN_STATES = ("offline", "stale", "never_seen")
 
@@ -60,12 +59,9 @@ DEFINITIONS: dict[str, tuple[str, str, str, str]] = {
 
 
 def onboarding_stuck_days() -> int:
-    try:
-        from apps.core.models import PortalSettings  # OPS-02
+    from apps.core.models import PortalSettings  # OPS-02
 
-        return PortalSettings.load().onboarding_stuck_days
-    except ImportError:  # before OPS-02 the default applies
-        return ONBOARDING_STUCK_DAYS
+    return PortalSettings.load().onboarding_stuck_days
 
 
 def _counts(customer: Any) -> dict[str, int]:
