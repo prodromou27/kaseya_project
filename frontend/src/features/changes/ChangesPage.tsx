@@ -55,6 +55,10 @@ function View({ customer }: { customer: Customer }) {
   });
   const options = snaps.data ?? [];
   const label = (s: ComparableSnapshot) => `${formatUtc(s.published_at)} · ${s.instance} · ${s.row_count} devices${s.is_current ? " (current)" : ""}`;
+  // "From" must be older than "To" (by default the current snapshot): impossible pairs are not offered.
+  const at = (id: string) => options.find((s) => s.id === id)?.published_at ?? "";
+  const toAt = at(to) || options.find((s) => s.is_current)?.published_at || "";
+  const fromAt = at(from);
 
   if (snaps.isPending) return <LoadingState label="Loading complete snapshots..." />;
   if (snaps.isError) return <ErrorState error={snaps.error} onRetry={() => void snaps.refetch()} />;
@@ -64,12 +68,18 @@ function View({ customer }: { customer: Customer }) {
         <Field label="From snapshot">{(id) => (
           <select id={id} className="input" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }}>
             <option value="">Previous complete snapshot</option>
-            {options.map((s) => <option key={s.id} value={s.id}>{label(s)}</option>)}
+            {options.map((s) => <option key={s.id} value={s.id} disabled={Boolean(toAt) && (s.published_at ?? "") >= toAt}>{label(s)}</option>)}
           </select>)}</Field>
         <Field label="To snapshot">{(id) => (
-          <select id={id} className="input" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }}>
+          <select id={id} className="input" value={to} onChange={(e) => {
+            const next = e.target.value;
+            setTo(next);
+            const nextAt = at(next) || options.find((s) => s.is_current)?.published_at || "";
+            if (fromAt && nextAt && fromAt >= nextAt) setFrom(""); // keep the pair valid
+            setPage(1);
+          }}>
             <option value="">Current snapshot</option>
-            {options.map((s) => <option key={s.id} value={s.id}>{label(s)}</option>)}
+            {options.map((s) => <option key={s.id} value={s.id} disabled={Boolean(fromAt) && (s.published_at ?? "") <= fromAt}>{label(s)}</option>)}
           </select>)}</Field>
       </div>
       {options.length < 2 ? <EmptyState title="A second complete snapshot is needed.">
