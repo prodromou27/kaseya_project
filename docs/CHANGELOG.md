@@ -1,5 +1,9 @@
 # Changelog
 
+## SEC - 2026-12-03 - ws pinned to 8.23.0
+
+- The Security workflow's `npm audit` failed on GHSA-37g9-w4hg-h9qr (ws < 8.23.0, memory exhaustion via automatic pong replies). `ws` is only used by jsdom in the frontend tests, not shipped to the browser or the server. Pinned to 8.23.0 (released 2026-11-12) with an npm override; remove the override once jsdom requires a fixed version.
+
 ## UX-14 - 2026-12-03 - Groups & network -> Hierarchy as a tree table
 
 - The Hierarchy view is now one table: organisation -> site -> group rows with the same aligned columns (Devices, Not seen recently, Never seen, No agent, No network data, No update data). Zero is shown as a dash, so problems stand out.
