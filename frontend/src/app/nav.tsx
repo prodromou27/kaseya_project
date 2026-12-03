@@ -1,6 +1,16 @@
 import type { ReactNode } from "react";
 
-export type NavItem = { to: string; label: string; icon: ReactNode; adminOnly?: boolean };
+export type NavItem = {
+  to: string;
+  label: string;
+  icon: ReactNode;
+  adminOnly?: boolean;
+  /** The existing pages this item gathers (shown under it). */
+  children?: NavItem[];
+  /** Custom "is this the current page" test, for links with a query string. */
+  match?: (pathname: string, params: URLSearchParams) => boolean;
+};
+export type NavSection = { label: string; items: NavItem[] };
 
 const svg = (d: ReactNode) => (
   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0">
@@ -32,41 +42,86 @@ const I = {
   settings: svg(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>),
 };
 
+const ADMIN_DATA_TABS = new Set(["integrations", "mappings", "sync-schedules", "data-coverage", "quarantine", "scripts", "status", "retention", "audit"]);
+const adminTab = (params: URLSearchParams) => params.get("tab") ?? "integrations";
+
 /**
- * Grouped by what people look at: an overview, the devices, patching and software, the changes the portal makes in
- * VSA X, and administration. Every group is open by default (a group someone folds stays folded in that browser), and
- * "Find a page" searches all of them. Every page keeps its URL.
+ * FRM-02 menu (spec §5): three sections, a few main items, and under each item the existing pages it will replace.
+ * Every existing URL stays reachable from here; areas are rebuilt in later stages.
  */
-export const NAV_GROUPS: { label: string; items: NavItem[]; folded?: boolean }[] = [
-  { label: "Overview", items: [
-    { to: "/", label: "Dashboard", icon: I.home }, { to: "/all-customers", label: "All customers", icon: I.building },
+export const NAV_GROUPS: NavSection[] = [
+  { label: "Main", items: [
+    { to: "/", label: "Dashboards", icon: I.home, children: [
+      { to: "/", label: "Operations", icon: I.home }, { to: "/all-customers", label: "All customers", icon: I.building },
+    ] },
+    { to: "/windows-updates", label: "Patching", icon: I.updates, children: [
+      { to: "/windows-updates", label: "Windows updates", icon: I.updates }, { to: "/patch-policies", label: "Patch policies", icon: I.policy },
+      { to: "/software", label: "Software", icon: I.software }, { to: "/compliance", label: "Compliance", icon: I.compliance },
+      { to: "/lifecycle", label: "Lifecycle", icon: I.lifecycle },
+    ] },
+    { to: "/assets", label: "Devices", icon: I.devices, children: [
+      { to: "/assets", label: "All devices", icon: I.devices }, { to: "/device-health", label: "Device health", icon: I.health },
+      { to: "/servers", label: "Servers & owners", icon: I.server }, { to: "/device-scopes", label: "Device scopes", icon: I.devices },
+      { to: "/notifications", label: "Notifications", icon: I.bell }, { to: "/changes", label: "Inventory changes", icon: I.changes },
+      { to: "/cleanup", label: "Cleanup", icon: I.cleanup },
+    ] },
+    { to: "/groups", label: "Sites & groups", icon: I.building, match: (p, q) => p.startsWith("/groups") && q.get("view") !== "subnets" },
     { to: "/reports", label: "Reports", icon: I.reports },
   ] },
-  { label: "Devices & inventory", folded: true, items: [
-    { to: "/assets", label: "Devices", icon: I.devices }, { to: "/device-health", label: "Device health", icon: I.health },
-    { to: "/servers", label: "Servers & owners", icon: I.server }, { to: "/device-scopes", label: "Device scopes", icon: I.devices },
-    { to: "/groups", label: "Groups & network", icon: I.network }, { to: "/changes", label: "Inventory changes", icon: I.changes },
-    { to: "/notifications", label: "Notifications", icon: I.bell }, { to: "/cleanup", label: "Cleanup", icon: I.cleanup },
+  { label: "Operations", items: [
+    { to: "/group-moves", label: "Group moves", icon: I.move, children: [
+      { to: "/group-moves", label: "Group moves", icon: I.move }, { to: "/onboarding", label: "Onboarding check", icon: I.onboarding },
+    ] },
+    { to: "/custom-fields", label: "Rings", icon: I.fields },
+    { to: "/groups?view=subnets", label: "Networks", icon: I.network, match: (p, q) => p === "/groups" && q.get("view") === "subnets" },
+    { to: "/automation", label: "Automation", icon: I.automation },
   ] },
-  { label: "Patching & software", folded: true, items: [
-    { to: "/windows-updates", label: "Windows updates", icon: I.updates }, { to: "/patch-policies", label: "Patch policies", icon: I.policy },
-    { to: "/software", label: "Software", icon: I.software }, { to: "/lifecycle", label: "Lifecycle", icon: I.lifecycle },
-    { to: "/compliance", label: "Compliance", icon: I.compliance },
-  ] },
-  { label: "Changes in VSA X", folded: true, items: [
-    { to: "/custom-fields", label: "Custom fields", icon: I.fields }, { to: "/group-moves", label: "Group moves", icon: I.move },
-    { to: "/onboarding", label: "Onboarding check", icon: I.onboarding }, { to: "/automation", label: "Automation", icon: I.automation },
-  ] },
-  { label: "Administration", folded: true, items: [
-    { to: "/customers", label: "Customers", icon: I.customers }, { to: "/admin", label: "Settings", icon: I.settings, adminOnly: true },
+  { label: "Administration", items: [
+    { to: "/customers", label: "Customers", icon: I.customers },
+    { to: "/admin?tab=users", label: "Users & permissions", icon: I.customers, adminOnly: true,
+      match: (p, q) => p === "/admin" && adminTab(q) === "users" },
+    { to: "/admin?tab=integrations", label: "Data & sync", icon: I.updates, adminOnly: true,
+      match: (p, q) => p === "/admin" && ADMIN_DATA_TABS.has(adminTab(q)) },
+    { to: "/admin?tab=email", label: "Settings", icon: I.settings, adminOnly: true,
+      match: (p, q) => (p === "/admin" && adminTab(q) !== "users" && !ADMIN_DATA_TABS.has(adminTab(q))) || p === "/setup" },
   ] },
 ];
-export const NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 
-export const isHere = (item: { to: string }, pathname: string) =>
-  item.to === "/" ? pathname === "/" : pathname === item.to || pathname.startsWith(`${item.to}/`);
+/** Every link in the menu, top items and their pages. */
+export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items.flatMap((i) => [i, ...(i.children ?? [])]));
 
-/** The navigation section of a path ("Patching & software"), shown above each page title. */
-export function sectionFor(pathname: string): string | undefined {
-  return NAV_GROUPS.find((group) => group.items.some((item) => isHere(item, pathname)))?.label;
+const pathOf = (to: string) => to.split("?")[0] ?? to;
+
+/** How well a menu link matches the current location: 3 custom match, 2 exact path, 1 sub-path, 0 none. */
+function score(item: NavItem, pathname: string, params: URLSearchParams): number {
+  if (item.match) return item.match(pathname, params) ? 3 : 0;
+  const path = pathOf(item.to);
+  if (pathname === path) return 2;
+  return path !== "/" && pathname.startsWith(`${path}/`) ? 1 : 0;
+}
+
+export const isHere = (item: NavItem, pathname: string, search = "") => score(item, pathname, new URLSearchParams(search)) > 0;
+
+export type Crumb = { section: string; item?: string; page?: string; itemTo?: string };
+
+/** Where the current page sits in the menu: section, main item and (if the item has pages) the page. */
+export function breadcrumbFor(pathname: string, search = ""): Crumb | undefined {
+  const params = new URLSearchParams(search);
+  let best: { s: number; crumb: Crumb } | undefined;
+  for (const group of NAV_GROUPS) {
+    for (const item of group.items) {
+      const own = score(item, pathname, params);
+      if (own && (!best || own > best.s)) best = { s: own, crumb: { section: group.label, item: item.label, itemTo: item.to } };
+      for (const child of item.children ?? []) {
+        const s = score(child, pathname, params);
+        if (s && (!best || s >= best.s)) best = { s, crumb: { section: group.label, item: item.label, itemTo: item.to, page: child.label } };
+      }
+    }
+  }
+  return best?.crumb;
+}
+
+/** The navigation section of a path ("Operations"). */
+export function sectionFor(pathname: string, search = ""): string | undefined {
+  return breadcrumbFor(pathname, search)?.section;
 }

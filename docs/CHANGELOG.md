@@ -1,5 +1,11 @@
 # Changelog
 
+## FRM-02 - 2026-12-03 - New menu and Search everything
+
+- The menu has three sections (spec §5): *Main* (Dashboards, Patching, Devices, Sites & groups, Reports), *Operations* (Group moves, Rings, Networks, Automation) and *Administration* (Customers; Users & permissions, Data & sync and Settings for administrators). Every earlier page sits under one of these items; an arrow beside an item shows or hides its pages, and the item of the current page is always open. The User guide has an old → new table.
+- **Search everything** replaces *Find a page* and *Find a device*: one box (Ctrl+K) that finds pages and, from two characters, devices of every customer you may read.
+- Frontend only; no API change.
+
 ## FRM-01 - 2026-12-03 - Design tokens and a dark theme per user
 
 - New design tokens (spec §6): action blue `#0f6cbd`, canvas, surface, line and navy sidebar colours, tabular figures in tables.

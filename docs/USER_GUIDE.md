@@ -22,14 +22,27 @@ Final screens and checks: [CODEX_VERIFICATION.md](CODEX_VERIFICATION.md). Existi
 
 Access the Odyssey internal portal using the approved HTTPS URL. Sign in with organizational SSO/MFA when configured. Choose a customer from the selector; only assigned customers should appear. A global aggregated view is available only to explicitly authorized global roles. Always confirm the selected customer before exporting.
 
-**The menu** has five groups: *Overview* (Dashboard, All customers, Reports), *Devices & inventory* (Devices, Device
-health, Servers & owners, Device scopes, Groups & network, Inventory changes, Notifications, Cleanup), *Patching &
-software* (Windows updates, Patch policies, Software, Lifecycle, Compliance), *Changes in VSA X* (Custom fields, Group
-moves, Onboarding check, Automation) and *Administration*. Every group is open; click a group's name to fold it (the
-portal remembers this in your browser). The group of the page you are on always stays open, and **Find a page** at the
-top of the menu searches every page.
+**The menu** (FRM-02) has three sections. *Main*: Dashboards, Patching, Devices, Sites & groups, Reports. *Operations*:
+Group moves, Rings, Networks, Automation. *Administration*: Customers and, for administrators, Users & permissions,
+Data & sync and Settings. An item that gathers several pages has a small arrow next to it: click it to show or hide
+those pages (the portal remembers this in your browser). The item of the page you are on is always open. Every
+earlier page is still there:
 
-**The top bar** holds the customer selector, *Find a device* (any of your customers), alerts, your name and the
+| Earlier menu entry | Now |
+| --- | --- |
+| Dashboard, All customers | Main → Dashboards → Operations / All customers |
+| Windows updates, Patch policies, Software, Compliance, Lifecycle | Main → Patching → (same names) |
+| Devices, Device health, Servers & owners, Device scopes, Notifications, Inventory changes, Cleanup | Main → Devices → (same names; *All devices* is the list) |
+| Groups & network | Main → Sites & groups; the subnet view is Operations → Networks |
+| Custom fields | Operations → Rings |
+| Group moves, Onboarding check | Operations → Group moves → (same names) |
+| Automation, Reports, Customers | Operations → Automation, Main → Reports, Administration → Customers |
+| Settings (Administration page) | Administration → Users & permissions, Data & sync, Settings (by tab) |
+
+**Search everything** at the top of the menu (Ctrl+K) finds pages by name and, from two characters, devices of every
+customer you may read. Choosing a device opens it and selects its customer.
+
+**The top bar** holds the customer selector, alerts, your name and the
 sign-out button (the arrow icon). Each page title shows its menu section above it. The data-source line under the
 title is one row while nothing needs action (an amber dot and *stale* when the data is past its freshness threshold);
 when a sync failed, paused, quarantined records or seems stuck, it opens into the full card with the reason.
@@ -60,8 +73,8 @@ The dashboard summarizes device inventory, installed software, version-complianc
 
 ## 3. Find a workstation or server
 
-**Fastest:** type part of the name, the serial number or the VSA device ID into **Find a device** in the header. Matches
-from every customer you may read appear as you type (up to 10, with customer, site, group and OS); choose one (or use
+**Fastest:** type part of the name, the serial number or the VSA device ID into **Search everything** at the top of the
+menu. Matching devices from every customer you may read appear as you type (up to 10, with customer, site, group and OS); choose one (or use
 the arrow keys and Enter) to open the device. Its customer becomes the selected customer.
 
 To browse or filter instead:

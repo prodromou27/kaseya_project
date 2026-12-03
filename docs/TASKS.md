@@ -236,7 +236,7 @@ Plan: [superpowers/plans/2026-12-03-redesign-stage1-data-sync.md](superpowers/pl
 Plan: [superpowers/plans/2026-12-03-redesign-stage2-frame.md](superpowers/plans/2026-12-03-redesign-stage2-frame.md); spec §5, §6.
 
 - [x] **FRM-01** Design tokens; light/dark theme saved per user.
-- [ ] **FRM-02** New menu (Main / Operations / Administration) with old pages under it; Search everything.
+- [x] **FRM-02** New menu (Main / Operations / Administration) with old pages under it; Search everything.
 - [ ] **FRM-03** Header: breadcrumb, freshness/coverage, Sync now, customer switch, theme toggle, bell, account menu.
 - [ ] **FRM-04** Shared CommandBar, Widget, KpiTile, StatusIcon.
 

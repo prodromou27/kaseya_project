@@ -1,15 +1,16 @@
 import type { Page } from "@playwright/test";
 
-/** Workflow links are always discoverable; open the mobile navigation and the folded menu group when necessary. */
+/** Workflow links are always discoverable; open the mobile navigation and the parent menu item when necessary. */
 export async function openNav(page: Page, label: string): Promise<void> {
   const nav = page.getByRole("navigation", { name: "Main" });
   const link = nav.getByRole("link", { name: label, exact: true });
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   if (!(await nav.isVisible()) && (await menu.isVisible())) await menu.click();
-  if (!(await link.isVisible())) {
-    // Links in a closed group are hidden, so look for them with includeHidden to find the group to open.
-    const fold = nav.locator("details").filter({ has: page.getByRole("link", { name: label, exact: true, includeHidden: true }) });
-    if (await fold.count()) await fold.locator("summary").click();
+  if (!(await link.count())) {
+    // FRM-02: pages under a closed menu item are not rendered; open the item whose page list holds the label.
+    // Opening one item relabels its toggle "Hide …", so always take the first remaining "Show …" toggle.
+    const closed = nav.getByRole("button", { name: /^Show .* pages$/ });
+    while (!(await link.count()) && (await closed.count())) await closed.first().click();
   }
   await link.click();
 }

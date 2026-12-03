@@ -30,7 +30,7 @@ describe("app frame (UX-11)", () => {
     routes([dataset()]);
     renderApp("/assets");
     const title = await screen.findByRole("heading", { level: 1, name: "Devices" });
-    expect(title.previousElementSibling).toHaveTextContent("Devices & inventory");
+    expect(title.previousElementSibling).toHaveTextContent("Main");
     const sources = await screen.findByRole("region", { name: "Data sources" });
     expect(sources).toHaveTextContent("stale");
     expect(sources).toHaveTextContent("Demo data, not a live VSA X tenant");

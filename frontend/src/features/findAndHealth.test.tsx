@@ -19,9 +19,10 @@ describe("find a device from the header", () => {
       "GET /api/v1/assets/lookup/": { body: { results: [hit("a1", "FIN-PC01", customerA), hit("b7", "FIN-LAPTOP", customerB)] } },
     });
     renderApp("/");
-    await userEvent.type(await screen.findByRole("combobox", { name: /Find a device/ }), "fin");
-    const list = await screen.findByRole("listbox", { name: "Matching devices" });
-    expect((await within(list).findAllByRole("option")).map((o) => o.textContent)).toEqual([
+    await userEvent.type(await screen.findByRole("combobox", { name: "Search everything" }), "fin");
+    const list = await screen.findByRole("listbox", { name: "Search results" });
+    await within(list).findByRole("option", { name: /FIN-PC01/ });
+    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual([
       expect.stringContaining("FIN-PC01ACME"), expect.stringContaining("FIN-LAPTOPBETA"),
     ]);
     expect(calls.some((c) => c.url === "/api/v1/assets/lookup/?q=fin")).toBe(true);
@@ -38,12 +39,12 @@ describe("find a device from the header", () => {
       "GET /api/v1/assets/lookup/": { body: { results: [] } },
     });
     renderApp("/");
-    const box = await screen.findByRole("combobox", { name: /Find a device/ });
+    const box = await screen.findByRole("combobox", { name: "Search everything" });
     await userEvent.type(box, "z");
     await new Promise((r) => setTimeout(r, 400));
     expect(calls.some((c) => c.url.startsWith("/api/v1/assets/lookup/"))).toBe(false);
     await userEvent.type(box, "zz");
-    expect(await screen.findByText(/No device matches/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing matches/)).toBeInTheDocument();
   });
 });
 
@@ -66,24 +67,5 @@ describe("customer health on the dashboard", () => {
     await waitFor(() => expect(window.sessionStorage.getItem("okp.selectedCustomer")).toBe(customerB.id));
     expect(await screen.findByRole("heading", { name: "Compliance" })).toBeInTheDocument(); // the customer summary, on the dashboard
     expect(screen.getByRole("heading", { name: "Patching" })).toBeInTheDocument();
-  });
-});
-
-describe("main menu", () => {
-  it("opens every group by default, remembers a folded group, keeps the current page's group open and finds any page", async () => {
-    window.localStorage.setItem("okp.navClosed", JSON.stringify(["Changes in VSA X", "Patching & software"]));
-    mockFetch({
-      "GET /api/v1/auth/me/": { body: makeMe() },
-      "GET /api/v1/customers/": { body: page([customerA]) },
-    });
-    renderApp("/windows-updates");
-    const nav = await screen.findByRole("navigation", { name: "Main" });
-    expect(within(nav).getByRole("link", { name: "Devices" })).toBeVisible();
-    expect(within(nav).getByRole("group", { name: "Devices & inventory" })).toHaveAttribute("open"); // open by default
-    expect(within(nav).getByRole("group", { name: "Patching & software" })).toHaveAttribute("open"); // current page
-    expect(within(nav).getByRole("group", { name: "Changes in VSA X" })).not.toHaveAttribute("open"); // folded by the user
-    await userEvent.type(within(nav).getByLabelText("Find a page"), "custom");
-    expect(within(nav).getByRole("group", { name: "Changes in VSA X" })).toHaveAttribute("open");
-    expect(within(nav).getByRole("link", { name: "Custom fields" })).toBeInTheDocument();
   });
 });

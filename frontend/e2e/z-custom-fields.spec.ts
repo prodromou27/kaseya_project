@@ -28,7 +28,7 @@ test("a super admin enables PatchRing, an engineer prepares a pasted list and an
   await page.getByRole("row", { name: /fixture/i }).getByRole("button", { name: "Edit" }).first().click();
   await page.getByLabel("Allow confirmed custom field assignments for this integration").check();
   await page.getByRole("button", { name: "Save" }).click();
-  await openNav(page, "Custom fields");
+  await openNav(page, "Rings");
   await page.getByRole("tab", { name: "Field overview" }).click();
   await page.getByRole("button", { name: "Read fields from VSA X" }).click();
   const fields = page.getByRole("table", { name: "Custom fields in VSA X" });
@@ -42,7 +42,7 @@ test("a super admin enables PatchRing, an engineer prepares a pasted list and an
 
   await login(page, "demo.engineer.a@demo.invalid");
   await selectDemoA(page);
-  await openNav(page, "Custom fields");
+  await openNav(page, "Rings");
   await page.getByRole("tab", { name: "Import list" }).click();
   await page.getByLabel(/Workstations \(one per line/).fill("DEMOA-WS001\nDEMOA-WS005\nDEMOA-SRV007\nNO-SUCH-PC");
   await page.getByRole("combobox", { name: "Custom field", exact: true }).selectOption({ label: "PatchRing (Text)" });
@@ -64,7 +64,7 @@ test("a super admin enables PatchRing, an engineer prepares a pasted list and an
 
   await login(page, "demo.admin.a@demo.invalid");
   await selectDemoA(page);
-  await openNav(page, "Custom fields");
+  await openNav(page, "Rings");
   // The prepared job is waiting at the top of the page: open it, press Approve, then Apply.
   const waiting = page.getByRole("region", { name: "Waiting for you to apply" });
   await waiting.getByRole("listitem").filter({ hasText: value }).getByRole("button", { name: "Review and apply" }).click();

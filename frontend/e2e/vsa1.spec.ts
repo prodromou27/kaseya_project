@@ -15,7 +15,7 @@ async function login(page: Page, email: string) {
 
 test("engineer browses org > site > group and the group's reported network", async ({ page }) => {
   await login(page, "demo.engineer.a@demo.invalid");
-  await openNav(page, "Groups & network");
+  await openNav(page, "Sites & groups");
   await page.getByRole("tab", { name: "Hierarchy", exact: true }).click();
   const orgs = page.getByRole("table", { name: "Organisations, sites and groups" });
   await expect(orgs).toBeVisible();

@@ -135,13 +135,11 @@ describe("dashboard", () => {
     routes();
     renderApp("/");
     const nav = await screen.findByRole("navigation", { name: "Main" });
-    for (const label of ["Dashboard", "Devices", "Device health", "Windows updates", "Software", "Reports"]) {
+    for (const label of ["Dashboards", "Patching", "Devices", "Sites & groups", "Reports", "Group moves", "Rings"]) {
       expect(within(nav).getByRole("link", { name: label })).toBeInTheDocument();
     }
-    expect(within(nav).getByRole("link", { name: "Patch policies" })).toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Settings" })).not.toBeInTheDocument(); // not a super admin
-    await userEvent.type(within(nav).getByLabelText("Find a page"), "onboarding");
-    expect(within(nav).getByRole("link", { name: "Onboarding check" })).toBeInTheDocument();
-    expect(within(nav).queryByRole("link", { name: "Devices" })).not.toBeInTheDocument();
+    await userEvent.type(within(nav).getByRole("combobox", { name: "Search everything" }), "onboarding");
+    expect(within(screen.getByRole("listbox", { name: "Search results" })).getByRole("option", { name: /Onboarding check/ })).toBeInTheDocument();
   });
 });
