@@ -11877,6 +11877,14 @@ components:
           type: integer
           maximum: 168
           minimum: 1
+        times:
+          type: array
+          items:
+            type: string
+          maxItems: 12
+        time_zone:
+          type: string
+          readOnly: true
         enabled:
           type: boolean
         next_run_at:
@@ -13214,6 +13222,14 @@ components:
           type: integer
           maximum: 168
           minimum: 1
+        times:
+          type: array
+          items:
+            type: string
+          maxItems: 12
+        time_zone:
+          type: string
+          readOnly: true
         enabled:
           type: boolean
         next_run_at:
@@ -13238,6 +13254,7 @@ components:
       - last_run_at
       - mapping
       - next_run_at
+      - time_zone
     TriggerEnum:
       enum:
       - manual

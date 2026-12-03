@@ -315,6 +315,11 @@ class SyncSchedule(models.Model):
     interval_hours = models.PositiveSmallIntegerField(
         default=24, validators=[MinValueValidator(1), MaxValueValidator(168)]
     )
+    times = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="DSF-02: daily local times (HH:MM, portal time zone). Empty = every interval_hours instead.",
+    )
     enabled = models.BooleanField(default=True)
     next_run_at = models.DateTimeField()
     last_run_at = models.DateTimeField(null=True, blank=True)

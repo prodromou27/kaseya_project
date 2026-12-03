@@ -1,5 +1,11 @@
 # Changelog
 
+## DSF-02 - 2026-12-03 - Syncs at fixed times of day
+
+- Sync schedules run at **fixed local times**, by default **06:00, 13:00 and 19:00** (portal time zone, `PORTAL_TIME_ZONE`, default `Asia/Nicosia`; daylight saving is followed). **Run now** / **Sync now** still sync at once.
+- Settings → Sync schedules shows *Daily at …* per schedule; **Edit** sets up to six times, or every 1–168 hours, or turns the schedule off. New and newly approved schedules start with the default times.
+- Database: migration `integrations 0020_sync_schedule_times` gives every existing schedule the default times. API: `times` (list of `HH:MM`) and read-only `time_zone` on `/sync-schedules/`. Saving is audited with the times.
+
 ## DSF-01 - 2026-12-03 - Every sync reads all due devices (hourly allowance per VSA X endpoint)
 
 - The per-device detail limits (Windows update details, applied policies, notifications, custom fields) are now **per hour per VSA X endpoint**, shared by every sync of the integration, instead of per sync. A sync followed by **Sync now** within the hour shares one allowance.

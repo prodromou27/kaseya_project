@@ -21,6 +21,7 @@ from apps.accounts.permissions import IsSystemAdmin
 from apps.accounts.roles import Cap
 from apps.audit.services import record_event
 
+from . import schedule_times
 from .models import ConnectorHost, IntegrationInstance, SyncQuarantine, SyncSchedule
 from .providers import PROVIDERS, validate_fields
 from .secrets import (
@@ -667,6 +668,8 @@ class SyncScheduleSerializer(serializers.ModelSerializer):
     customer = serializers.SerializerMethodField()
     integration = serializers.CharField(source="mapping.integration_instance.name", read_only=True)
     external_org_id = serializers.CharField(source="mapping.external_org_id", read_only=True)
+    times = serializers.ListField(child=serializers.CharField(), required=False, max_length=12)
+    time_zone = serializers.SerializerMethodField()
 
     class Meta:
         model = SyncSchedule
@@ -677,6 +680,8 @@ class SyncScheduleSerializer(serializers.ModelSerializer):
             "integration",
             "external_org_id",
             "interval_hours",
+            "times",
+            "time_zone",
             "enabled",
             "next_run_at",
             "last_run_at",
@@ -694,6 +699,18 @@ class SyncScheduleSerializer(serializers.ModelSerializer):
 
     def get_customer(self, obj: SyncSchedule) -> dict[str, str]:
         return {"id": str(obj.mapping.customer_id), "code": obj.mapping.customer.code}
+
+    def get_time_zone(self, obj: SyncSchedule) -> str:
+        return settings.PORTAL_TIME_ZONE
+
+    def validate_times(self, value: list[str]) -> list[str]:
+        """DSF-02: 1-6 HH:MM local times, or an empty list to sync every ``interval_hours`` instead."""
+        if not value:
+            return []
+        try:
+            return schedule_times.validate(value)
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages) from exc
 
     def validate_mapping(self, value: Any) -> Any:
         if self.instance is not None and value.pk != self.instance.mapping_id:
@@ -729,13 +746,17 @@ class SyncScheduleViewSet(
             target_type="sync_schedule",
             target_id=str(s.id),
             request=self.request,
-            metadata={"interval_hours": s.interval_hours},
+            metadata={"interval_hours": s.interval_hours, "times": s.times},
         )
 
     def perform_update(self, serializer: SyncScheduleSerializer) -> None:
-        old_interval = serializer.instance.interval_hours
+        old_interval, old_times = serializer.instance.interval_hours, list(serializer.instance.times)
         s = serializer.save()
-        if s.interval_hours != old_interval:
+        if s.times and s.times != old_times:
+            # DSF-02: the next run is the next of the new local times.
+            s.next_run_at = schedule_times.next_slot(s.times, timezone.now())
+            s.save(update_fields=["next_run_at"])
+        elif not s.times and (s.interval_hours != old_interval or old_times):
             # The next run follows the new interval: counted from the last run, never in the past.
             now = timezone.now()
             nxt = (s.last_run_at or now) + timedelta(hours=s.interval_hours)
@@ -749,7 +770,7 @@ class SyncScheduleViewSet(
             target_type="sync_schedule",
             target_id=str(s.id),
             request=self.request,
-            metadata={"interval_hours": s.interval_hours, "enabled": s.enabled},
+            metadata={"interval_hours": s.interval_hours, "times": s.times, "enabled": s.enabled},
         )
 
     @extend_schema(request=None, responses=SyncScheduleSerializer)

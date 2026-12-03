@@ -6,6 +6,7 @@ The internal group-move workflow adds `customer.group_move.propose` (engineer/ad
 
 GMP-01 adds the additive migration `inventory 0020_placement_rules` (placement rule and mapping tables); run `migrate` with the release. Rolling back the application leaves the tables unused.
 GMP-02 adds `inventory 0021_placement_pairs` (adds a text column that is blank by default; additive). Proposals only cover devices whose custom fields were read.
+DSF-02 adds `integrations 0020_sync_schedule_times`: every existing sync schedule gets the daily times 06:00, 13:00 and 19:00 in the portal time zone (`PORTAL_TIME_ZONE` in `.env.prod`, default `Asia/Nicosia`; storage stays UTC). Its current next run is kept, then the times apply. Change or clear the times under Settings → Sync schedules (an empty list returns to the hourly interval). Rollback: the old code ignores the column and keeps the interval.
 DSF-01 adds `integrations 0019_hourly_detail_allowance`: the four per-device limits on an integration are now **per hour per VSA X endpoint**, shared by all syncs (scheduled and Sync now). The migration raises every existing limit between 1 and 2,999 to 3,000, so the next sync reads every due device; 0 stays off. Lower a limit only if other tools share the API token. Rollback: the old code reads the same columns as per-sync caps of 3,000, which is still within VSA X's documented 3,600/hour.
 
 Apply additive inventory migrations `0009_group_move_proposals` and `0010_guard_group_moves` with the API/worker release. The preferred application rollback retains these tables to preserve proposal/audit history. Review [deployment and rollback](CODEX_DEPLOYMENT_AND_ROLLBACK.md), [security gates](CODEX_SECURITY_REVIEW.md) and [actual verification](CODEX_VERIFICATION.md) before an approved staging rollout.
@@ -209,7 +210,7 @@ Weekly: failed sync review, quarantine mappings, stale dataset queue. Monthly: r
     enter the VSA X address and a read-only API token ID and secret, then tick the organisations to bring in, each as
     a new customer or into an existing one. The portal allows the host, stores the token encrypted, tests the
     connection, approves the mappings, enables the integration and starts the first sync. Approved mappings sync
-    daily (`SYNC_DEFAULT_INTERVAL_HOURS`); change the interval under Settings → Sync schedules (**Edit**: every 1–168 hours, or turn it off; the next run is then counted from the last one). **Run now** makes a schedule due at once; the worker starts it within a minute.
+    daily at 06:00, 13:00 and 19:00 portal time (DSF-02; `PORTAL_TIME_ZONE`, default `Asia/Nicosia`); change this under Settings → Sync schedules (**Edit**: up to six daily times, or every 1–168 hours, or turn it off). **Run now** makes a schedule due at once; the worker starts it within a minute.
 22. **One administrator:** by default an administrator may approve their own catalog, lifecycle, threshold, subnet,
     baseline and custom-field changes (audited). Set `REQUIRE_SECOND_APPROVER=true` in `.env.prod` to require a
     second administrator.

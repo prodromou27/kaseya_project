@@ -146,6 +146,7 @@ def dispatch_due_report_schedules(now: datetime | None = None) -> int:
 
 def dispatch_due_sync_schedules(now: datetime | None = None) -> int:
     from apps.integrations.models import SyncRun, SyncSchedule
+    from apps.integrations.schedule_times import next_slot
     from apps.integrations.sync import SyncRefused, request_sync
 
     now = now or timezone.now()
@@ -156,8 +157,11 @@ def dispatch_due_sync_schedules(now: datetime | None = None) -> int:
             if locked is None or locked.next_run_at > now:
                 continue
             slot = locked.next_run_at
-            nxt = slot + timedelta(hours=locked.interval_hours)
-            locked.next_run_at = nxt if nxt > now else now + timedelta(hours=locked.interval_hours)
+            if locked.times:  # DSF-02: fixed local times
+                locked.next_run_at = next_slot(locked.times, now)
+            else:
+                nxt = slot + timedelta(hours=locked.interval_hours)
+                locked.next_run_at = nxt if nxt > now else now + timedelta(hours=locked.interval_hours)
             locked.last_run_at = slot
             locked.save(update_fields=["next_run_at", "last_run_at"])
         try:

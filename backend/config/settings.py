@@ -266,6 +266,9 @@ CELERY_BEAT_SCHEDULE["dispatch-group-move-batches"] = {
 SYNC_MAX_DROP_RATIO = float(env_str("SYNC_MAX_DROP_RATIO", "0.5"))
 # Approving a source mapping creates a sync schedule with this interval (editable under Admin -> Sync schedules).
 SYNC_DEFAULT_INTERVAL_HOURS = env_int("SYNC_DEFAULT_INTERVAL_HOURS", 24)
+# DSF-02: scheduled syncs run at these local times (portal time zone); TIME_ZONE stays UTC for storage.
+PORTAL_TIME_ZONE = env_str("PORTAL_TIME_ZONE", "Asia/Nicosia")
+DEFAULT_SYNC_TIMES = ["06:00", "13:00", "19:00"]
 # A run still queued (never started) after this long is re-sent to the worker on the next request or schedule tick.
 SYNC_REQUEUE_AFTER_MINUTES = env_int("SYNC_REQUEUE_AFTER_MINUTES", 10)
 DATA_STALE_AFTER_HOURS = env_int("DATA_STALE_AFTER_HOURS", 26)

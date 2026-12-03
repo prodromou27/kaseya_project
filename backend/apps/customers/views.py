@@ -307,6 +307,7 @@ def ensure_sync_schedule(mapping: CustomerSourceMapping) -> None:
         mapping=mapping,
         defaults={
             "interval_hours": settings.SYNC_DEFAULT_INTERVAL_HOURS,
+            "times": list(settings.DEFAULT_SYNC_TIMES),
             "next_run_at": timezone.now(),
             "enabled": True,
         },

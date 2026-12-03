@@ -44,7 +44,8 @@ With a customer selected, the dashboard reads top to bottom:
 
 1. **Header**: the customer, your role, **Customer details** and **Monthly scorecard (PDF)**.
 2. **Data freshness**: one line when the data is up to date; the full sources panel (with the reason) when a sync
-   failed, paused or the data is out of date. **Sync now** is here.
+   failed, paused or the data is out of date. **Sync now** is here. Syncs also run by themselves three times a day
+   (06:00, 13:00 and 19:00 portal time, unless an administrator changed the times).
 3. **Six figures**: devices, offline/stale, disk critical, antivirus issues, critical updates, outdated software. "!"
    means review, "✓" means fine; the bar shows the share of devices. Click a figure to open the filtered list.
 4. **Patching, Compliance, Servers, Network**: each number links to its list; **Open →** opens the page.
