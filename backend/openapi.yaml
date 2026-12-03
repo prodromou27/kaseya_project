@@ -7713,6 +7713,52 @@ paths:
               schema:
                 $ref: '#/components/schemas/SyncSchedule'
           description: ''
+  /api/v1/system/smtp/:
+    get:
+      operationId: system_smtp_retrieve
+      tags:
+      - system
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmtpSettings'
+          description: ''
+    patch:
+      operationId: system_smtp_partial_update
+      tags:
+      - system
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSmtpSettings'
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmtpSettings'
+          description: ''
+  /api/v1/system/smtp/test/:
+    post:
+      operationId: system_smtp_test_create
+      tags:
+      - system
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmtpTestResult'
+          description: ''
   /api/v1/system/status/:
     get:
       operationId: system_status_retrieve
@@ -11850,6 +11896,49 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedSmtpSettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        host:
+          type: string
+          maxLength: 253
+        port:
+          type: integer
+          maximum: 65535
+          minimum: 1
+        security:
+          $ref: '#/components/schemas/SecurityEnum'
+        username:
+          type: string
+          maxLength: 254
+        from_address:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 512
+        clear_password:
+          type: boolean
+          writeOnly: true
+          default: false
+        has_password:
+          type: boolean
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_by:
+          type: string
+          nullable: true
+          readOnly: true
     PatchedSubscription:
       type: object
       properties:
@@ -12942,6 +13031,14 @@ components:
           maxItems: 5000
       required:
       - moves
+    SecurityEnum:
+      enum:
+      - starttls
+      - ssl
+      type: string
+      description: |-
+        * `starttls` - STARTTLS
+        * `ssl` - SSL/TLS
     SeverityEnum:
       enum:
       - low
@@ -12952,6 +13049,60 @@ components:
         * `low` - Low
         * `medium` - Medium
         * `high` - High
+    SmtpSettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        host:
+          type: string
+          maxLength: 253
+        port:
+          type: integer
+          maximum: 65535
+          minimum: 1
+        security:
+          $ref: '#/components/schemas/SecurityEnum'
+        username:
+          type: string
+          maxLength: 254
+        from_address:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 512
+        clear_password:
+          type: boolean
+          writeOnly: true
+          default: false
+        has_password:
+          type: boolean
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_by:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - has_password
+      - updated_at
+      - updated_by
+    SmtpTestResult:
+      type: object
+      properties:
+        sent:
+          type: boolean
+      required:
+      - sent
     SoftwareStatusEnum:
       enum:
       - collected

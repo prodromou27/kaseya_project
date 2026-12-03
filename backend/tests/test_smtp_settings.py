@@ -1,0 +1,150 @@
+"""DSF-05: SMTP settings (portal settings). TLS required, password encrypted and write-only, audited test send.
+
+Uses a stub connection: no real mail server is contacted.
+"""
+
+from __future__ import annotations
+
+import json
+import smtplib
+
+import pytest
+from cryptography.fernet import Fernet
+
+from apps.audit.models import AuditEvent
+from apps.core import email
+from apps.core.models import SmtpSettings
+from apps.integrations.secrets import decrypt_secret
+
+pytestmark = pytest.mark.django_db
+
+URL = "/api/v1/system/smtp/"
+PASSWORD = "S3cret-relay-pass!"
+VALID = {
+    "enabled": True,
+    "host": "smtp.example.test",
+    "port": 587,
+    "security": "starttls",
+    "username": "portal@example.test",
+    "password": PASSWORD,
+    "from_address": "portal@example.test",
+}
+
+
+@pytest.fixture(autouse=True)
+def key(settings):
+    settings.CONNECTOR_ENCRYPTION_KEY = Fernet.generate_key().decode()
+
+
+class StubConnection:
+    sent: list = []
+    kwargs: dict = {}
+    fail: Exception | None = None
+
+    def __init__(self, **kwargs):
+        StubConnection.kwargs = kwargs
+
+    def send_messages(self, messages):
+        if StubConnection.fail:
+            raise StubConnection.fail
+        StubConnection.sent.extend(messages)
+        return len(messages)
+
+
+@pytest.fixture
+def stub(monkeypatch):
+    StubConnection.sent, StubConnection.kwargs, StubConnection.fail = [], {}, None
+    monkeypatch.setattr(email, "_connection", lambda **kw: StubConnection(**kw))
+    return StubConnection
+
+
+def test_only_super_admin_reads_and_saves(world):
+    for user in (world.admin_a, world.engineer_a, world.viewer_a):
+        assert world.client(user).get(URL).status_code == 403
+        assert world.client(user).patch(URL, VALID, format="json").status_code == 403
+    assert world.client(None).get(URL).status_code in (401, 403)
+    assert world.client(world.super_admin).get(URL).status_code == 200
+
+
+def test_save_encrypts_password_and_never_returns_it(world):
+    sa = world.client(world.super_admin)
+    resp = sa.patch(URL, VALID, format="json")
+    assert resp.status_code == 200, resp.content
+    body = resp.json()
+    assert "password" not in body and body["has_password"] is True
+    assert PASSWORD not in resp.content.decode()
+    row = SmtpSettings.objects.get(pk=1)
+    assert row.password_ciphertext and PASSWORD not in row.password_ciphertext
+    assert decrypt_secret("smtp", row.password_ciphertext) == PASSWORD
+    got = sa.get(URL)
+    assert PASSWORD not in got.content.decode() and got.json()["host"] == "smtp.example.test"
+
+
+def test_blank_password_keeps_the_stored_one(world):
+    sa = world.client(world.super_admin)
+    sa.patch(URL, VALID, format="json")
+    resp = sa.patch(URL, {"host": "relay.example.test", "password": ""}, format="json")
+    assert resp.status_code == 200 and resp.json()["has_password"] is True
+    row = SmtpSettings.objects.get(pk=1)
+    assert row.host == "relay.example.test" and decrypt_secret("smtp", row.password_ciphertext) == PASSWORD
+    resp = sa.patch(URL, {"clear_password": True}, format="json")
+    assert resp.json()["has_password"] is False
+
+
+def test_security_must_be_tls(world):
+    sa = world.client(world.super_admin)
+    assert sa.patch(URL, {**VALID, "security": "none"}, format="json").status_code == 400
+    assert sa.patch(URL, {**VALID, "port": 0}, format="json").status_code == 400
+    assert sa.patch(URL, {**VALID, "from_address": "not-an-email"}, format="json").status_code == 400
+
+
+def test_enabling_needs_host_and_from(world):
+    sa = world.client(world.super_admin)
+    assert sa.patch(URL, {"enabled": True}, format="json").status_code == 400
+
+
+def test_audit_metadata_never_contains_password(world):
+    world.client(world.super_admin).patch(URL, VALID, format="json")
+    ev = AuditEvent.objects.get(action="system.smtp_saved")
+    assert PASSWORD not in json.dumps(ev.metadata)
+    assert "password" in ev.metadata["changed"]  # the fact it changed, never the value
+
+
+def test_send_test_uses_tls_and_reports_success(world, stub):
+    sa = world.client(world.super_admin)
+    sa.patch(URL, VALID, format="json")
+    resp = sa.post(f"{URL}test/")
+    assert resp.status_code == 200 and resp.json() == {"sent": True}
+    assert stub.kwargs["use_tls"] is True and stub.kwargs["use_ssl"] is False
+    assert stub.kwargs["password"] == PASSWORD and stub.kwargs["timeout"] == 15
+    assert stub.sent[0].to == [world.super_admin.email]
+    assert AuditEvent.objects.filter(action="system.smtp_tested", outcome="success").exists()
+
+
+def test_ssl_mode(world, stub):
+    sa = world.client(world.super_admin)
+    sa.patch(URL, {**VALID, "security": "ssl", "port": 465}, format="json")
+    assert sa.post(f"{URL}test/").status_code == 200
+    assert stub.kwargs["use_ssl"] is True and stub.kwargs["use_tls"] is False
+
+
+def test_send_test_reports_failure_without_secrets(world, stub):
+    sa = world.client(world.super_admin)
+    sa.patch(URL, VALID, format="json")
+    stub.fail = smtplib.SMTPAuthenticationError(535, f"bad credentials for {PASSWORD}".encode())
+    resp = sa.post(f"{URL}test/")
+    assert resp.status_code == 400
+    text = resp.content.decode()
+    assert PASSWORD not in text and "Traceback" not in text and "SMTPAuthenticationError" in text
+    ev = AuditEvent.objects.get(action="system.smtp_tested")
+    assert ev.outcome == "failure" and PASSWORD not in json.dumps(ev.metadata)
+
+
+def test_send_test_when_not_configured(world, stub):
+    resp = world.client(world.super_admin).post(f"{URL}test/")
+    assert resp.status_code == 400 and not stub.sent
+
+
+def test_send_portal_email_refuses_when_disabled(world):
+    with pytest.raises(email.EmailNotConfigured):
+        email.send_portal_email(["a@example.test"], "s", "b")

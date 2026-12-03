@@ -1,5 +1,11 @@
 # Changelog
 
+## DSF-05 - 2026-12-03 - SMTP settings (backend)
+
+- New super-admin API `GET`/`PATCH /api/v1/system/smtp/` and `POST /api/v1/system/smtp/test/`: server, port, STARTTLS or SSL/TLS (required; certificates verified), username, write-only password, From address, on/off. The password is Fernet-encrypted (`CONNECTOR_ENCRYPTION_KEY`), bound to its purpose, never returned (`has_password` instead) and never audited; an empty password keeps the stored one, `clear_password` removes it.
+- The test sends *Odyssey VSA test email* to the signed-in administrator's own address; a failure returns only the error type and server code. Both actions are audited.
+- `send_portal_email()` is the helper later status updates will use. Database: migration `core 0001_smtp_settings` (additive). Tested with a stub mail connection only.
+
 ## DSF-04 - 2026-12-03 - Coverage shown on pages and in Administration
 
 - **Patch policies** (all tabs) and **Group moves → by custom fields** show one amber line when their data was not read for every device: *Patch policies read for 940 of 961 devices · 18 not read yet · 3 failed*, with **Sync now** for users who may sync. It disappears when the data is complete. It replaces the old custom-field banner, whose "about N more syncs" was no longer true.

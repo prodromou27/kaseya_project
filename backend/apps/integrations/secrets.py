@@ -75,6 +75,26 @@ def storage_available() -> bool:
     return True
 
 
+def encrypt_secret(purpose: str, value: str) -> str:
+    """DSF-05: encrypt one portal secret (e.g. the SMTP password). The plaintext is bound to ``purpose`` so a
+    ciphertext copied into another setting does not decrypt there."""
+    plaintext = json.dumps({"v": 1, "purpose": purpose, "value": value}, separators=(",", ":"))
+    return _cipher().encrypt(plaintext.encode()).decode()
+
+
+def decrypt_secret(purpose: str, ciphertext: str) -> str:
+    try:
+        plaintext = _cipher().decrypt(ciphertext.encode()).decode()
+    except CredentialStorageUnavailable as exc:
+        raise CredentialUnavailable(str(exc)) from exc
+    except InvalidToken as exc:
+        raise CredentialUnavailable("The stored secret cannot be decrypted with the current key.") from exc
+    data = json.loads(plaintext)
+    if not isinstance(data, dict) or data.get("purpose") != purpose or not isinstance(data.get("value"), str):
+        raise CredentialUnavailable("The stored secret does not belong to this setting.")
+    return data["value"]
+
+
 def encrypt_fields(instance: IntegrationInstance, fields: dict[str, str]) -> str:
     """Encrypt ALL credential fields of an integration as one blob (secret and non-secret alike).
 
