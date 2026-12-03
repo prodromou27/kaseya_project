@@ -117,8 +117,8 @@ export function DataTable<T>({
                 </th> : null}
                 {group.headers.map((header) => (
                   <th key={header.id} scope="col" className="px-4 py-2.5 align-bottom font-semibold" aria-sort={sortableColumns[header.column.id] && sorting.replace(/^-/, "") === sortableColumns[header.column.id] ? (sorting.startsWith("-") ? "descending" : "ascending") : undefined}>
-                    {header.isPlaceholder ? null : sortableColumns[header.column.id] && onSort ? <button type="button" className="inline-flex items-center gap-2 text-left hover:text-sky-800" onClick={() => onSort(sortableColumns[header.column.id] ?? header.column.id)}>
-                      {flexRender(header.column.columnDef.header, header.getContext())}<span aria-hidden="true">{sorting.replace(/^-/, "") === sortableColumns[header.column.id] ? sorting.startsWith("-") ? "↓" : "↑" : "↕"}</span>
+                    {header.isPlaceholder ? null : sortableColumns[header.column.id] && onSort ? <button type="button" className="inline-flex items-center gap-1.5 text-left font-semibold uppercase tracking-wide hover:text-sky-800" onClick={() => onSort(sortableColumns[header.column.id] ?? header.column.id)}>
+                      {flexRender(header.column.columnDef.header, header.getContext())}<span aria-hidden="true" className={sorting.replace(/^-/, "") === sortableColumns[header.column.id] ? "text-sky-700" : "text-slate-300"}>{sorting.replace(/^-/, "") === sortableColumns[header.column.id] ? sorting.startsWith("-") ? "↓" : "↑" : "↕"}</span>
                     </button> : flexRender(header.column.columnDef.header, header.getContext())}
                   </th>
                 ))}

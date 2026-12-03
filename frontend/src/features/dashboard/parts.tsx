@@ -29,9 +29,9 @@ export function Panel({ title, action, children, className = "" }: { title: stri
 }
 
 /** Share of a whole as a thin bar; decorative, because the number next to it carries the meaning. */
-export function ShareBar({ value, of, tone = "warn", percent = true }: { value: number | null; of: number | null; tone?: "warn" | "good" | "neutral"; percent?: boolean }) {
+export function ShareBar({ value, of, tone = "warn", percent = true }: { value: number | null; of: number | null; tone?: "bad" | "warn" | "good" | "neutral"; percent?: boolean }) {
   const pct = value === null || !of ? null : Math.min(100, Math.round((100 * value) / of));
-  const fill = tone === "good" ? "bg-emerald-500" : tone === "neutral" ? "bg-slate-400" : "bg-amber-500";
+  const fill = tone === "good" ? "bg-emerald-500" : tone === "neutral" ? "bg-slate-400" : tone === "bad" ? "bg-red-500" : "bg-amber-500";
   return (
     <span className="flex items-center gap-2">
       <span aria-hidden="true" className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">

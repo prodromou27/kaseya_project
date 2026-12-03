@@ -1,5 +1,13 @@
 # Changelog
 
+## UX-12 - 2026-12-03 - App review, pass 1: charts, dashboard, menu, tables
+
+- **Charts** (Dashboard history, Device health over time, Patch failures) are drawn at their real width: text stays readable on a phone, the plot fills the card, the axis rounds just above the largest value (130 devices -> 0-160, not 0-200), the bottom axis shows up to six dates (*24 Nov*), and the hover readout follows the cursor. End-of-line labels are shown only where there is room; the legend and *Show table* are always there.
+- **Dashboard tiles** are coloured by how serious they are: red when a quarter of the devices or more are affected, amber below that, green at zero. Before, every non-zero tile was amber. Long titles wrap instead of being cut (*Outdated software*).
+- **Patch policies -> Policy status**: the verdict, configuration and reasons ("Why") sit under the policy name, so rows are short and the reasons read as sentences. The verdict totals are coloured.
+- **Tables**: sortable column headers look like the others (same capitals); the sort arrow is grey until the column is sorted.
+- **Menu**: regrouped into *Overview*, *Devices & inventory*, *Patching & software*, *Changes in VSA X* and *Administration*, and every group is open by default (a group you fold stays folded). The customer selector is wider so long names are not cut.
+
 ## APR-01 - 2026-12-03 - Approve before pushing ring or group changes
 
 - **Custom fields (Rings by name, Device assignments, Placeholder)** and **Group moves (Move a list, Match by name)**: nothing is sent to VSA X until an administrator presses **Approve**. Approve then offers three choices: **Apply** (send the change now through the API), **Download python script** (a stand-alone script with exactly the devices to change, to run from a workstation the firewall allows; nothing is sent from the portal) or **Discard** (custom field job cancelled; group move list cleared). This replaces the *I confirm* tick box and the *Apply changes* / *Move N devices* buttons.

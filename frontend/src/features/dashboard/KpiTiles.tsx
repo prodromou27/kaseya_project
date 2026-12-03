@@ -24,12 +24,30 @@ const ICONS = {
   software: svg(<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><path d="M17.5 14v7M14 17.5h7" /></>),
 };
 
+/**
+ * How serious a check is: none affected = good; a quarter of the devices or more = bad (red); anything else = warn
+ * (amber). Only the tiles that matter stand out, instead of every tile with a non-zero figure turning amber.
+ */
+export function tileLevel(value: number | null, of: number | null | undefined): "good" | "warn" | "bad" | "none" {
+  if (value === null) return "none";
+  if (value === 0) return "good";
+  return of && value / of >= 0.25 ? "bad" : "warn";
+}
+
+const LEVEL = {
+  bad: { border: "border-red-200", icon: "bg-red-50 text-red-700", value: "text-red-700", badge: "bg-red-100 text-red-800" },
+  warn: { border: "border-amber-200", icon: "bg-amber-50 text-amber-700", value: "text-amber-800", badge: "bg-amber-100 text-amber-800" },
+  good: { border: "border-slate-200", icon: "bg-emerald-50 text-emerald-700", value: "text-slate-900", badge: "bg-emerald-100 text-emerald-800" },
+  none: { border: "border-slate-200", icon: "bg-sky-50 text-sky-700", value: "text-slate-900", badge: "" },
+} as const;
+
 /** A shape as well as a colour: "!" needs review, "✓" is fine; the words are for screen readers and the tooltip. */
 function TileStatus({ tile, empty }: { tile: Tile; empty: boolean }) {
   if (!tile.check || tile.value === null || empty) return null;
   const review = tile.value > 0;
+  const level = tileLevel(tile.value, tile.of);
   return (
-    <span title={review ? "Needs review" : "OK"} className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${review ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
+    <span title={review ? "Needs review" : "OK"} className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${LEVEL[level].badge}`}>
       <span aria-hidden="true">{review ? "!" : "✓"}</span><span className="sr-only">{review ? "Needs review" : "OK"}</span>
     </span>
   );
@@ -37,22 +55,23 @@ function TileStatus({ tile, empty }: { tile: Tile; empty: boolean }) {
 
 /** Compact figure: label and state, the number, what it counts, and its share of the devices. */
 function TileCard({ tile, empty = false }: { tile: Tile; empty?: boolean }) {
-  const attention = tile.check && (tile.value ?? 0) > 0;
+  const level = tile.check && !empty ? tileLevel(tile.value, tile.of) : "none";
+  const style = LEVEL[level];
   return (
     <Link
       to={tile.to}
-      className={`flex min-w-0 flex-col gap-0.5 rounded-xl border bg-white px-3 py-2.5 shadow-card transition-colors duration-150 hover:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-500 ${attention ? "border-amber-200" : "border-slate-200"}`}
+      className={`flex min-w-0 flex-col gap-0.5 rounded-xl border bg-white px-3 py-2.5 shadow-card transition-colors duration-150 hover:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-500 ${style.border}`}
     >
       <span className="flex items-start justify-between gap-2 text-xs font-medium leading-4 text-slate-700">
         <span className="flex min-w-0 items-center gap-2">
-          <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${attention ? "bg-amber-50 text-amber-700" : "bg-sky-50 text-sky-700"}`}>{tile.icon}</span>
-          <span className="truncate" title={tile.label}>{tile.label}</span>
+          <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${style.icon}`}>{tile.icon}</span>
+          <span className="line-clamp-2">{tile.label}</span>
         </span>
         <TileStatus tile={tile} empty={empty} />
       </span>
-      <span className={`text-2xl font-semibold tabular-nums tracking-tight ${attention ? "text-amber-800" : "text-slate-900"}`}>{tile.value ?? "—"}</span>
-      <span className="truncate text-xs text-slate-500" title={tile.sub}>{tile.sub}</span>
-      {tile.of !== undefined ? <span className="mt-1"><ShareBar value={tile.value} of={tile.of} tone={attention ? "warn" : "good"} /></span> : null}
+      <span className={`text-2xl font-semibold tabular-nums tracking-tight ${style.value}`}>{tile.value ?? "—"}</span>
+      <span className="text-xs leading-4 text-slate-500">{tile.sub}</span>
+      {tile.of !== undefined ? <span className="mt-auto pt-1"><ShareBar value={tile.value} of={tile.of} tone={level === "bad" ? "bad" : level === "warn" ? "warn" : "good"} /></span> : null}
     </Link>
   );
 }

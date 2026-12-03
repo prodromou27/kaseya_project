@@ -70,8 +70,8 @@ describe("customer health on the dashboard", () => {
 });
 
 describe("main menu", () => {
-  it("shows daily work, folds the rest, opens the current page's group and finds any page", async () => {
-    window.localStorage.removeItem("okp.navOpen");
+  it("opens every group by default, remembers a folded group, keeps the current page's group open and finds any page", async () => {
+    window.localStorage.setItem("okp.navClosed", JSON.stringify(["Changes in VSA X", "Patching & software"]));
     mockFetch({
       "GET /api/v1/auth/me/": { body: makeMe() },
       "GET /api/v1/customers/": { body: page([customerA]) },
@@ -79,11 +79,11 @@ describe("main menu", () => {
     renderApp("/windows-updates");
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Devices" })).toBeVisible();
-    expect(within(nav).getByRole("link", { name: "Custom fields" })).toBeVisible();
+    expect(within(nav).getByRole("group", { name: "Devices & inventory" })).toHaveAttribute("open"); // open by default
     expect(within(nav).getByRole("group", { name: "Patching & software" })).toHaveAttribute("open"); // current page
-    expect(within(nav).getByRole("group", { name: "Inventory & network" })).not.toHaveAttribute("open");
-    await userEvent.type(within(nav).getByLabelText("Find a page"), "clean");
-    expect(within(nav).getByRole("group", { name: "Inventory & network" })).toHaveAttribute("open");
-    expect(within(nav).getByRole("link", { name: "Cleanup" })).toBeInTheDocument();
+    expect(within(nav).getByRole("group", { name: "Changes in VSA X" })).not.toHaveAttribute("open"); // folded by the user
+    await userEvent.type(within(nav).getByLabelText("Find a page"), "custom");
+    expect(within(nav).getByRole("group", { name: "Changes in VSA X" })).toHaveAttribute("open");
+    expect(within(nav).getByRole("link", { name: "Custom fields" })).toBeInTheDocument();
   });
 });

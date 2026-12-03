@@ -33,31 +33,32 @@ const I = {
 };
 
 /**
- * Daily work first and always visible; everything else in folded groups (the group with the current page opens by
- * itself, and "Find a page" searches all of them). Every page keeps its URL.
+ * Grouped by what people look at: an overview, the devices, patching and software, the changes the portal makes in
+ * VSA X, and administration. Every group is open by default (a group someone folds stays folded in that browser), and
+ * "Find a page" searches all of them. Every page keeps its URL.
  */
 export const NAV_GROUPS: { label: string; items: NavItem[]; folded?: boolean }[] = [
-  { label: "Daily work", items: [
-    { to: "/", label: "Dashboard", icon: I.home }, { to: "/assets", label: "Devices", icon: I.devices },
-    { to: "/device-health", label: "Device health", icon: I.health }, { to: "/reports", label: "Reports", icon: I.reports },
+  { label: "Overview", items: [
+    { to: "/", label: "Dashboard", icon: I.home }, { to: "/all-customers", label: "All customers", icon: I.building },
+    { to: "/reports", label: "Reports", icon: I.reports },
   ] },
-  { label: "Changes in VSA X", items: [
-    { to: "/custom-fields", label: "Custom fields", icon: I.fields }, { to: "/group-moves", label: "Group moves", icon: I.move },
-  ] },
-  { label: "Patching & software", folded: true, items: [
-    { to: "/windows-updates", label: "Windows updates", icon: I.updates }, { to: "/software", label: "Software", icon: I.software },
-    { to: "/patch-policies", label: "Patch policies", icon: I.policy },
-    { to: "/device-scopes", label: "Device scopes", icon: I.devices }, { to: "/servers", label: "Servers & owners", icon: I.server },
-    { to: "/lifecycle", label: "Lifecycle", icon: I.lifecycle }, { to: "/compliance", label: "Compliance", icon: I.compliance },
-  ] },
-  { label: "Inventory & network", folded: true, items: [
+  { label: "Devices & inventory", folded: true, items: [
+    { to: "/assets", label: "Devices", icon: I.devices }, { to: "/device-health", label: "Device health", icon: I.health },
+    { to: "/servers", label: "Servers & owners", icon: I.server }, { to: "/device-scopes", label: "Device scopes", icon: I.devices },
     { to: "/groups", label: "Groups & network", icon: I.network }, { to: "/changes", label: "Inventory changes", icon: I.changes },
     { to: "/notifications", label: "Notifications", icon: I.bell }, { to: "/cleanup", label: "Cleanup", icon: I.cleanup },
+  ] },
+  { label: "Patching & software", folded: true, items: [
+    { to: "/windows-updates", label: "Windows updates", icon: I.updates }, { to: "/patch-policies", label: "Patch policies", icon: I.policy },
+    { to: "/software", label: "Software", icon: I.software }, { to: "/lifecycle", label: "Lifecycle", icon: I.lifecycle },
+    { to: "/compliance", label: "Compliance", icon: I.compliance },
+  ] },
+  { label: "Changes in VSA X", folded: true, items: [
+    { to: "/custom-fields", label: "Custom fields", icon: I.fields }, { to: "/group-moves", label: "Group moves", icon: I.move },
     { to: "/onboarding", label: "Onboarding check", icon: I.onboarding }, { to: "/automation", label: "Automation", icon: I.automation },
   ] },
   { label: "Administration", folded: true, items: [
-    { to: "/all-customers", label: "All customers", icon: I.building }, { to: "/customers", label: "Customers", icon: I.customers },
-    { to: "/admin", label: "Settings", icon: I.settings, adminOnly: true },
+    { to: "/customers", label: "Customers", icon: I.customers }, { to: "/admin", label: "Settings", icon: I.settings, adminOnly: true },
   ] },
 ];
 export const NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);

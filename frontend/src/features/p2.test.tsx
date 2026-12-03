@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { TrendChart } from "../components/TrendChart";
+import { niceScale, shortDay, tickIndexes, TrendChart } from "../components/TrendChart";
 import type { OsUpdateSummary, ReportTemplate, TrendResponse } from "../lib/types";
 import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
 
@@ -136,6 +136,21 @@ describe("customized reports (RPT-02)", () => {
     await waitFor(() => expect(calls.some((c) => c.url === `${base}/report-definitions/`)).toBe(true));
     const def = calls.find((c) => c.url === `${base}/report-definitions/`);
     expect(JSON.parse(String(def?.init?.body)).options).toEqual({ title: "Ring 0 - November", cover: true, exclude_sections: ["Installed updates"] });
+  });
+});
+
+describe("trend chart axis", () => {
+  it("rounds the axis just above the largest value, in four steps", () => {
+    expect(niceScale(130)).toEqual({ max: 160, ticks: [0, 40, 80, 120, 160] });
+    expect(niceScale(51)).toEqual({ max: 60, ticks: [0, 15, 30, 45, 60] });
+    expect(niceScale(3).max).toBe(4);
+    expect(niceScale(0).max).toBe(4);
+  });
+  it("labels evenly spaced days, first and last included", () => {
+    expect(tickIndexes(7, 4)).toEqual([0, 2, 4, 6]);
+    expect(tickIndexes(2, 6)).toEqual([0, 1]);
+    expect(shortDay("2026-11-24")).toBe("24 Nov");
+    expect(shortDay("week 3")).toBe("week 3");
   });
 });
 

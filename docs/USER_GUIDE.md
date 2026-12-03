@@ -22,10 +22,12 @@ Final screens and checks: [CODEX_VERIFICATION.md](CODEX_VERIFICATION.md). Existi
 
 Access the Odyssey internal portal using the approved HTTPS URL. Sign in with organizational SSO/MFA when configured. Choose a customer from the selector; only assigned customers should appear. A global aggregated view is available only to explicitly authorized global roles. Always confirm the selected customer before exporting.
 
-**The menu.** *Daily work* (Dashboard, Devices, Device health, Reports) and *Changes in VSA X* (Custom fields, Group
-move approvals) are always shown. *Patching & software*, *Inventory & network* and *Administration* are folded; click a
-group to open it (the portal remembers your choice), the group of the page you are on opens by itself, and **Find a
-page** at the top of the menu searches every page.
+**The menu** has five groups: *Overview* (Dashboard, All customers, Reports), *Devices & inventory* (Devices, Device
+health, Servers & owners, Device scopes, Groups & network, Inventory changes, Notifications, Cleanup), *Patching &
+software* (Windows updates, Patch policies, Software, Lifecycle, Compliance), *Changes in VSA X* (Custom fields, Group
+moves, Onboarding check, Automation) and *Administration*. Every group is open; click a group's name to fold it (the
+portal remembers this in your browser). The group of the page you are on always stays open, and **Find a page** at the
+top of the menu searches every page.
 
 **The top bar** holds the customer selector, *Find a device* (any of your customers), alerts, your name and the
 sign-out button (the arrow icon). Each page title shows its menu section above it. The data-source line under the

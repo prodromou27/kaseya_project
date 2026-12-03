@@ -16,7 +16,7 @@ function CustomerSelector() {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <label htmlFor="customer-selector" className="hidden text-xs font-medium text-slate-500 sm:block">Customer</label>
-      <select id="customer-selector" className="input max-w-full bg-slate-50 font-medium text-slate-900 sm:w-72"
+      <select id="customer-selector" className="input max-w-full bg-slate-50 pr-8 font-medium text-slate-900 sm:w-80 lg:w-96"
         value={selected?.id ?? ""} onChange={(e) => select(e.target.value || null)}
         disabled={isLoading || isError || customers.length === 0}>
         <option value="">{isLoading ? "Loading…" : customers.length === 0 ? "No assigned customers" : "Select a customer…"}</option>
@@ -60,9 +60,10 @@ function AccountStatus() {
   );
 }
 
-const FOLD_KEY = "okp.navOpen";
+// Groups someone folded (all groups are open by default).
+const FOLD_KEY = "okp.navClosed";
 
-function readOpen(): string[] {
+function readClosed(): string[] {
   try {
     const v = JSON.parse(window.localStorage.getItem(FOLD_KEY) ?? "[]");
     return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
@@ -75,7 +76,7 @@ function readOpen(): string[] {
 function NavRow({ item, here, railed, onNavigate }: { item: NavItem; here: boolean; railed: boolean; onNavigate: () => void }) {
   return (
     <NavLink to={item.to} end={item.to === "/"} onClick={onNavigate} title={railed ? item.label : undefined} className={({ isActive }) =>
-      `nav-item rail-item relative flex items-center gap-2.5 rounded-md py-1.5 text-[13px] ${railed ? "md:justify-center md:gap-0 md:px-2 px-3" : "px-3"} ${isActive ? "bg-white/10 font-medium text-white before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-sky-400" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>
+      `nav-item rail-item relative flex items-center gap-2.5 rounded-md py-1 text-[13px] ${railed ? "md:justify-center md:gap-0 md:px-2 px-3" : "px-3"} ${isActive ? "bg-white/10 font-medium text-white before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-sky-400" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>
       <span className={here ? "text-sky-300" : "text-slate-400"}>{item.icon}</span>
       <span className={railed ? "md:hidden" : ""}>{item.label}</span>
       {railed ? <span className="rail-tip hidden md:block">{item.label}</span> : null}
@@ -87,9 +88,9 @@ function MainNav({ onNavigate, railed, onToggleRail }: { onNavigate: () => void;
   const me = useMe();
   const { pathname } = useLocation();
   const [search, setSearch] = useState("");
-  const [opened, setOpened] = useState<string[]>(readOpen);
-  const toggle = (label: string, open: boolean) => setOpened((prev) => {
-    const next = open ? [...new Set([...prev, label])] : prev.filter((x) => x !== label);
+  const [closed, setClosed] = useState<string[]>(readClosed);
+  const toggle = (label: string, open: boolean) => setClosed((prev) => {
+    const next = open ? prev.filter((x) => x !== label) : [...new Set([...prev, label])];
     try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(next)); } catch { /* per-browser convenience only */ }
     return next;
   });
@@ -120,7 +121,7 @@ function MainNav({ onNavigate, railed, onToggleRail }: { onNavigate: () => void;
               </section>
             );
           }
-          const open = Boolean(search.trim()) || group.items.some(here) || opened.includes(group.label) || railed;
+          const open = Boolean(search.trim()) || group.items.some(here) || !closed.includes(group.label) || railed;
           return (
             <details key={group.label} aria-label={group.label} open={open} className="group/fold"
               onToggle={(e) => { const now = (e.currentTarget as HTMLDetailsElement).open; if (now !== open) toggle(group.label, now); }}>

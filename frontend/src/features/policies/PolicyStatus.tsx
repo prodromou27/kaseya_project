@@ -167,33 +167,39 @@ export function PolicyStatus({ customer }: { customer: Customer }) {
             </Notice>
             <div className="my-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {(["at_risk", "attention", "healthy", "not_enough_data"] as Verdict[]).map((v) => (
-                <div key={v} className="rounded border border-slate-200 bg-white px-3 py-2">
-                  <div className="text-xs text-slate-500">{s.verdict_labels[v]}</div>
-                  <div className="text-lg font-semibold">{s.verdict_counts[v]} {s.verdict_counts[v] === 1 ? "policy" : "policies"}</div>
+                <div key={v} className={`rounded-lg border bg-white px-3 py-2 shadow-card ${s.verdict_counts[v] && v === "at_risk" ? "border-red-200" : s.verdict_counts[v] && v === "attention" ? "border-amber-200" : "border-slate-200"}`}>
+                  <div className="flex items-center gap-1.5 text-xs text-slate-500"><Badge tone={TONE[v]}>{s.verdict_labels[v]}</Badge></div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums">{s.verdict_counts[v]} {s.verdict_counts[v] === 1 ? "policy" : "policies"}</div>
                 </div>
               ))}
             </div>
             <DataTable caption="Patch policy status" rows={s.policies} getRowId={(r) => r.key} emptyTitle="No devices in the current snapshot."
               columns={[
-                { header: "Policy", cell: ({ row }) => (
-                  <span>
-                    <button type="button" className="font-medium text-sky-800 hover:underline" onClick={() => open(row.original.key)}>{row.original.name}</button>
-                    <span className="block"><Badge tone={TONE[row.original.verdict]}>{row.original.verdict_label}</Badge></span>
-                  </span>) },
+                // Policy, verdict, configuration and the reasons share one wide cell, so the reasons read as sentences
+                // instead of a narrow column that makes every row hundreds of pixels tall.
+                { header: "Policy and why", cell: ({ row }) => (
+                  <div className="min-w-[18rem] max-w-md space-y-1 whitespace-normal">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" className="text-left font-medium text-sky-800 hover:underline" onClick={() => open(row.original.key)}>{row.original.name}</button>
+                      <Badge tone={TONE[row.original.verdict]}>{row.original.verdict_label}</Badge>
+                    </div>
+                    {row.original.configuration ? <div className="text-slate-600"><Config c={row.original.configuration} /></div> : null}
+                    {row.original.reasons.length ? (
+                      <ul aria-label={`Why: ${row.original.name}`} className="list-disc space-y-0.5 pl-4 text-xs text-slate-700">
+                        {row.original.reasons.map((r) => <li key={r}>{r}</li>)}
+                      </ul>
+                    ) : null}
+                  </div>) },
                 { header: "Devices", cell: ({ row }) => row.original.devices },
                 { header: "Missing Critical", cell: ({ row }) => count(row.original, row.original.missing_critical, "missing_critical", "devices missing Critical updates") },
                 { header: "Missing Important", cell: ({ row }) => count(row.original, row.original.missing_important, "missing_important", "devices missing Important updates") },
                 { header: "Up to date", cell: ({ row }) => row.original.up_to_date },
                 { header: "No update data", cell: ({ row }) => count(row.original, row.original.not_collected, "not_collected", "devices without update data") },
-                { header: "Last install", cell: ({ row }) => <span className="text-xs">{row.original.last_install ?? "—"}</span> },
+                { header: "Last install", cell: ({ row }) => <span className="whitespace-nowrap text-xs">{row.original.last_install ?? "—"}</span> },
                 { header: "No install 30 d", cell: ({ row }) => count(row.original, row.original.no_install_30d, "no_install_30d", "devices with no install in 30 days") },
                 { header: "Offline 7 d", cell: ({ row }) => count(row.original, row.original.offline_7d, "offline_7d", "devices offline over 7 days") },
                 { header: "Failures 7 d", cell: ({ row }) => count(row.original, row.original.failures_7d, "failed_7d", "patch failures in 7 days") },
                 { header: "Off baseline", cell: ({ row }) => count(row.original, row.original.off_baseline, "off_baseline", "devices off baseline") },
-                { header: "Configuration", cell: ({ row }) => <Config c={row.original.configuration} /> },
-                { header: "Why", cell: ({ row }) => row.original.reasons.length
-                  ? <ul className="list-disc pl-4 text-xs">{row.original.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-                  : <span className="text-xs text-slate-500">—</span> },
               ]} />
             {selected ? <Devices key={selected.key} customer={customer} row={selected} issue={filters.issue} onIssue={(i) => update({ issue: i }, true)} /> : null}
             <p className="mt-3 text-xs text-slate-500">
