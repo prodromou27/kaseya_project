@@ -19,6 +19,17 @@ const plan = {
   ],
   counts: { move: 1, pick_group: 1, site_not_found: 1 }, to_move: 1,
   unmatched_sites: [{ value: "MoF", instance: "i1", devices: 1, status: "site_not_found" }], unmatched_groups: [],
+  groups: [
+    { id: "g1", name: "Λογιστήριο", site_id: "901", site_name: "Υπουργείο Υγείας", instance: "i1" },
+    { id: "g2", name: "IT", site_id: "901", site_name: "Υπουργείο Υγείας", instance: "i1" },
+    { id: "g3", name: "IT", site_id: "902", site_name: "Ministry of Finance", instance: "i1" },
+  ],
+  to_map: [
+    { site_value: "MoF", group_value: "it", instance: "i1", devices: 3, status: "site_not_found", site: null,
+      suggestion: { id: "g3", name: "IT", site_id: "902", site_name: "Ministry of Finance", score: 95, why: "group: same name; site: abbreviation" } },
+    { site_value: "DRCOR", group_value: "", instance: "i1", devices: 2, status: "site_not_found", site: null, suggestion: null },
+  ],
+  coverage: { devices: 40, read: 12, budget: 10, refresh_hours: 168 },
   execution_available: true, execution_unavailable_reason: "", move_now_allowed: true,
 };
 const moved = { id: "p1", asset: "a1", target_group: "g1", state: "approved", execution: { state: "succeeded", error_code: "", answer: null } };
@@ -68,14 +79,23 @@ describe("group moves by custom fields (GMP-01)", () => {
     expect(bodies.map((b) => [b.asset, b.target_group])).toEqual([["a1", "g1"], ["a2", "g2"]]);
   });
 
-  it("maps a site value once", async () => {
+  it("maps value combinations to agent groups, prefilled with the suggestion, and says how many devices were read", async () => {
     const { calls } = routes();
     renderApp("/group-moves?tab=placement");
-    const unmatched = await screen.findByRole("table", { name: "Site values not matched" });
-    await userEvent.selectOptions(within(unmatched).getByLabelText("Site for MoF"), "902");
-    await userEvent.click(within(unmatched).getByRole("button", { name: "Save mapping" }));
-    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/group-placement/aliases/"))).toBe(true));
-    const sent = calls.find((c) => c.method === "POST" && c.url.endsWith("/group-placement/aliases/"));
-    expect(JSON.parse(String(sent?.init?.body))).toEqual({ kind: "site", value: "MoF", instance: "i1", target: "902" });
+    expect(await screen.findByText(/have been read for/)).toHaveTextContent("Custom fields have been read for 12 of 40 devices");
+    expect(screen.getByText(/have been read for/)).toHaveTextContent("about 3 more syncs");
+    const table = await screen.findByRole("table", { name: "Value combinations to map" });
+    const mof = within(table).getByLabelText("Agent group for MoF / it") as HTMLSelectElement;
+    expect(mof.value).toBe("g3"); // the suggestion is preselected
+    expect(within(table).getByText(/suggested 95%/)).toBeInTheDocument();
+    expect(within(table).getByText("No suggestion: choose the group.")).toBeInTheDocument();
+    await userEvent.selectOptions(within(table).getByLabelText("Agent group for DRCOR / no value"), "g1");
+    await userEvent.click(screen.getByRole("button", { name: "Save 2 chosen mappings" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST" && c.url.endsWith("/group-placement/aliases/")).length).toBe(2));
+    const bodies = calls.filter((c) => c.method === "POST" && c.url.endsWith("/group-placement/aliases/")).map((c) => JSON.parse(String(c.init?.body)));
+    expect(bodies).toEqual([
+      { kind: "pair", value: "MoF", group_value: "it", instance: "i1", target: "g3" },
+      { kind: "pair", value: "DRCOR", group_value: "", instance: "i1", target: "g1" },
+    ]);
   });
 });

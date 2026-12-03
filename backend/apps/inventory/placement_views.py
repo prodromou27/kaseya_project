@@ -38,9 +38,12 @@ class RuleInput(serializers.Serializer):
 
 class AliasInput(serializers.Serializer):
     kind = serializers.ChoiceField(choices=PlacementAlias.Kind.choices)
-    value = serializers.CharField(max_length=255)
+    value = serializers.CharField(max_length=255, allow_blank=True, help_text="Site value (pair: may be empty)")
+    group_value = serializers.CharField(max_length=255, required=False, allow_blank=True, help_text="Pair: group value")
     instance = serializers.UUIDField()
-    target = serializers.CharField(max_length=64, help_text="Site: the VSA X site ID. Group: the group's portal ID.")
+    target = serializers.CharField(
+        max_length=64, help_text="Site: the VSA X site ID. Group and pair: the group's portal ID."
+    )
     site = serializers.CharField(max_length=64, required=False, allow_blank=True, help_text="Group aliases: site ID")
 
 
@@ -53,6 +56,7 @@ def _alias(a: PlacementAlias) -> dict[str, Any]:
         "id": str(a.id),
         "kind": a.kind,
         "value": a.value,
+        "group_value": a.group_value,
         "instance": str(a.integration_instance_id),
         "site": a.site_external_id,
         "target": a.target_external_id,
@@ -107,9 +111,15 @@ class PlacementViewSet(CustomerScopedMixin, viewsets.ViewSet):
             data = AliasInput(data=request.data)
             data.is_valid(raise_exception=True)
             v = data.validated_data
-            value_key = placement.key(v["value"])
-            if not value_key:
-                raise ValidationError({"value": "Enter the custom field value."})
+            group_value = (v.get("group_value") or "").strip() if v["kind"] == PlacementAlias.Kind.PAIR else ""
+            if v["kind"] == PlacementAlias.Kind.PAIR:
+                if not placement.key(v["value"]) and not placement.key(group_value):
+                    raise ValidationError({"value": "Enter the site value, the group value or both."})
+                value_key = placement.pair_key(v["value"], group_value)
+            else:
+                value_key = placement.key(v["value"])
+                if not value_key:
+                    raise ValidationError({"value": "Enter the custom field value."})
             site = (v.get("site") or "").strip() if v["kind"] == PlacementAlias.Kind.GROUP else ""
             if v["kind"] == PlacementAlias.Kind.GROUP and not site:
                 raise ValidationError({"site": "A group mapping belongs to one site."})
@@ -122,6 +132,7 @@ class PlacementViewSet(CustomerScopedMixin, viewsets.ViewSet):
                 value_key=value_key,
                 defaults={
                     "value": v["value"].strip(),
+                    "group_value": group_value,
                     "target_external_id": target,
                     "target_name": name,
                     "created_by": request.user,
@@ -135,7 +146,13 @@ class PlacementViewSet(CustomerScopedMixin, viewsets.ViewSet):
                 target_type="placement_alias",
                 target_id=str(alias.id),
                 request=request,
-                metadata={"kind": alias.kind, "value": alias.value, "target": name, "created": created},
+                metadata={
+                    "kind": alias.kind,
+                    "value": alias.value,
+                    "group_value": alias.group_value,
+                    "target": name,
+                    "created": created,
+                },
             )
             return Response(_alias(alias), status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
         return Response({"aliases": [_alias(a) for a in PlacementAlias.objects.filter(customer=customer)]})
@@ -219,7 +236,12 @@ class PlacementAliasViewSet(CustomerScopedMixin, viewsets.ViewSet):
             target_type="placement_alias",
             target_id=str(alias.id),
             request=request,
-            metadata={"kind": alias.kind, "value": alias.value, "target": alias.target_name},
+            metadata={
+                "kind": alias.kind,
+                "value": alias.value,
+                "group_value": alias.group_value,
+                "target": alias.target_name,
+            },
         )
         alias.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

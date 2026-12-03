@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
+from difflib import SequenceMatcher
+from functools import lru_cache
 from typing import Any
 
 from django.conf import settings
@@ -65,6 +67,101 @@ def key(text: str) -> str:
     t = unicodedata.normalize("NFKD", text or "")
     t = "".join(c for c in t if not unicodedata.combining(c)).casefold()
     return " ".join(re.sub(r"[\W_]+", " ", t).split())
+
+
+def pair_key(site_value: str, group_value: str) -> str:
+    """Key of a pair mapping: both value keys (``key`` never contains ``|``)."""
+    return f"{key(site_value)}|{key(group_value)}"
+
+
+# GMP-02 suggestions. Connecting words are skipped when abbreviating ("Department of Public Works" -> "dpw").
+_STOP = {
+    "of", "and", "the", "for", "in", "on", "to", "at", "&",
+    "και", "του", "της", "των", "το", "τη", "την", "η", "ο", "οι", "τα", "για", "σε", "στο", "στη", "στην",  # noqa: RUF001
+    "kai", "tou", "tis", "ton", "gia", "se", "sto", "sti", "stin",
+}  # fmt: skip
+_LATIN = str.maketrans(
+    {
+        "α": "a", "β": "v", "γ": "g", "δ": "d", "ε": "e", "ζ": "z", "η": "i", "θ": "th", "ι": "i", "κ": "k",  # noqa: RUF001
+        "λ": "l", "μ": "m", "ν": "n", "ξ": "x", "ο": "o", "π": "p", "ρ": "r", "σ": "s", "ς": "s", "τ": "t",  # noqa: RUF001
+        "υ": "y", "φ": "f", "χ": "ch", "ψ": "ps", "ω": "o",  # noqa: RUF001
+    }
+)  # fmt: skip
+
+
+@lru_cache(maxsize=100_000)
+def similarity(value: str, name: str) -> tuple[float, str]:
+    """How well a custom field value names a VSA X site or group, 0..1, and why. Same text = 1; an abbreviation of the
+    name's initials = 0.95; every word of one in the other = 0.85; otherwise character/word similarity (at most 0.9).
+    Greek is also compared in Latin letters. Only ever a suggestion: an administrator confirms it."""
+    v, n = key(value), key(name)
+    if not v or not n:
+        return 0.0, ""
+    best = (0.0, "")
+    for vv, nn in {(v, n), (v.translate(_LATIN), n.translate(_LATIN))}:
+        if vv == nn:
+            return 1.0, "same name"
+        words, compact = nn.split(), vv.replace(" ", "")
+        initials = {"".join(w[0] for w in words), "".join(w[0] for w in words if w not in _STOP)}
+        if len(compact) >= 2 and compact in initials:
+            best = max(best, (0.95, "abbreviation"))
+        vt, nt = set(vv.split()), set(words)
+        if vt <= nt or nt <= vt:
+            best = max(best, (0.85, "name contains it"))
+        close = max(SequenceMatcher(None, vv, nn).ratio(), len(vt & nt) / len(vt | nt)) * 0.9
+        best = max(best, (close, "similar name"))
+    return round(best[0], 3), best[1]
+
+
+SUGGEST_FROM = 0.55  # below this no group is suggested
+
+
+def _suggest(
+    site_value: str,
+    group_value: str,
+    candidates: list[tuple[GroupNode, SiteNode | None]],
+    now_in: Counter[str],
+    devices: int,
+) -> dict[str, Any] | None:
+    """The agent group a combination of values most likely means: names (site value vs the group's site, group value
+    vs the group) and where most of these devices already are."""
+    best: tuple[float, dict[str, Any]] | None = None
+    site_scores: dict[str, tuple[float, str]] = {}
+    for g, s in candidates:
+        site_name = (s.name or s.external_id) if s else ""
+        if site_value and s is not None and s.external_id not in site_scores:
+            site_scores[s.external_id] = similarity(site_value, site_name)
+        ss, swhy = site_scores.get(s.external_id, (0.0, "")) if (site_value and s is not None) else (0.0, "")
+        gname = g.name or g.external_id
+        why: list[str] = []
+        if group_value:
+            gs, gwhy = similarity(group_value, gname)
+            score = 0.6 * gs + 0.4 * ss if site_value else 0.9 * gs
+            if gs:
+                why.append(f"group: {gwhy}")
+        else:
+            siblings = sum(1 for c, cs in candidates if cs is s)
+            score = ss * (0.9 if siblings == 1 else 0.5)  # without a group value the site alone rarely decides
+        if site_value and ss:
+            why.append(f"site: {swhy}")
+        share = now_in.get(g.external_id, 0) / devices if devices else 0.0
+        if devices >= 2 and share >= 0.5:
+            score = max(score, 0.5 + 0.45 * share) + (0.05 if score >= SUGGEST_FROM else 0.0)
+            why.append(f"{now_in[g.external_id]} of {devices} of these devices are in it now")
+        score = min(score, 1.0)
+        if score >= SUGGEST_FROM and (best is None or score > best[0]):
+            best = (
+                score,
+                {
+                    "id": str(g.id),
+                    "name": gname,
+                    "site_id": s.external_id if s else "",
+                    "site_name": site_name,
+                    "score": round(score * 100),
+                    "why": "; ".join(why),
+                },
+            )
+    return best[1] if best else None
 
 
 def approved_fields(customer: Any) -> list[str]:
@@ -126,8 +223,23 @@ def _values(observation_ids: list[Any], fields: list[str]) -> tuple[dict[Any, di
     return values, read
 
 
-def plan(customer: Any, user: Any = None) -> dict[str, Any]:
-    """Every current device with the group its custom fields point to and what would happen (see ``NOTES``)."""
+TO_MAP = ("site_not_found", "site_ambiguous", *PICK)  # combinations offered under Mappings
+SUGGEST_LIMIT = 400  # suggestions for the most common combinations only
+
+
+def _aim(row: dict[str, Any], o: Any, g: GroupNode) -> str:
+    """Set the row's target group and return what happens: in place, other organisation, or a move."""
+    row["target"] = {"id": str(g.id), "name": g.name or g.external_id, "external_id": g.external_id}
+    if o.group_external_id == g.external_id:
+        return "already_there"
+    if str(o.organization_external_id) != str(g.organization_external_id):
+        return "other_organization"
+    return MOVE
+
+
+def plan(customer: Any, user: Any = None, suggestions: bool = True) -> dict[str, Any]:
+    """Every current device with the group its custom fields point to and what would happen (see ``NOTES``), the
+    value combinations still to map (with a suggested group) and how many devices have had their custom fields read."""
     rule = PlacementRule.objects.filter(customer=customer).first()
     if rule is None:
         raise ValidationError({"rule": "Choose which custom fields hold the site and the group first (Setup)."})
@@ -162,6 +274,7 @@ def plan(customer: Any, user: Any = None) -> dict[str, Any]:
     cutoff = stale_cutoff()
     site_key, group_key = key(rule.site_field), key(rule.group_field)
     rows: list[dict[str, Any]] = []
+    combos: dict[tuple[str, str, str], dict[str, Any]] = {}
     unmatched_sites: dict[tuple[str, str], dict[str, Any]] = {}
     unmatched_groups: dict[tuple[str, str, str], dict[str, Any]] = {}
     for o in observations:
@@ -183,8 +296,17 @@ def plan(customer: Any, user: Any = None) -> dict[str, Any]:
             "has_pending_suggestion": o.asset_id in pending,
         }
         status = ""
+        pair = aliases.get((inst, "pair", "", pair_key(site_value, group_value))) if site_value or group_value else None
+        paired = group_by_ext.get((inst, pair)) if pair else None
         if o.pk not in read:
             status = "not_read"
+        elif paired is not None:
+            site = site_by_id.get((inst, paired.site_external_id))
+            row["site"] = {
+                "id": paired.site_external_id,
+                "name": (site.name if site else "") or paired.site_external_id,
+            }
+            status = _aim(row, o, paired)
         elif not site_value:
             status = "no_site_value"
         else:
@@ -214,14 +336,7 @@ def plan(customer: Any, user: Any = None) -> dict[str, Any]:
                     else:
                         matches = [g for g in in_site if key(g.name or g.external_id) == key(group_value)]
                     if len(matches) == 1:
-                        g = matches[0]
-                        row["target"] = {"id": str(g.id), "name": g.name or g.external_id, "external_id": g.external_id}
-                        if o.group_external_id == g.external_id:
-                            status = "already_there"
-                        elif str(o.organization_external_id) != str(g.organization_external_id):
-                            status = "other_organization"
-                        else:
-                            status = MOVE
+                        status = _aim(row, o, matches[0])
                     else:
                         status = "group_not_found" if not matches else "group_ambiguous"
                         if matches:
@@ -240,6 +355,22 @@ def plan(customer: Any, user: Any = None) -> dict[str, Any]:
                         u["devices"] += 1
                 if status in PICK:
                     row["choices"] = choices
+        if status in TO_MAP or (status == "no_site_value" and group_value):
+            c = combos.setdefault(
+                (inst, key(site_value), key(group_value)),
+                {
+                    "site_value": site_value,
+                    "group_value": group_value,
+                    "instance": inst,
+                    "devices": 0,
+                    "status": status,
+                    "site": row["site"],
+                    "now_in": Counter(),
+                },
+            )
+            c["devices"] += 1
+            if o.group_external_id:
+                c["now_in"][o.group_external_id] += 1
         if status in (MOVE, *PICK):
             if o.generation.published_at < cutoff:
                 status = "stale"
@@ -252,6 +383,33 @@ def plan(customer: Any, user: Any = None) -> dict[str, Any]:
     for r in rows:
         counts[r["status"]] += 1
     instance = observations[0].asset.integration_instance if observations else None
+    groups_list = sorted(
+        (
+            {
+                "id": str(g.id),
+                "name": g.name or g.external_id,
+                "site_id": g.site_external_id,
+                "site_name": (s.name or s.external_id) if (s := site_by_id.get((i, g.site_external_id))) else "",
+                "instance": i,
+            }
+            for (i, _), g in group_by_ext.items()
+        ),
+        key=lambda g: (g["site_name"].casefold(), g["name"].casefold()),
+    )
+    to_map = sorted(
+        combos.values(), key=lambda c: (-c["devices"], c["site_value"].casefold(), c["group_value"].casefold())
+    )
+    candidates: dict[str, list[tuple[GroupNode, SiteNode | None]]] = defaultdict(list)
+    for (i, _), g in group_by_ext.items():
+        candidates[i].append((g, site_by_id.get((i, g.site_external_id))))
+    for n, c in enumerate(to_map):
+        now_in = c.pop("now_in")
+        c["suggestion"] = (
+            _suggest(c["site_value"], c["group_value"], candidates[c["instance"]], now_in, c["devices"])
+            if suggestions and n < SUGGEST_LIMIT
+            else None
+        )
+    budgets = {o.asset.integration_instance_id: o.asset.integration_instance.custom_fields_budget for o in observations}
     available, why = move_execution.availability(instance) if instance else (False, "No devices in the inventory.")
     return {
         "rule": {"site_field": rule.site_field, "group_field": rule.group_field},
@@ -262,6 +420,14 @@ def plan(customer: Any, user: Any = None) -> dict[str, Any]:
         "rows": rows,
         "counts": dict(counts),
         "to_move": counts.get(MOVE, 0),
+        "groups": groups_list,
+        "to_map": to_map,
+        "coverage": {
+            "devices": len(observations),
+            "read": len(read),
+            "budget": sum(budgets.values()),
+            "refresh_hours": settings.DETAIL_REFRESH_HOURS_CUSTOM_FIELDS,
+        },
         "unmatched_sites": sorted(unmatched_sites.values(), key=lambda u: -u["devices"]),
         "unmatched_groups": sorted(unmatched_groups.values(), key=lambda u: -u["devices"]),
         "execution_available": available,
@@ -278,7 +444,7 @@ def plan(customer: Any, user: Any = None) -> dict[str, Any]:
 def chosen_moves(customer: Any, wanted: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The requested ``[{asset, target_group}]`` checked against a fresh plan: the target must be the proposed group
     or one of the row's choices. Rows that are no longer movable are dropped."""
-    by_asset = {r["asset_id"]: r for r in plan(customer)["rows"]}
+    by_asset = {r["asset_id"]: r for r in plan(customer, suggestions=False)["rows"]}
     out = []
     for item in wanted:
         row = by_asset.get(str(item.get("asset", "")))
@@ -307,14 +473,23 @@ def alias_target(customer: Any, instance_id: Any, kind: str, target_id: str, sit
         if site is None:
             raise ValidationError({"target": "Choose a site of this customer's current inventory."})
         return site.external_id, site.name or site.external_id
-    group = GroupNode.objects.filter(
+    groups = GroupNode.objects.filter(
         customer=customer,
         generation__in=gens,
         generation__integration_instance_id=instance_id,
         is_active=True,
         pk=target_id,
-        site_external_id=site_id,
-    ).first()
+    )
+    if kind == PlacementAlias.Kind.PAIR:  # GMP-02: any active group; its name is saved with its site's
+        group = groups.first()
+        if group is None:
+            raise ValidationError({"target": "Choose an active agent group of this customer's current inventory."})
+        site = SiteNode.objects.filter(
+            customer=customer, generation=group.generation, external_id=group.site_external_id
+        ).first()
+        name = group.name or group.external_id
+        return group.external_id, f"{site.name or site.external_id} / {name}" if site else name
+    group = groups.filter(site_external_id=site_id).first()
     if group is None:
         raise ValidationError({"target": "Choose an active group of that site."})
     return group.external_id, group.name or group.external_id

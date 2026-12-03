@@ -7755,16 +7755,22 @@ components:
       type: object
       properties:
         kind:
-          $ref: '#/components/schemas/ExpectedSubnetScopeTypeEnum'
+          $ref: '#/components/schemas/PlacementAliasKindEnum'
         value:
           type: string
+          description: 'Site value (pair: may be empty)'
+          maxLength: 255
+        group_value:
+          type: string
+          description: 'Pair: group value'
           maxLength: 255
         instance:
           type: string
           format: uuid
         target:
           type: string
-          description: 'Site: the VSA X site ID. Group: the group''s portal ID.'
+          description: 'Site: the VSA X site ID. Group and pair: the group''s portal
+            ID.'
           maxLength: 64
         site:
           type: string
@@ -11518,6 +11524,16 @@ components:
           type: string
           writeOnly: true
           maxLength: 256
+    PlacementAliasKindEnum:
+      enum:
+      - site
+      - group
+      - pair
+      type: string
+      description: |-
+        * `site` - Site
+        * `group` - Group
+        * `pair` - Site and group values
     Product:
       type: object
       properties:

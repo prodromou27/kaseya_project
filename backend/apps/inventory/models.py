@@ -672,11 +672,14 @@ class PlacementRule(models.Model):
 class PlacementAlias(models.Model):
     """GMP-01: a custom field value whose text differs from the VSA X name, mapped once to the site or group it means.
 
-    A group alias belongs to one site (``site_external_id``): the same *Department* may exist under several sites."""
+    A group alias belongs to one site (``site_external_id``): the same *Department* may exist under several sites.
+    A pair alias (GMP-02) maps one combination of site value + group value straight to an agent group of any site;
+    ``value`` holds the site value, ``group_value`` the group value (may be empty) and ``value_key`` both keys."""
 
     class Kind(models.TextChoices):
         SITE = "site", "Site"
         GROUP = "group", "Group"
+        PAIR = "pair", "Site and group values"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT, related_name="placement_aliases")
@@ -685,7 +688,8 @@ class PlacementAlias(models.Model):
     )
     kind = models.CharField(max_length=8, choices=Kind.choices)
     value = models.CharField(max_length=255, help_text="The custom field value as entered")
-    value_key = models.CharField(max_length=255, help_text="Normalized value used for matching")
+    group_value = models.CharField(max_length=255, blank=True, help_text="Pair mappings: the group value as entered")
+    value_key = models.CharField(max_length=520, help_text="Normalized value used for matching")
     site_external_id = models.CharField(max_length=64, blank=True, help_text="Group aliases: the site they belong to")
     target_external_id = models.CharField(max_length=64, help_text="The VSA X site or group ID")
     target_name = models.CharField(max_length=255, blank=True)

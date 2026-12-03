@@ -1,5 +1,13 @@
 # Changelog
 
+## GMP-02 - 2026-12-03 - Group moves by custom fields: map combinations to agent groups, with suggestions
+
+- **Mappings** now lists every combination of the site value and the group value (e.g. *Ministry* + *Department*) that does not point to exactly one agent group, with its number of devices. Each combination is mapped once straight to an **agent group**, chosen from a list grouped by site, instead of only to a site.
+- The portal **suggests** the group for each combination: same name, an abbreviation of the initials (*DRCOR*, *PWD*), similar spelling, Greek compared in Latin letters too, and where most devices with these values already are. The suggestion is preselected with its score and reason; **Save N chosen mappings** saves them all at once. Nothing is moved by saving a mapping.
+- **Remember** in a device row saves the same combination mapping. Devices with only a Department (no Ministry) can be mapped too.
+- The page now says how many devices have had their custom fields read (for example *12 of 40*). Only those can be proposed; the rest follow over the next syncs, up to the **Custom fields budget / sync** of the VSA X source.
+- Database: migration `inventory 0021_placement_pairs` (one column added to the mapping table, additive). API: the mapping kind `pair` with `group_value`; the OpenAPI enum for mapping kinds is now `PlacementAliasKindEnum`.
+
 ## SEC - 2026-12-03 - ws pinned to 8.23.0
 
 - The Security workflow's `npm audit` failed on GHSA-37g9-w4hg-h9qr (ws < 8.23.0, memory exhaustion via automatic pong replies). `ws` is only used by jsdom in the frontend tests, not shipped to the browser or the server. Pinned to 8.23.0 (released 2026-11-12) with an npm override; remove the override once jsdom requires a fixed version.

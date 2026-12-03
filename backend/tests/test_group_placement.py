@@ -238,3 +238,89 @@ def test_other_customers_cannot_read_the_plan_or_mappings(world, layout):
 def test_key_normalizes_greek_accents_case_and_punctuation():
     assert placement.key("ΥΠΟΥΡΓΕΙΟ  Υγείας.") == placement.key("υπουργείο υγειας") == placement.key("Υπουργειο Υγειασ")
     assert placement.key("I.T. / Support") == "i t support"
+
+
+# GMP-02: map a combination of values straight to an agent group, with suggestions; read coverage.
+
+
+def test_similarity_suggests_abbreviations_greek_and_close_names():
+    assert placement.similarity("DRCOR", "Department of Registrar of Companies and Official Receiver") == (
+        0.95,
+        "abbreviation",
+    )
+    assert placement.similarity("PWD", "Public Works Department")[0] == 0.95
+    assert placement.similarity("Logistirio", "Λογιστήριο")[0] == 1.0  # Greek compared in Latin letters too
+    assert placement.similarity("IT", "IT Support")[1] == "name contains it"
+    assert placement.similarity("Finance", "Λογιστήριο")[0] < placement.SUGGEST_FROM
+
+
+def test_pair_mapping_sends_a_combination_to_any_agent_group_and_plan_lists_it(world, layout):
+    world.client(world.admin_a).post(
+        url(world, "rule/"), {"site_field": "Ministry", "group_field": "Department"}, format="json"
+    )
+    plan = world.client(world.engineer_a).get(url(world, "plan/")).json()
+    assert plan["coverage"] == {"devices": plan["coverage"]["devices"], "read": 4, "budget": plan["coverage"]["budget"],
+                                "refresh_hours": plan["coverage"]["refresh_hours"]}  # fmt: skip
+    assert plan["coverage"]["devices"] >= 4
+    combos = {(c["site_value"], c["group_value"]): c for c in plan["to_map"]}
+    # MoF/it (site not matched), Health with no Department (pick), and no Ministry with Department IT.
+    assert set(combos) == {("MoF", "it"), ("Υπουργείο Υγείας", ""), ("", "IT")}
+    assert {g["site_name"] for g in plan["groups"]} >= {"Υπουργείο Υγείας", "Ministry of Finance"}
+    g = layout["groups"]
+    inst = combos[("MoF", "it")]["instance"]
+    admin = world.client(world.admin_a)
+    saved = admin.post(
+        url(world, "aliases/"),
+        {"kind": "pair", "value": "MoF", "group_value": "it", "instance": inst, "target": str(g["it_fin"].id)},
+        format="json",
+    )
+    assert saved.status_code == 201, saved.content
+    assert saved.json()["target_name"] == "Ministry of Finance / IT" and saved.json()["group_value"] == "it"
+    # A device with no Ministry, only Department "IT": mapped as a pair too.
+    assert (
+        admin.post(
+            url(world, "aliases/"),
+            {"kind": "pair", "value": "", "group_value": "IT", "instance": inst, "target": str(g["it_health"].id)},
+            format="json",
+        ).status_code
+        == 201
+    )
+    rows = by_host(world.client(world.engineer_a).get(url(world, "plan/")).json())
+    assert rows["PC3"]["status"] == "move" and rows["PC3"]["target"]["id"] == str(g["it_fin"].id)
+    assert rows["PC4"]["status"] == "move" and rows["PC4"]["target"]["id"] == str(g["it_health"].id)
+    # Engineers cannot save mappings; an empty pair is refused.
+    assert world.client(world.engineer_a).post(
+        url(world, "aliases/"),
+        {"kind": "pair", "value": "MoF", "group_value": "x", "instance": inst, "target": str(g["it_fin"].id)},
+        format="json",
+    ).status_code in (403, 404)
+    assert (
+        admin.post(
+            url(world, "aliases/"),
+            {"kind": "pair", "value": " ", "group_value": "", "instance": inst, "target": str(g["it_fin"].id)},
+            format="json",
+        ).status_code
+        == 400
+    )
+
+
+def test_suggestions_use_names_and_where_the_devices_are_now(world, layout):
+    world.client(world.admin_a).post(
+        url(world, "rule/"), {"site_field": "Ministry", "group_field": "Department"}, format="json"
+    )
+    combos = {(c["site_value"], c["group_value"]): c for c in placement.plan(world.customer_a)["to_map"]}
+    s = combos[("MoF", "it")]["suggestion"]  # "MoF" is the initials of Ministry of Finance, "it" = IT
+    assert s and s["id"] == str(layout["groups"]["it_fin"].id) and "abbreviation" in s["why"]
+    assert combos[("Υπουργείο Υγείας", "")]["suggestion"] is None  # site only, two groups, no evidence: no guess
+    # Where most devices with the same values already are is a suggestion too.
+    obs = layout["obs"]
+    for host in ("PC1", "PC2"):
+        DeviceCustomField.objects.filter(asset=obs[host].asset, name="Department").delete()
+        fetch = DeviceDetailFetch.objects.get(observation=obs[host], kind="custom_fields")
+        DeviceCustomField.objects.filter(fetch=fetch, name="Ministry").update(value="Υπουργείο Υγείας")
+    type(obs["PC1"]).objects.filter(pk=obs["PC1"].pk).update(group_external_id="9011")
+    type(obs["PC2"]).objects.filter(pk=obs["PC2"].pk).update(group_external_id="9011")
+    combos = {(c["site_value"], c["group_value"]): c for c in placement.plan(world.customer_a)["to_map"]}
+    s = combos[("Υπουργείο Υγείας", "")]["suggestion"]  # both are in Λογιστήριο now (still in the old site "800")
+    assert combos[("Υπουργείο Υγείας", "")]["devices"] == 2
+    assert s and s["id"] == str(layout["groups"]["acc"].id) and "2 of 2" in s["why"]

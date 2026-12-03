@@ -5,6 +5,7 @@
 The internal group-move workflow adds `customer.group_move.propose` (engineer/admin/global admin) and `customer.group_move.approve` (customer/global admin). A reviewer must differ from the proposer even when legacy single-admin catalog approval is enabled. Proposed content and final decisions are database-immutable and audited. There is no execute action or vendor write credential in this implementation.
 
 GMP-01 adds the additive migration `inventory 0020_placement_rules` (placement rule and mapping tables); run `migrate` with the release. Rolling back the application leaves the tables unused.
+GMP-02 adds `inventory 0021_placement_pairs` (adds a text column that is blank by default; additive). Proposals only cover devices whose custom fields were read: raise the integration's **Custom fields budget / sync** (up to 3,000; VSA X allows 3,600 requests an hour across all calls) so every device is read within a few syncs.
 
 Apply additive inventory migrations `0009_group_move_proposals` and `0010_guard_group_moves` with the API/worker release. The preferred application rollback retains these tables to preserve proposal/audit history. Review [deployment and rollback](CODEX_DEPLOYMENT_AND_ROLLBACK.md), [security gates](CODEX_SECURITY_REVIEW.md) and [actual verification](CODEX_VERIFICATION.md) before an approved staging rollout.
 

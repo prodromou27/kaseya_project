@@ -445,9 +445,16 @@ When each device carries custom fields that say where it belongs - for example *
    - **site not found** - no site has that name. Map it once under **Mappings** (for example *MoF* -> *Ministry of
      Finance*); the mapping is reused for every device.
    - **no site value**, **not read** (custom fields not collected in the last sync), **out of date** - nothing proposed.
-4. Where a Department is written differently from the group name, choose the group in the row and press **Remember**:
-   the value is mapped to that group for that site from now on. Saved mappings are listed (and deleted) under
-   **Mappings**.
+4. **Mappings** (GMP-02) lists every combination of the two values (for example *Ministry* = *MoF*, *Department* =
+   *IT*) that does not point to exactly one agent group, most devices first. For each, choose the **agent group** from
+   the list (groups are listed under their site) and press **Save**; the combination is used for every device with
+   these values from now on. The portal **suggests** a group and preselects it, with a score and the reason: same
+   name, an abbreviation of the name's initials (*DRCOR* = *Department of Registrar of Companies and Official
+   Receiver*), similar spelling, Greek compared in Latin letters, or *N of M of these devices are in it now*. Check
+   the suggestions, then **Save N chosen mappings** saves them all. Saving a mapping moves nothing. **Remember** in a
+   device row saves the same mapping. Saved mappings are listed (and deleted) under **Mappings**.
+   If the page says custom fields were read for only some devices, the others are read over the next syncs (up to the
+   source's *Custom fields budget / sync*, which an administrator can raise).
 5. Administrators press **Approve**, then **Apply** (each device is moved with the normal one-device step, recorded and
    read back), **Download python script** (each device to its own group, run from a workstation the firewall allows;
    it asks for the API token) or **Discard**. Engineers suggest the moves with a reason instead.
