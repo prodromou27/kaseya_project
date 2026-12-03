@@ -14,6 +14,7 @@ import type { Customer, Paginated } from "../../lib/types";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { SuggestionEvidence, type GroupSuggestion } from "./GroupSuggestions";
+import { MoveBatchJobs, useMoveBatch } from "./MoveBatches";
 import { MoveList } from "./MoveList";
 import { PlacementMoves } from "./PlacementMoves";
 
@@ -41,6 +42,8 @@ export const EXECUTION_TEXT: Record<ExecutionState, { label: string; tone: "good
 };
 /** Plain-language reason for an execution's error code (PERF/OPS 2026-11-23). */
 export const EXECUTION_REASON: Record<string, string> = {
+  preflight_unavailable: "Nothing was sent: the live group could not be verified. Restore access and try again.",
+  source_group_changed: "Nothing was sent: the live group changed. Synchronize and review a new proposal.",
   still_in_source_group: "Reading the device back showed it is still in its old group, so you can send the move again.",
   accepted_not_applied: "VSA X answered OK but did not apply the move: the device is still in its old group. Usually the API token is not allowed to move devices, or a proxy/firewall in front of VSA X answers instead of the API. Fix that first, then send the move again.",
   timeout_or_connection: "VSA X did not answer in time or the connection dropped.",
@@ -241,15 +244,13 @@ function ExecutionPanel({ proposal, customer }: { proposal: Proposal; customer: 
   </section>;
 }
 
-type Outcome = { device: string; ok: boolean; text: string };
 
 /** Act on several selected rows one after another; every call is the normal per-move API. */
 function BulkDecision({ customer, rows }: { customer: Customer; rows: Proposal[] }) {
   const me = useMe();
-  const qc = useQueryClient();
   const [sure, setSure] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<Outcome[]>([]);
+  const batch = useMoveBatch(customer);
+  const { busy, results: done } = batch;
   // Own suggestions are skipped only when a second approver is required (REQUIRE_SECOND_APPROVER).
   const mine = (p: Proposal) => p.requested_by === me.email && !p.self_approval_allowed;
   const pending = rows.filter((p) => p.state === "pending" && !p.expired && !mine(p));
@@ -258,43 +259,9 @@ function BulkDecision({ customer, rows }: { customer: Customer; rows: Proposal[]
   const approvable = pending.filter((p) => !canMoveDirectly(p, customer));
   const unconfirmed = rows.filter((p) => p.execution && ["unknown", "unverified", "sending"].includes(p.execution.state));
   const skipped = rows.length - new Set([...pending, ...approvedWaiting, ...unconfirmed].map((p) => p.id)).size;
-  const base = `/customers/${customer.id}/group-moves`;
-  const finish = (results: Outcome[]) => {
-    setDone([...results]);
-  };
-  const loop = async (list: Proposal[], step: (p: Proposal) => Promise<{ ok: boolean; text: string; stop?: boolean }>) => {
-    setBusy(true);
-    setDone([]);
-    const results: Outcome[] = [];
-    for (const p of list) {
-      try {
-        const r = await step(p);
-        results.push({ device: p.device_name, ok: r.ok, text: r.stop ? `${r.text} Stopped: the remaining moves were not sent.` : r.text });
-        finish(results);
-        if (r.stop) break;
-      } catch (error) {
-        results.push({ device: p.device_name, ok: false, text: describeError(error) });
-        finish(results);
-      }
-    }
-    setBusy(false);
-    setSure(false);
-    void qc.invalidateQueries({ queryKey: ["group-moves", customer.id] });
-  };
-  const moveAll = () => loop(movable, async (p) => moveOutcome(
-    p.state === "approved"
-      ? await api.post<Proposal>(`${base}/${p.id}/execute/`, {})
-      : await moveNow(customer.id, p.asset, p.target_group),
-  ));
-  const decideAll = (value: "approved" | "rejected", list: Proposal[]) => loop(list, async (p) => {
-    const after = await api.post<Proposal>(`${base}/${p.id}/review/`, { decision: value });
-    return { ok: true, text: after.state === "approved" ? "Approved" : "Rejected" };
-  });
-  const verifyAll = () => loop(unconfirmed, async (p) => {
-    const after = await api.post<Proposal>(`${base}/${p.id}/verify/`, {});
-    const state = after.execution?.state ?? "unknown";
-    return { ok: state === "succeeded", text: EXECUTION_TEXT[state].label };
-  });
+  const moveAll = () => batch.start("execute", movable.map((p) => ({ proposal: p.id })));
+  const decideAll = (value: "approved" | "rejected", list: Proposal[]) => batch.start(value === "approved" ? "approve" : "reject", list.map((p) => ({ proposal: p.id })));
+  const verifyAll = () => batch.start("verify", unconfirmed.map((p) => ({ proposal: p.id })));
   return (
     <div className="flex w-full flex-col gap-2 text-sm" role="group" aria-label="Decide selected proposals">
       {skipped ? <p className="text-xs text-slate-600">{skipped} selected row(s) skipped: expired, already decided or already sent{rows.some((p) => p.requested_by === me.email && !p.self_approval_allowed) ? ", or your own (a second administrator must decide)" : ""}.</p> : null}
@@ -312,19 +279,20 @@ function BulkDecision({ customer, rows }: { customer: Customer; rows: Proposal[]
                 <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
                 Move {movable.length} device{movable.length === 1 ? "" : "s"} in VSA X now (the new group&apos;s policies apply)
               </label>
-              <button type="button" className="btn-primary" disabled={busy || !sure} onClick={() => void moveAll()}>Move in VSA X ({movable.length})</button>
+              <button type="button" className="btn-primary" disabled={busy || !sure} onClick={() => { void moveAll().catch(() => undefined); }}>Move in VSA X ({movable.length})</button>
             </>
           ) : null}
-          {approvable.length ? <button type="button" className="btn-secondary" disabled={busy} onClick={() => void decideAll("approved", approvable)}>Approve ({approvable.length})</button> : null}
-          {pending.length ? <button type="button" className="btn-danger" disabled={busy} onClick={() => void decideAll("rejected", pending)}>Reject ({pending.length})</button> : null}
+          {approvable.length ? <button type="button" className="btn-secondary" disabled={busy} onClick={() => { void decideAll("approved", approvable).catch(() => undefined); }}>Approve ({approvable.length})</button> : null}
+          {pending.length ? <button type="button" className="btn-danger" disabled={busy} onClick={() => { void decideAll("rejected", pending).catch(() => undefined); }}>Reject ({pending.length})</button> : null}
         </div>
       ) : null}
       {unconfirmed.length ? (
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn-secondary" disabled={busy} onClick={() => void verifyAll()}>Verify in VSA X ({unconfirmed.length})</button>
+          <button type="button" className="btn-secondary" disabled={busy} onClick={() => { void verifyAll().catch(() => undefined); }}>Verify in VSA X ({unconfirmed.length})</button>
           <span className="text-xs text-slate-600">Reads each device&apos;s group back from VSA X; nothing is sent again.</span>
         </div>
       ) : null}
+      {batch.progress}
       {done.length ? (
         <ul aria-label="Decision results" aria-live="polite" className="space-y-0.5 text-xs">
           {busy ? <li>Working… {done.length} done</li> : null}
@@ -379,7 +347,7 @@ function Workspace({ customer }: { customer: Customer }) {
       { id: "placement", label: "By custom fields", content: <PlacementMoves customer={customer} /> },
     ] : []),
   ];
-  return <Tabs label="Group moves" tabs={tabs} active={tabs.some((t) => t.id === filters.tab) ? filters.tab : "results"} onChange={(id) => update({ tab: id }, true)} />;
+  return <><MoveBatchJobs customer={customer} /><Tabs label="Group moves" tabs={tabs} active={tabs.some((t) => t.id === filters.tab) ? filters.tab : "results"} onChange={(id) => update({ tab: id }, true)} /></>;
 }
 
 export function GroupMovesPage() {

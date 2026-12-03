@@ -1,5 +1,14 @@
 # Changelog
 
+## REV-01 - 2026-12-03 - Move safety, durable bulk jobs and list correctness
+
+- Check the current VSA source group before a portal move; prevent overlapping unresolved sends for a device. Reject stale or undated custom-field evidence and report source-specific write availability.
+- Mapping suggestions now require explicit selection; bulk save includes only visible chosen mappings. This supersedes GMP-02's preselected-suggestion behavior below.
+- Bulk move, suggestion, approval, rejection and verification actions run as persistent customer-scoped Celery jobs with cancellation and paginated per-device results after navigation/reload. Add migration `inventory 0022_durable_move_batches`.
+- Keep software tabs in `view` and saved layouts in `saved_view`. Hide old report downloads when their population, format, customer or options change, including late responses.
+- Correct accessible sidebar/dashboard/shortcut contrast and the mobile customer selector name. Keep synthetic demo notification examples inside their rolling retention window; the deliberately old notification remains old. Update browser assertions for current navigation and controls.
+- Fixture-only validation and rollout/backout details: [REVIEW_FIXES.md](REVIEW_FIXES.md). No live vendor calls or deployment.
+
 ## GMP-02 - 2026-12-03 - Group moves by custom fields: map combinations to agent groups, with suggestions
 
 - **Mappings** now lists every combination of the site value and the group value (e.g. *Ministry* + *Department*) that does not point to exactly one agent group, with its number of devices. Each combination is mapped once straight to an **agent group**, chosen from a list grouped by site, instead of only to a site.

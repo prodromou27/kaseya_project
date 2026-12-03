@@ -17,11 +17,12 @@ test("engineer browses org > site > group and the group's reported network", asy
   await login(page, "demo.engineer.a@demo.invalid");
   await openNav(page, "Groups & network");
   await page.getByRole("tab", { name: "Hierarchy", exact: true }).click();
-  const orgs = page.getByRole("list", { name: "Organisations" });
+  const orgs = page.getByRole("table", { name: "Organisations, sites and groups" });
   await expect(orgs).toBeVisible();
-  await expect(orgs.getByText("130 devices").first()).toBeVisible();
+  await expect(orgs.getByText("130", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Expand all", exact: true }).click();
   // Demo data places a deliberate duplicate IP on a device in the HQ site's Servers group.
-  await orgs.getByRole("list", { name: "Groups of HQ" }).first().getByRole("link", { name: "Servers" }).click();
+  await orgs.getByRole("link", { name: "Servers", exact: true }).first().click();
   await expect(page.getByRole("table", { name: "Derived subnets" })).toBeVisible();
   await showNotes(page);
   await expect(page.getByText(/not discovered topology/)).toBeVisible();

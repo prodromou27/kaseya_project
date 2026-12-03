@@ -29,7 +29,7 @@ function CustomerLine({ me, customer }: { me: Me; customer: Customer }) {
       <span className="font-medium text-slate-700">{customer.code} — {customer.name}</span>
       {customer.status !== "active" ? <Badge tone={statusTone[customer.status]}>{customer.status}</Badge> : null}
       <span aria-hidden="true">·</span>
-      <span className="sr-only">Your role:</span><span>{roleFor(me, customer)}</span>
+      <span className="sr-only">Your role:</span><span className="text-slate-600">{roleFor(me, customer)}</span>
       <span aria-hidden="true">·</span>
       <Link to={`/customers/${customer.id}`} className="text-sky-800 hover:underline">Customer details</Link>
     </span>

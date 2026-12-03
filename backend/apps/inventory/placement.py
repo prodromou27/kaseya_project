@@ -20,11 +20,13 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter, defaultdict
+from datetime import timedelta
 from difflib import SequenceMatcher
 from functools import lru_cache
 from typing import Any
 
 from django.conf import settings
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts import scope
@@ -57,6 +59,7 @@ NOTES = {
     "site_ambiguous": "Several sites have this name - map it under Mappings",
     "not_read": "Custom fields were not read in the last sync - nothing proposed",
     "stale": "Inventory is out of date - synchronize first",
+    "stale_fields": "Custom field evidence is missing a collection time or out of date - refresh details first",
     "no_group": "VSA X reports no group for this device",
     "other_organization": "The proposed group is in another VSA organisation - skipped",
 }
@@ -203,7 +206,7 @@ def save_rule(customer: Any, user: Any, site_field: str, group_field: str) -> Pl
     return rule
 
 
-def _values(observation_ids: list[Any], fields: list[str]) -> tuple[dict[Any, dict[str, str]], set[Any]]:
+def _values(observation_ids: list[Any], fields: list[str]) -> tuple[dict[Any, dict[str, str]], dict[Any, Any]]:
     """Per observation: {field key: value} for the rule's fields, and the observations whose custom fields were read."""
     wanted = {key(f) for f in fields if f}
     values: dict[Any, dict[str, str]] = defaultdict(dict)
@@ -213,12 +216,12 @@ def _values(observation_ids: list[Any], fields: list[str]) -> tuple[dict[Any, di
     for obs_id, name, value in rows.iterator(chunk_size=5000):
         if key(name) in wanted and (value or "").strip():
             values[obs_id][key(name)] = value.strip()
-    read = set(
+    read = dict(
         DeviceDetailFetch.objects.filter(
             observation_id__in=observation_ids,
             kind=DeviceDetailFetch.Kind.CUSTOM_FIELDS,
             status__in=(DeviceDetailFetch.Status.COLLECTED, DeviceDetailFetch.Status.CARRIED_FORWARD),
-        ).values_list("observation_id", flat=True)
+        ).values_list("observation_id", "collected_at")
     )
     return values, read
 
@@ -237,7 +240,7 @@ def _aim(row: dict[str, Any], o: Any, g: GroupNode) -> str:
     return MOVE
 
 
-def plan(customer: Any, user: Any = None, suggestions: bool = True) -> dict[str, Any]:
+def plan(customer: Any, user: Any = None, suggestions: bool = True, asset_ids=None) -> dict[str, Any]:
     """Every current device with the group its custom fields point to and what would happen (see ``NOTES``), the
     value combinations still to map (with a suggested group) and how many devices have had their custom fields read."""
     rule = PlacementRule.objects.filter(customer=customer).first()
@@ -264,14 +267,25 @@ def plan(customer: Any, user: Any = None, suggestions: bool = True) -> dict[str,
         (str(a.integration_instance_id), a.kind, a.site_external_id, a.value_key): a.target_external_id
         for a in PlacementAlias.objects.filter(customer=customer)
     }
-    observations = list(
-        current_observations(customer.id).select_related("generation", "asset").order_by("hostname", "asset_id")
-    )
+    observations_query = current_observations(customer.id).select_related("generation", "asset__integration_instance")
+    if asset_ids is not None:
+        observations_query = observations_query.filter(asset_id__in=asset_ids)
+    observations = list(observations_query.order_by("hostname", "asset_id"))
     values, read = _values([o.pk for o in observations], [rule.site_field, rule.group_field])
     pending = set(
         GroupMoveRequest.objects.filter(customer=customer, state="pending").values_list("asset_id", flat=True)
     )
     cutoff = stale_cutoff()
+    field_cutoff = timezone.now() - timedelta(
+        hours=max(1, min(settings.DETAIL_REFRESH_HOURS_CUSTOM_FIELDS, settings.DETAIL_REFRESH_MAX_HOURS))
+    )
+    sources = {o.asset.integration_instance_id: o.asset.integration_instance for o in observations}
+    availability = {str(i): move_execution.availability(source) for i, source in sources.items()}
+    may_move = bool(
+        user
+        and not settings.CATALOG_REQUIRE_SEPARATE_REVIEWER
+        and scope.has_customer_capability(user, customer.id, Cap.CUSTOMER_APPROVE_MOVE)
+    )
     site_key, group_key = key(rule.site_field), key(rule.group_field)
     rows: list[dict[str, Any]] = []
     combos: dict[tuple[str, str, str], dict[str, Any]] = {}
@@ -294,12 +308,18 @@ def plan(customer: Any, user: Any = None, suggestions: bool = True) -> dict[str,
             "target": None,
             "choices": [],
             "has_pending_suggestion": o.asset_id in pending,
+            "fields_collected_at": read[o.pk].isoformat() if read.get(o.pk) else None,
+            "execution_available": availability[inst][0],
+            "execution_unavailable_reason": availability[inst][1],
+            "move_now_allowed": may_move and availability[inst][0],
         }
         status = ""
         pair = aliases.get((inst, "pair", "", pair_key(site_value, group_value))) if site_value or group_value else None
         paired = group_by_ext.get((inst, pair)) if pair else None
         if o.pk not in read:
             status = "not_read"
+        elif read[o.pk] is None or read[o.pk] < field_cutoff:
+            status = "stale_fields"
         elif paired is not None:
             site = site_by_id.get((inst, paired.site_external_id))
             row["site"] = {
@@ -382,7 +402,6 @@ def plan(customer: Any, user: Any = None, suggestions: bool = True) -> dict[str,
     counts: dict[str, int] = defaultdict(int)
     for r in rows:
         counts[r["status"]] += 1
-    instance = observations[0].asset.integration_instance if observations else None
     groups_list = sorted(
         (
             {
@@ -410,7 +429,8 @@ def plan(customer: Any, user: Any = None, suggestions: bool = True) -> dict[str,
             else None
         )
     budgets = {o.asset.integration_instance_id: o.asset.integration_instance.custom_fields_budget for o in observations}
-    available, why = move_execution.availability(instance) if instance else (False, "No devices in the inventory.")
+    available = any(ok for ok, _ in availability.values())
+    why = "" if available else next((why for _, why in availability.values()), "No devices in the inventory.")
     return {
         "rule": {"site_field": rule.site_field, "group_field": rule.group_field},
         "sites": sorted(
@@ -438,13 +458,24 @@ def plan(customer: Any, user: Any = None, suggestions: bool = True) -> dict[str,
             and not settings.CATALOG_REQUIRE_SEPARATE_REVIEWER
             and scope.has_customer_capability(user, customer.id, Cap.CUSTOMER_APPROVE_MOVE)
         ),
+        "sources": [
+            {
+                "instance": i,
+                "execution_available": ok,
+                "execution_unavailable_reason": reason,
+                "move_now_allowed": may_move and ok,
+            }
+            for i, (ok, reason) in availability.items()
+        ],
     }
 
 
 def chosen_moves(customer: Any, wanted: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The requested ``[{asset, target_group}]`` checked against a fresh plan: the target must be the proposed group
     or one of the row's choices. Rows that are no longer movable are dropped."""
-    by_asset = {r["asset_id"]: r for r in plan(customer, suggestions=False)["rows"]}
+    by_asset = {
+        r["asset_id"]: r for r in plan(customer, suggestions=False, asset_ids=[i.get("asset") for i in wanted])["rows"]
+    }
     out = []
     for item in wanted:
         row = by_asset.get(str(item.get("asset", "")))

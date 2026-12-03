@@ -32,7 +32,7 @@ for (const [format, magic] of [["xlsx", "PK"], ["pdf", "%PDF"]] as const) {
     await page.getByLabel("Report", { exact: true }).selectOption({ label: "Operating system updates (RPT-04)" });
     await page.getByLabel("Format").selectOption(format);
     await page.getByRole("button", { name: "Generate" }).click();
-    const link = page.getByRole("link", { name: `Download ${format.toUpperCase()}` }); // offered on the same page
+    const link = page.getByRole("link", { name: `Download ${format === "xlsx" ? "Excel" : "PDF"}` });
     await expect(link).toBeVisible({ timeout: 20_000 });
     const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
     expect(download.suggestedFilename()).toMatch(new RegExp(`^DEMO-A_os_updates_.*\\.${format}$`));

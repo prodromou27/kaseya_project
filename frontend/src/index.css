@@ -6,6 +6,8 @@
   --color-surface: #ffffff;
   --color-ink: #172b4d;
   --color-action: #0369a1;
+  /* Secondary copy must meet AA on both white surfaces and the canvas. */
+  --color-slate-500: #52627a;
 }
 
 @layer base {

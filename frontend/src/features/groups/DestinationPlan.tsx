@@ -1,12 +1,12 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 
 import { QueryBoundary } from "../../components/States";
 import { Badge, Field } from "../../components/ui";
-import { api, describeError } from "../../lib/api";
+import { api } from "../../lib/api";
 import type { Customer } from "../../lib/types";
-import { moveNow, moveOutcome } from "./GroupMovesPage";
+import { useMoveBatch } from "./MoveBatches";
 
 type PlanDevice = { asset_id: string; hostname: string; basis?: string; evidence?: string[]; candidates?: string[] };
 type Destination = { id: string; external_id: string; name: string; site_external_id: string; site_name: string; devices: PlanDevice[] };
@@ -40,42 +40,20 @@ function downloadCsv(plan: Plan, groupLabel: string) {
 
 /** Move (administrators, one step) or suggest (engineers) every ticked device of one destination. */
 function ProposeAll({ customer, destination, direct }: { customer: Customer; destination: Destination; direct: boolean }) {
-  const qc = useQueryClient();
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(destination.devices.map((d) => d.asset_id)));
   const [reason, setReason] = useState(`Onboarding: move to ${destination.name} (subnet/name evidence)`);
   const [sure, setSure] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: number; problems: string[]; stopped: string } | null>(null);
+  const batch = useMoveBatch(customer);
+  const { busy } = batch;
+  const result = batch.results.length ? { ok: batch.results.filter((r) => r.ok).length, problems: batch.results.filter((r) => !r.ok).map((r) => `${r.device}: ${r.text}`), stopped: "" } : null;
   const toggle = (id: string) => setChosen((prev) => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
   const run = async () => {
-    setBusy(true);
-    let ok = 0;
-    let stopped = "";
-    const problems: string[] = [];
-    for (const dev of destination.devices.filter((d) => chosen.has(d.asset_id))) {
-      try {
-        if (direct) {
-          const outcome = moveOutcome(await moveNow(customer.id, dev.asset_id, destination.id, reason));
-          if (outcome.ok) ok += 1; else problems.push(`${dev.hostname}: ${outcome.text}`);
-          if (outcome.stop) stopped = "Stopped: VSA X answers OK but does not apply moves, so the remaining devices were not sent.";
-        } else {
-          await api.post(`/customers/${customer.id}/group-moves/`, { asset: dev.asset_id, target_group: destination.id, reason });
-          ok += 1;
-        }
-      } catch (error) {
-        problems.push(`${dev.hostname}: ${describeError(error)}`);
-      }
-      setResult({ ok, problems: [...problems], stopped });
-      if (stopped) break;
-    }
-    setBusy(false);
+    await batch.start(direct ? "move" : "suggest", destination.devices.filter((d) => chosen.has(d.asset_id)).map((d) => ({ asset: d.asset_id, target_group: destination.id })), reason);
     setSure(false);
-    void qc.invalidateQueries({ queryKey: ["group-moves", customer.id] });
-    if (direct) void qc.invalidateQueries({ queryKey: ["group-destination-plan", customer.id] });
   };
   const count = chosen.size;
   const label = `${count} device${count === 1 ? "" : "s"}`;
@@ -105,16 +83,17 @@ function ProposeAll({ customer, destination, direct }: { customer: Customer; des
               <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
               Move {label} to {destination.name} in VSA X now
             </label>
-            <button type="button" className="btn-primary" disabled={busy || !count || !sure} onClick={() => void run()}>
+            <button type="button" className="btn-primary" disabled={busy || !count || !sure} onClick={() => { void run().catch(() => undefined); }}>
               {busy ? `Moving… ${result ? result.ok + result.problems.length : 0}/${count}` : `Move ${label} now`}
             </button>
           </>
         ) : (
-          <button type="button" className="btn-primary" disabled={busy || !count || reason.trim().length < 10} onClick={() => void run()}>
+          <button type="button" className="btn-primary" disabled={busy || !count || reason.trim().length < 10} onClick={() => { void run().catch(() => undefined); }}>
             {busy ? "Sending…" : `Suggest moving ${label}`}
           </button>
         )}
       </div>
+      {batch.progress}
       {result ? (
         <div role="status" className="text-sm">
           {result.ok ? (direct

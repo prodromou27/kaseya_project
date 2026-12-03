@@ -1,0 +1,21 @@
+backend-full.txt
+FAILED tests/test_idor_sweep.py::test_viewer_cannot_write_to_own_customer - A...
+1 failed, 929 passed in 957.91s (0:15:57)
+
+frontend-full.txt
+ ❯ src/features/onboarding-destinations.test.tsx (8 tests | 2 failed) 11005ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed | 47 passed (48)
+      Tests  2 failed | 185 passed (187)
+
+browser-full.txt
+  11 failed
+  43 passed (8.6m)
+
+browser-final.txt
+  4 failed
+  50 passed (5.4m)
+
+browser-release.txt
+  2 failed
+  52 passed (5.4m)

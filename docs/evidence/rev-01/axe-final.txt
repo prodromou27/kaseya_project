@@ -1,0 +1,95 @@
+Running 2 tests using 1 worker
+
+node.exe : (node:29840) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:29840) Wa... env being set.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  1 [chromium] › e2e\z-accessibility.spec.ts:21:3 › main pages have no automated WCAG 2.1 AA violations (desktop) (39.9s)
+(node:54576) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  2 [chromium] › e2e\z-accessibility.spec.ts:21:3 › main pages have no automated WCAG 2.1 AA violations (phone) (41.4s)
+
+
+  1) [chromium] › e2e\z-accessibility.spec.ts:21:3 › main pages have no automated WCAG 2.1 AA violations (desktop)
+
+    Error: WCAG violations by page
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 8
+
+    - Object {}
+    + Object {
+    +   "/patch-policies": Array [
+    +     "link-in-text-block: .mt-3 > a[href$=\"reports\"][data-discover=\"true\"]",
+    +   ],
+    +   "/reports": Array [
+    +     "color-contrast: div:nth-child(1) > .xl\\:grid-cols-4.grid.sm\\:grid-cols-2 > .items-start.justify-start.text-left:nth-child(1) > .pt-1\\.5.mt-auto.text-\\[11px\\] | div:nth-child(1) > .xl\\:grid-cols-4.grid.sm\\:grid-cols-2 > .items-start.justify-start.text-left:nth-child(2) > .pt-1\\.5.mt-auto.text-\\[11px\\] | .border-sky-500 > .pt-1\\.5.mt-auto.text-\\[11px\\]",
+    +   ],
+    + }
+
+      37 |       if (found.length) findings[path] = found;
+      38 |     }
+    > 39 |     expect(findings, "WCAG violations by page").toEqual({});
+         |                                                 ^
+      40 |   });
+      41 | }
+      42 |
+        at C:\Users\cprodromou\Documents\kaseya_project\frontend\e2e\z-accessibility.spec.ts:39:49
+
+    Error Context: ..\backend\var\review-fixes\axe-final-traces\z-accessibility-main-pages-20413--2-1-AA-violations-desktop--chromium\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\backend\var\review-fixes\axe-final-traces\z-accessibility-main-pages-20413--2-1-AA-violations-desktop--chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\backend\var\review-fixes\axe-final-traces\z-accessibility-main-pages-20413--2-1-AA-violations-desktop--chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e\z-accessibility.spec.ts:21:3 › main pages have no automated WCAG 2.1 AA violations (phone)
+
+    Error: WCAG violations by page
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 8
+
+    - Object {}
+    + Object {
+    +   "/patch-policies": Array [
+    +     "link-in-text-block: .mt-3 > a[href$=\"reports\"][data-discover=\"true\"]",
+    +   ],
+    +   "/reports": Array [
+    +     "color-contrast: div:nth-child(1) > .xl\\:grid-cols-4.grid.sm\\:grid-cols-2 > .items-start.justify-start.text-left:nth-child(1) > .pt-1\\.5.mt-auto.text-\\[11px\\] | div:nth-child(1) > .xl\\:grid-cols-4.grid.sm\\:grid-cols-2 > .items-start.justify-start.text-left:nth-child(2) > .pt-1\\.5.mt-auto.text-\\[11px\\] | .border-sky-500 > .pt-1\\.5.mt-auto.text-\\[11px\\]",
+    +   ],
+    + }
+
+      37 |       if (found.length) findings[path] = found;
+      38 |     }
+    > 39 |     expect(findings, "WCAG violations by page").toEqual({});
+         |                                                 ^
+      40 |   });
+      41 | }
+      42 |
+        at C:\Users\cprodromou\Documents\kaseya_project\frontend\e2e\z-accessibility.spec.ts:39:49
+
+    Error Context: ..\backend\var\review-fixes\axe-final-traces\z-accessibility-main-pages-c6bfb-AG-2-1-AA-violations-phone--chromium\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ..\backend\var\review-fixes\axe-final-traces\z-accessibility-main-pages-c6bfb-AG-2-1-AA-violations-phone--chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace ..\backend\var\review-fixes\axe-final-traces\z-accessibility-main-pages-c6bfb-AG-2-1-AA-violations-phone--chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › e2e\z-accessibility.spec.ts:21:3 › main pages have no automated WCAG 2.1 AA violations (desktop)
+    [chromium] › e2e\z-accessibility.spec.ts:21:3 › main pages have no automated WCAG 2.1 AA violations (phone)

@@ -203,7 +203,7 @@ export function PolicyStatus({ customer }: { customer: Customer }) {
               ]} />
             {selected ? <Devices key={selected.key} customer={customer} row={selected} issue={filters.issue} onIssue={(i) => update({ issue: i }, true)} /> : null}
             <p className="mt-3 text-xs text-slate-500">
-              The same view as a CSV, Excel or PDF file (can be scheduled): <Link className="text-sky-800 hover:underline" to="/reports">Reports</Link> → Patch policy status.
+              The same view as a CSV, Excel or PDF file (can be scheduled): <Link className="text-sky-800 underline" to="/reports">Reports</Link> → Patch policy status.
             </p>
           </div>
         );

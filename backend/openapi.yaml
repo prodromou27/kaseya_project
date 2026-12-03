@@ -2853,6 +2853,176 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExpectedSubnet'
           description: ''
+  /api/v1/customers/{customer_pk}/group-move-batches/:
+    get:
+      operationId: customers_group_move_batches_list
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBatchList'
+          description: ''
+    post:
+      operationId: customers_group_move_batches_create
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchInput'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+          description: ''
+  /api/v1/customers/{customer_pk}/group-move-batches/{id}/:
+    get:
+      operationId: customers_group_move_batches_retrieve
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this group move batch.
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+          description: ''
+  /api/v1/customers/{customer_pk}/group-move-batches/{id}/cancel/:
+    post:
+      operationId: customers_group_move_batches_cancel_create
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this group move batch.
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+          description: ''
+  /api/v1/customers/{customer_pk}/group-move-batches/{id}/items/:
+    get:
+      operationId: customers_group_move_batches_items_list
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this group move batch.
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBatchItemList'
+          description: ''
   /api/v1/customers/{customer_pk}/group-moves/:
     get:
       operationId: customers_group_moves_list
@@ -7999,6 +8169,157 @@ components:
       - name
       - rules
       - updated_at
+    Batch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/ModeEnum'
+          readOnly: true
+        origin:
+          allOf:
+          - $ref: '#/components/schemas/OriginEnum'
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        state:
+          allOf:
+          - $ref: '#/components/schemas/BatchStateEnum'
+          readOnly: true
+        requested_by:
+          type: string
+          format: email
+          readOnly: true
+        cancel_requested:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        error_code:
+          type: string
+          readOnly: true
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+          readOnly: true
+      required:
+      - cancel_requested
+      - counts
+      - created_at
+      - error_code
+      - finished_at
+      - id
+      - mode
+      - origin
+      - reason
+      - requested_by
+      - started_at
+      - state
+    BatchInput:
+      type: object
+      properties:
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
+        origin:
+          allOf:
+          - $ref: '#/components/schemas/OriginEnum'
+          default: manual
+        reason:
+          type: string
+          default: ''
+          maxLength: 1000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemInput'
+          maxItems: 5000
+          minItems: 1
+      required:
+      - items
+      - mode
+    BatchItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset:
+          type: string
+          format: uuid
+        hostname:
+          type: string
+          maxLength: 255
+        target_group:
+          type: string
+          format: uuid
+        proposal:
+          type: string
+          format: uuid
+          nullable: true
+        state:
+          $ref: '#/components/schemas/BatchItemStateEnum'
+        message:
+          type: string
+          maxLength: 500
+        position:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+      required:
+      - asset
+      - hostname
+      - id
+      - position
+      - target_group
+    BatchItemStateEnum:
+      enum:
+      - pending
+      - running
+      - succeeded
+      - failed
+      - unknown
+      - not_run
+      type: string
+      description: |-
+        * `pending` - pending
+        * `running` - running
+        * `succeeded` - succeeded
+        * `failed` - failed
+        * `unknown` - unknown
+        * `not_run` - not_run
+    BatchStateEnum:
+      enum:
+      - queued
+      - running
+      - completed
+      - cancelled
+      - failed
+      type: string
+      description: |-
+        * `queued` - queued
+        * `running` - running
+        * `completed` - completed
+        * `cancelled` - cancelled
+        * `failed` - failed
     BlankEnum:
       enum:
       - ''
@@ -9272,6 +9593,18 @@ components:
       - match_status
       - position
       - result_label
+    ItemInput:
+      type: object
+      properties:
+        asset:
+          type: string
+          format: uuid
+        target_group:
+          type: string
+          format: uuid
+        proposal:
+          type: string
+          format: uuid
     Job:
       type: object
       properties:
@@ -9680,6 +10013,22 @@ components:
       - role
       - updated_at
       - user
+    ModeEnum:
+      enum:
+      - move
+      - suggest
+      - execute
+      - approve
+      - reject
+      - verify
+      type: string
+      description: |-
+        * `move` - move
+        * `suggest` - suggest
+        * `execute` - execute
+        * `approve` - approve
+        * `reject` - reject
+        * `verify` - verify
     Move:
       type: object
       properties:
@@ -9945,6 +10294,14 @@ components:
       - sha256
       - sheets
       - uploaded_by
+    OriginEnum:
+      enum:
+      - manual
+      - placement
+      type: string
+      description: |-
+        * `manual` - manual
+        * `placement` - placement
     OutcomeEnum:
       enum:
       - success
@@ -10110,6 +10467,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Baseline'
+    PaginatedBatchItemList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchItem'
+    PaginatedBatchList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Batch'
     PaginatedCustomerList:
       type: object
       required:

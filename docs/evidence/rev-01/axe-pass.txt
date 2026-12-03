@@ -1,0 +1,14 @@
+Running 2 tests using 1 worker
+
+node.exe : (node:49584) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:49584) Wa... env being set.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 [chromium] › e2e\z-accessibility.spec.ts:21:3 › main pages have no automated WCAG 2.1 AA violations (desktop) (42.5s)
+  ok 2 [chromium] › e2e\z-accessibility.spec.ts:21:3 › main pages have no automated WCAG 2.1 AA violations (phone) (42.8s)
+
+  2 passed (1.5m)

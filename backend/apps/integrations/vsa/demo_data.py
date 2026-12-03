@@ -231,15 +231,16 @@ def _add_network_and_hardware(rng: random.Random, asset: dict[str, Any], org_id:
 
 
 def _notifications(index: int, name: str) -> list[dict[str, Any]]:
-    """Deterministic VSA4-03 fixture shaped like the documented example; some messages carry PII to be redacted."""
+    """Synthetic notifications; recent examples stay inside the rolling retention window."""
     if index % 4:
         return []
+    reference = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     rows: list[dict[str, Any]] = [
         {
             "Id": 5000 + index,
             "Message": f"The free space on disk drive C: on the computer '{name}' is below 9% "
             f"({index % 30 + 1}.5 GB free).",
-            "DateTime": (FIXTURE_NOW - timedelta(hours=index % 48)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "DateTime": (reference - timedelta(hours=index % 48)).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "Priority": "elevated",
         }
     ]
@@ -248,7 +249,7 @@ def _notifications(index: int, name: str) -> list[dict[str, Any]]:
             {
                 "Id": 9000 + index,
                 "Message": f"Logon failure for DEMO\\svc-backup{index} reported by admin{index}@demo.invalid",
-                "DateTime": int((FIXTURE_NOW - timedelta(hours=2)).timestamp()),  # epoch form, as in the docs example
+                "DateTime": int((reference - timedelta(hours=2)).timestamp()),  # epoch form, as in the docs example
                 "Priority": "critical",
             }
         )
@@ -261,7 +262,7 @@ def _notifications(index: int, name: str) -> list[dict[str, Any]]:
                 "Id": 7000 + index,
                 "Message": f"DEMO: Installation of 2026-11 Cumulative Update for Windows (KB5099{index % 10:03d}) "
                 f"failed with error 0x80070643 on '{name}'.",
-                "DateTime": (FIXTURE_NOW - timedelta(days=index % 9, hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "DateTime": (reference - timedelta(days=index % 9, hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "Priority": "elevated",
             }
         )
@@ -271,7 +272,7 @@ def _notifications(index: int, name: str) -> list[dict[str, Any]]:
                 "Id": 8000 + index,
                 "Message": f"DEMO: Third-party patch for DEMO Google Chrome could not be installed on '{name}' "
                 "(exit code 1603).",
-                "DateTime": (FIXTURE_NOW - timedelta(days=index % 6, hours=5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "DateTime": (reference - timedelta(days=index % 6, hours=5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "Priority": "elevated",
             }
         )

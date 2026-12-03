@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { expect, it } from "vitest";
 
 import { GroupSuggestions } from "./groups/GroupSuggestions";
+import { moveBatchRoutes } from "../test/moveBatchRoutes";
 import { customerA, mockFetch, page } from "../test/utils";
 
 function setup(results: unknown[] = [], status = 200, count = results.length) {
@@ -91,6 +92,7 @@ it("groups onboarding devices by destination and lists ties separately", async (
 it("lets an engineer suggest all ticked devices of one destination in one action", async () => {
   const proposer = { ...customerA, my_capabilities: ["customer.read", "customer.group_move.propose"] };
   const { calls } = mockFetch({
+    ...moveBatchRoutes(customerA.id, ["FINUSR01", "FINUSR02"]),
     [`GET /api/v1/customers/${customerA.id}/groups/51/suggestions/plan/`]: { body: {
       is_onboarding: true, devices: 3, truncated: false, suggestion_note: "Network first.",
       destinations: [{ id: "g61", external_id: "61", name: "Finance", site_external_id: "6", site_name: "Nicosia", devices: [
@@ -110,10 +112,7 @@ it("lets an engineer suggest all ticked devices of one destination in one action
   await userEvent.click(within(finance).getByRole("button", { name: "Suggest moving 2 devices" }));
   expect(await within(finance).findByText(/2 suggestion\(s\) sent/)).toBeInTheDocument();
   const posts = calls.filter((c) => c.method === "POST").map((c) => JSON.parse(String(c.init?.body)));
-  expect(posts).toEqual([
-    { asset: "a1", target_group: "g61", reason: "Onboarding: move to Finance (subnet/name evidence)" },
-    { asset: "a2", target_group: "g61", reason: "Onboarding: move to Finance (subnet/name evidence)" },
-  ]);
+  expect(posts).toEqual([{ mode: "suggest", origin: "manual", reason: "Onboarding: move to Finance (subnet/name evidence)", items: [{ asset: "a1", target_group: "g61" }, { asset: "a2", target_group: "g61" }] }]);
 });
 
 it("lets an administrator move all ticked devices of one destination now", async () => {
@@ -121,6 +120,7 @@ it("lets an administrator move all ticked devices of one destination now", async
   const moved = { id: "p", execution: { state: "succeeded", executed_by: "a", started_at: "2026-11-24T10:00:00Z", finished_at: null,
     http_status: 200, error_code: "", observed_group_id: "61", verified_at: null } };
   const { calls } = mockFetch({
+    ...moveBatchRoutes(customerA.id, ["FINUSR01", "FINUSR02"]),
     [`GET /api/v1/customers/${customerA.id}/groups/51/suggestions/plan/`]: { body: {
       is_onboarding: true, devices: 2, truncated: false, suggestion_note: "Network first.", move_now_allowed: true,
       destinations: [{ id: "g61", external_id: "61", name: "Finance", site_external_id: "6", site_name: "Nicosia", devices: [
@@ -141,6 +141,7 @@ it("lets an administrator move all ticked devices of one destination now", async
   await userEvent.click(go);
   expect(await within(finance).findByText(/2 device\(s\) moved and confirmed in VSA X/)).toBeInTheDocument();
   const posts = calls.filter((c) => c.method === "POST");
-  expect(posts.every((c) => c.url.endsWith("/group-moves/move-now/"))).toBe(true);
-  expect(posts.map((c) => JSON.parse(String(c.init?.body)).asset)).toEqual(["a1", "a2"]);
+  expect(posts).toHaveLength(1);
+  expect(posts[0]?.url).toContain("/group-move-batches/");
+  expect(JSON.parse(String(posts[0]?.init?.body)).items.map((item: { asset: string }) => item.asset)).toEqual(["a1", "a2"]);
 });

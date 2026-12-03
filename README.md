@@ -1,5 +1,7 @@
 # Odyssey Kaseya Analytics & Reporting Portal
 
+**Review corrections (REV-01, 2026-12-03):** fresh move preflight, custom-field evidence age, explicit mapping choices, persistent cancellable bulk jobs, source-specific availability, reliable software layouts and export identity. Includes migration 0022. [Behavior, rollout and validation](docs/REVIEW_FIXES.md). Fixture validation only; live and production gates remain open.
+
 **Onboarding placement (CIDR-02):** marked onboarding groups now show per-device destination hints, prioritizing approved subnets, then observed destination subnets, then weaker naming matches. Transfers remain manual. [Behavior and validation](docs/ONBOARDING_SUGGESTIONS.md).
 
 **Latest usability delivery (LIST-02):** focused software/update workspaces, faster search, complete device-coverage paging and matching protected exports. Verified with **614 backend tests, 89 frontend tests and 43 browser scenarios**, plus the final 11-case backend feature rerun. [Changes and evidence](docs/INTELLIGENCE_LISTS.md). Fixture-only; production/live gates remain open.

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { ApproveChoices } from "../../components/ApproveChoices";
@@ -7,7 +7,7 @@ import { QueryBoundary } from "../../components/States";
 import { Badge, type Tone } from "../../components/ui";
 import { api, apiDownloadPost, describeError } from "../../lib/api";
 import type { Customer } from "../../lib/types";
-import { moveNow, moveOutcome, type Proposal } from "./GroupMovesPage";
+import { useMoveBatch } from "./MoveBatches";
 
 /**
  * GMP-01: propose group moves from device custom fields. The customer saves which approved custom field holds the
@@ -21,7 +21,7 @@ type Row = {
   asset_id: string; device: string; hostname: string; instance: string; site_value: string; group_value: string;
   current_site: string; current_group: string; site: { id: string; name: string } | null;
   target: { id: string; name: string; external_id: string } | null; choices: Choice[]; status: string; note: string;
-  has_pending_suggestion: boolean;
+  has_pending_suggestion: boolean; fields_collected_at?: string | null; move_now_allowed?: boolean; execution_unavailable_reason?: string;
 };
 type Unmatched = { value: string; instance: string; devices: number; status: string; site_id?: string; site_name?: string };
 type GroupOption = { id: string; name: string; site_id: string; site_name: string; instance: string };
@@ -35,14 +35,13 @@ type Plan = {
 };
 type Rule = { site_field: string; group_field: string; updated_at: string | null; updated_by: string; approved_fields: string[] };
 type Alias = { id: string; kind: "site" | "group" | "pair"; value: string; group_value: string; instance: string; site: string; target: string; target_name: string };
-type Result = { device: string; ok: boolean; text: string; stop?: boolean };
 
 const PICK = ["pick_group", "group_not_found", "group_ambiguous"];
 const STATUS: Record<string, [string, Tone]> = {
   move: ["move", "good"], pick_group: ["choose group", "warn"], group_not_found: ["group not found", "warn"],
   group_ambiguous: ["several groups", "warn"], already_there: ["in place", "neutral"], in_site: ["right site", "neutral"],
   site_not_found: ["site not found", "warn"], site_ambiguous: ["several sites", "warn"], no_site_value: ["no site value", "neutral"],
-  not_read: ["not read", "neutral"], stale: ["out of date", "warn"], no_group: ["no group", "neutral"], other_organization: ["other organisation", "neutral"],
+  not_read: ["not read", "neutral"], stale: ["out of date", "warn"], stale_fields: ["old field evidence", "warn"], no_group: ["no group", "neutral"], other_organization: ["other organisation", "neutral"],
 };
 const VIEWS: [string, string, (r: Row) => boolean][] = [
   ["todo", "To do", (r) => r.status === "move" || PICK.includes(r.status)],
@@ -50,7 +49,7 @@ const VIEWS: [string, string, (r: Row) => boolean][] = [
   ["pick", "Choose a group", (r) => PICK.includes(r.status)],
   ["unmatched", "Site not matched", (r) => r.status === "site_not_found" || r.status === "site_ambiguous"],
   ["ok", "Already in place", (r) => r.status === "already_there" || r.status === "in_site"],
-  ["other", "Nothing proposed", (r) => ["no_site_value", "not_read", "stale", "no_group", "other_organization"].includes(r.status)],
+  ["other", "Nothing proposed", (r) => ["no_site_value", "not_read", "stale", "stale_fields", "no_group", "other_organization"].includes(r.status)],
   ["all", "All", () => true],
 ];
 
@@ -141,24 +140,26 @@ function Mappings({ customer, plan, canEdit }: { customer: Customer; plan: Plan;
     onSuccess: refresh,
   });
   const saved = aliases.data?.aliases ?? [];
-  const chosen = (c: ToMap) => picked[comboKey(c)] ?? c.suggestion?.id ?? "";
+  const chosen = (c: ToMap) => picked[comboKey(c)] ?? "";
   const needle = find.trim().toLowerCase();
   const shown = plan.to_map
     .filter((c) => !onlySuggested || c.suggestion)
     .filter((c) => !needle || [c.site_value, c.group_value, c.suggestion?.name ?? "", c.suggestion?.site_name ?? ""].some((v) => v.toLowerCase().includes(needle)));
-  const ready = shown.filter((c) => chosen(c));
+  const visible = shown.slice(0, 300);
+  const ready = visible.filter((c) => chosen(c));
   const suggested = plan.to_map.filter((c) => c.suggestion).length;
   const siteField = plan.rule.site_field;
   const groupField = plan.rule.group_field || "Group field";
   const saveAll = async () => {
     const errors: string[] = [];
+    const savedKeys: string[] = [];
     setSaving({ done: 0, total: ready.length, errors });
     for (const [i, c] of ready.entries()) {
-      try { await api.post<Alias>(`/customers/${customer.id}/group-placement/aliases/`, pairBody(c, chosen(c))); }
+      try { await api.post<Alias>(`/customers/${customer.id}/group-placement/aliases/`, pairBody(c, chosen(c))); savedKeys.push(comboKey(c)); }
       catch (error) { errors.push(`${c.site_value || "—"} / ${c.group_value || "—"}: ${describeError(error)}`); }
       setSaving({ done: i + 1, total: ready.length, errors: [...errors] });
     }
-    setPicked({});
+    setPicked((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => !savedKeys.includes(key))));
     refresh();
   };
   return (
@@ -182,7 +183,7 @@ function Mappings({ customer, plan, canEdit }: { customer: Customer; plan: Plan;
               <label className="flex items-center gap-2"><input type="checkbox" checked={onlySuggested} onChange={(e) => setOnlySuggested(e.target.checked)} />Only with a suggestion</label>
               {canEdit ? (
                 <button type="button" className="btn-primary" disabled={!ready.length || Boolean(saving && saving.done < saving.total)} onClick={() => void saveAll()}>
-                  Save {ready.length} chosen mapping{ready.length === 1 ? "" : "s"}
+                  Save {ready.length} chosen mapping{ready.length === 1 ? "" : "s"} on this page
                 </button>
               ) : null}
               <span className="text-xs text-slate-500" aria-live="polite">
@@ -196,7 +197,7 @@ function Mappings({ customer, plan, canEdit }: { customer: Customer; plan: Plan;
                   <tr><th className="px-2 py-1.5">{siteField}</th><th className="px-2 py-1.5">{groupField}</th><th className="px-2 py-1.5 text-right">Devices</th><th className="px-2 py-1.5">Agent group</th><th className="px-2 py-1.5"><span className="sr-only">Save</span></th></tr>
                 </thead>
                 <tbody>
-                  {shown.slice(0, 300).map((c) => {
+                  {visible.map((c) => {
                     const k = comboKey(c);
                     const name = `${c.site_value || "no value"} / ${c.group_value || "no value"}`;
                     const value = chosen(c);
@@ -287,11 +288,10 @@ export function PlacementMoves({ customer }: { customer: Customer }) {
   const [unticked, setUnticked] = useState<Record<string, boolean>>({});
   const [round, setRound] = useState(0);
   const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [results, setResults] = useState<Result[]>([]);
+  const batch = useMoveBatch(customer);
+  const { busy, results } = batch;
   const [scriptBusy, setScriptBusy] = useState(false);
   const [scriptError, setScriptError] = useState("");
-  const stopRef = useRef(false);
   const remember = useMutation({
     mutationFn: (body: Record<string, string>) => api.post<Alias>(`/customers/${customer.id}/group-placement/aliases/`, body),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["group-placement", customer.id] }),
@@ -306,30 +306,8 @@ export function PlacementMoves({ customer }: { customer: Customer }) {
     || [r.hostname, r.site_value, r.group_value, r.current_group, r.current_site, r.target?.name ?? ""].some((v) => v.toLowerCase().includes(needle)));
   const changed = () => setRound((n) => n + 1);
 
-  const run = async (step: (r: Row) => Promise<Result>) => {
-    setBusy(true);
-    stopRef.current = false;
-    const done: Result[] = [];
-    setResults([]);
-    for (const row of movable) {
-      if (stopRef.current) { done.push({ device: "", ok: false, text: `Stopped: ${movable.length - done.length} device(s) were not sent.` }); break; }
-      let result: Result;
-      try { result = await step(row); } catch (error) { result = { device: row.hostname, ok: false, text: describeError(error) }; }
-      done.push(result);
-      setResults([...done]);
-      if (result.stop) { done.push({ device: "", ok: false, text: `Stopped after this answer: the remaining ${movable.length - done.length} device(s) were not sent. Fix the cause first.` }); break; }
-    }
-    setResults([...done]);
-    setBusy(false);
-    changed();
-    void qc.invalidateQueries({ queryKey: ["group-moves", customer.id] });
-    void qc.invalidateQueries({ queryKey: ["group-placement", customer.id, "plan"] });
-  };
-  const moveAll = () => run(async (row) => ({ device: row.hostname, ...moveOutcome(await moveNow(customer.id, row.asset_id, targetOf(row), reason.trim())) }));
-  const suggestAll = () => run(async (row) => {
-    await api.post<Proposal>(`/customers/${customer.id}/group-moves/`, { asset: row.asset_id, target_group: targetOf(row), reason: reason.trim() });
-    return { device: row.hostname, ok: true, text: "Suggested; waiting for an administrator" };
-  });
+  const moveAll = () => batch.start("move", movable.filter((r) => r.move_now_allowed !== false).map((r) => ({ asset: r.asset_id, target_group: targetOf(r) })), reason.trim(), "placement");
+  const suggestAll = () => batch.start("suggest", movable.map((r) => ({ asset: r.asset_id, target_group: targetOf(r) })), reason.trim(), "placement");
   const downloadScript = async () => {
     setScriptBusy(true);
     setScriptError("");
@@ -341,7 +319,8 @@ export function PlacementMoves({ customer }: { customer: Customer }) {
       setScriptBusy(false);
     }
   };
-  const groups = new Set(movable.map(targetOf)).size;
+  const directMoves = movable.filter((r) => r.move_now_allowed !== false);
+  const groups = new Set((data?.move_now_allowed ? directMoves : movable).map(targetOf)).size;
 
   return (
     <div className="space-y-4">
@@ -355,6 +334,7 @@ export function PlacementMoves({ customer }: { customer: Customer }) {
           {(p) => (
             <div className="space-y-4">
               <Coverage c={p.coverage} />
+              {p.counts.stale_fields ? <p role="status" className="text-sm text-amber-900">{p.counts.stale_fields} device(s) have old or undated custom fields. Refresh their details before proposing placement changes.</p> : null}
               <Mappings customer={customer} plan={p} canEdit={canEdit} />
               <section aria-label="Proposed moves" className="list-workspace space-y-3">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -391,7 +371,7 @@ export function PlacementMoves({ customer }: { customer: Customer }) {
                         return (
                           <tr key={r.asset_id} className="border-t border-slate-100 align-top">
                             <td className="px-2 py-1">
-                              {targetOf(r) ? <input type="checkbox" aria-label={`Move ${r.hostname}`} checked={!unticked[r.asset_id]} disabled={busy}
+                              {targetOf(r) ? <input type="checkbox" aria-label={`Move ${r.hostname}`} checked={!unticked[r.asset_id] && (!p.move_now_allowed || r.move_now_allowed !== false)} disabled={busy || (p.move_now_allowed && r.move_now_allowed === false)}
                                 onChange={(e) => { setUnticked({ ...unticked, [r.asset_id]: !e.target.checked }); changed(); }} /> : null}
                             </td>
                             <td className="px-2 py-1"><Link className="text-sky-800 underline" to={`/assets/${r.asset_id}`}>{r.hostname}</Link></td>
@@ -401,7 +381,7 @@ export function PlacementMoves({ customer }: { customer: Customer }) {
                             <td className="px-2 py-1">
                               {pick ? (
                                 <span className="flex flex-wrap items-center gap-1">
-                                  <select className="input max-w-56" aria-label={`Group for ${r.hostname}`} value={choice[r.asset_id] ?? ""} disabled={busy}
+                                  <select className="input max-w-56" aria-label={`Group for ${r.hostname}`} value={choice[r.asset_id] ?? ""} disabled={busy || (p.move_now_allowed && r.move_now_allowed === false)}
                                     onChange={(e) => { setChoice({ ...choice, [r.asset_id]: e.target.value }); changed(); }}>
                                     <option value="">Choose a group of {r.site?.name}…</option>
                                     {r.choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -414,7 +394,7 @@ export function PlacementMoves({ customer }: { customer: Customer }) {
                                 </span>
                               ) : r.target ? <strong className="font-medium">{r.target.name}</strong> : <span className="text-slate-400">—</span>}
                             </td>
-                            <td className="px-2 py-1 text-xs"><Badge tone={tone}>{label}</Badge> {r.note}{r.has_pending_suggestion ? " (an open suggestion exists)" : ""}</td>
+                            <td className="px-2 py-1 text-xs"><Badge tone={tone}>{label}</Badge> {r.note}{r.move_now_allowed === false && p.move_now_allowed ? ` ? ${r.execution_unavailable_reason || "Moves unavailable for this source"}` : ""}{r.fields_collected_at ? ` ? fields read ${r.fields_collected_at}` : ""}{r.has_pending_suggestion ? " (an open suggestion exists)" : ""}</td>
                           </tr>
                         );
                       })}
@@ -425,19 +405,19 @@ export function PlacementMoves({ customer }: { customer: Customer }) {
                 {remember.isError ? <p role="alert" className="text-sm text-red-700">{describeError(remember.error)}</p> : null}
 
                 {movable.length ? (
-                  p.move_now_allowed ? (
+                  p.move_now_allowed && directMoves.length ? (
                     <div className="space-y-2 rounded-md bg-slate-50 p-3 text-sm ring-1 ring-inset ring-slate-200" role="group" aria-label="Move the devices">
                       <label className="list-label max-w-xl">Note for the audit log (optional)
                         <input className="input" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Placement from Ministry / Department" />
                       </label>
                       <ApproveChoices key={round} label="Approve the moves"
-                        summary={<>Move <strong>{movable.length}</strong> device{movable.length === 1 ? "" : "s"} to <strong>{groups}</strong> group{groups === 1 ? "" : "s"} in VSA X (each device&apos;s new group policies apply). Press <em>Approve</em>, then choose <em>Apply</em>, <em>Download python script</em> or <em>Discard</em>.</>}
-                        onApply={() => void moveAll()}
+                        summary={<>Move <strong>{movable.filter((r) => r.move_now_allowed !== false).length}</strong> device{movable.length === 1 ? "" : "s"} to <strong>{groups}</strong> group{groups === 1 ? "" : "s"} in VSA X (each device&apos;s new group policies apply). Press <em>Approve</em>, then choose <em>Apply</em>, <em>Download python script</em> or <em>Discard</em>.</>}
+                        onApply={() => { void moveAll().catch(() => undefined); }}
                         script={{ onClick: () => void downloadScript(), busy: scriptBusy }}
-                        onDiscard={() => { setChoice({}); setUnticked(Object.fromEntries(movable.map((r) => [r.asset_id, true]))); setResults([]); changed(); }}
+                        onDiscard={() => { setChoice({}); setUnticked(Object.fromEntries(movable.map((r) => [r.asset_id, true]))); changed(); }}
                         busy={busy}
                         applyNote={<p className="text-xs text-slate-500">The script moves the same ticked devices, each to its group, with the documented VSA X API. It asks for the API token when it runs; the token is never written into the file.</p>} />
-                      {busy ? <button type="button" className="btn-secondary" onClick={() => { stopRef.current = true; }}>Stop after the current device</button> : null}
+
                       {scriptError ? <p role="alert" className="text-xs text-red-700">{scriptError}</p> : null}
                     </div>
                   ) : canSuggest ? (
@@ -446,10 +426,11 @@ export function PlacementMoves({ customer }: { customer: Customer }) {
                       <label className="list-label max-w-xl">Reason (at least 10 characters)
                         <input className="input" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
                       </label>
-                      <button type="button" className="btn-primary" disabled={reason.trim().length < 10 || busy} onClick={() => void suggestAll()}>Suggest {movable.length} move{movable.length === 1 ? "" : "s"}</button>
+                      <button type="button" className="btn-primary" disabled={reason.trim().length < 10 || busy} onClick={() => { void suggestAll().catch(() => undefined); }}>Suggest {movable.length} move{movable.length === 1 ? "" : "s"}</button>
                     </div>
                   ) : null
                 ) : <p className="text-sm text-slate-600">Nothing ticked to move.</p>}
+                {batch.progress}
                 {results.length ? (
                   <ul aria-label="Move results" aria-live="polite" className="space-y-0.5 text-xs">
                     {busy ? <li>Working… {results.length} of {movable.length} done</li> : null}

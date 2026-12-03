@@ -89,6 +89,7 @@ test("viewer of DEMO-B cannot reach DEMO-A inventory and cannot sync", async ({ 
 test("catalog import cannot be approved by its own submitter", async ({ page }) => {
   await login(page, "demo.superadmin@demo.invalid");
   await openNav(page, "Settings");
+  await page.getByRole("group", { name: "Settings area" }).getByRole("button", { name: "Catalogs", exact: true }).click();
   await page.getByRole("tab", { name: "Software catalog" }).click();
   await expect(page.getByRole("heading", { name: "Import from the VSA application catalog" })).toBeVisible();
   await page.getByText("Import reference versions as JSON (advanced)").click();

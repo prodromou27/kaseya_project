@@ -23,12 +23,17 @@ export function ExportButton({
 }) {
   const id = useId();
   const [format, setFormat] = useState(formats[0] ?? "csv");
-  const [runId, setRunId] = useState<string | null>(null);
+  const [exported, setExported] = useState<{ id: string; scope: string } | null>(null);
   const cleanFilters = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== ""));
+  const scope = JSON.stringify([customer.id, reportType, format, Object.entries(cleanFilters).sort(([a], [b]) => a.localeCompare(b)), options]);
+  const runId = exported?.scope === scope ? exported.id : null;
   const request = useMutation({
-    mutationFn: () =>
-      api.post<ReportRun>(`/customers/${customer.id}/reports/`, { report_type: reportType, format, filters: cleanFilters, ...(options ? { options } : {}) }),
-    onSuccess: (run) => setRunId(run.id),
+    mutationFn: async () => {
+      const requestedScope = scope;
+      const run = await api.post<ReportRun>(`/customers/${customer.id}/reports/`, { report_type: reportType, format, filters: cleanFilters, ...(options ? { options } : {}) });
+      return { run, scope: requestedScope };
+    },
+    onSuccess: ({ run, scope }) => setExported({ id: run.id, scope }),
   });
   const run = useQuery({
     queryKey: ["report-run", runId],

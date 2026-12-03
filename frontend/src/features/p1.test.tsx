@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -108,6 +108,18 @@ describe("assets", () => {
 });
 
 describe("software versions", () => {
+  it("loads a saved list without replacing the active software tab", async () => {
+    const saved = { id: "v1", name: "Current versions", view_type: "software", owner: "eng@example.test", shared: false,
+      filters: { state: "current" }, layout: {} };
+    const { calls } = routes({
+      [`GET ${base}/saved-views/`]: { body: page([saved]) },
+      [`GET ${base}/saved-views/v1/`]: { body: saved },
+    });
+    renderApp("/software?view=installations&saved_view=v1");
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Classification" })).toHaveValue("current"));
+    expect(screen.getByRole("tab", { name: "Installations" })).toHaveAttribute("aria-selected", "true");
+    expect(calls.some((c) => c.url.includes("/saved-views/installations/"))).toBe(false);
+  });
   it("clears an empty product search without mixing in the installation or exception lists", async () => {
     routes();
     renderApp("/software");

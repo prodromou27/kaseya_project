@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { moveBatchRoutes } from "../test/moveBatchRoutes";
 import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
 
 const admin = { ...customerA, my_capabilities: ["customer.read", "customer.group_move.propose", "customer.group_move.approve"] };
@@ -34,15 +35,16 @@ const plan = {
 };
 const moved = { id: "p1", asset: "a1", target_group: "g1", state: "approved", execution: { state: "succeeded", error_code: "", answer: null } };
 
-function routes(ruleSet = true) {
+function routes(ruleSet = true, planData = plan) {
   window.sessionStorage.setItem("okp.selectedCustomer", customerA.id);
   return mockFetch({
+    ...moveBatchRoutes(customerA.id),
     "GET /api/v1/auth/me/": { body: makeMe({ email: "admin@example.test" }) },
     "GET /api/v1/customers/": { body: page([admin]) },
     [`GET ${base}/group-moves/`]: { body: page([]) },
     [`GET ${base}/group-placement/rule/`]: { body: { site_field: ruleSet ? "Ministry" : "", group_field: ruleSet ? "Department" : "", updated_at: null, updated_by: "", approved_fields: ["Department", "Ministry"] } },
     [`POST ${base}/group-placement/rule/`]: { body: { site_field: "Ministry", group_field: "Department", updated_at: null, updated_by: "", approved_fields: ["Department", "Ministry"] } },
-    [`GET ${base}/group-placement/plan/`]: { body: plan },
+    [`GET ${base}/group-placement/plan/`]: { body: planData },
     [`GET ${base}/group-placement/aliases/`]: { body: { aliases: [] } },
     [`POST ${base}/group-placement/aliases/`]: { status: 201, body: { id: "x1", kind: "site", value: "MoF", instance: "i1", site: "", target: "902", target_name: "Ministry of Finance" } },
     [`POST ${base}/group-moves/move-now/`]: { body: moved },
@@ -50,6 +52,17 @@ function routes(ruleSet = true) {
 }
 
 describe("group moves by custom fields (GMP-01)", () => {
+  it("never implicitly accepts mapping suggestions outside the visible 300 rows", async () => {
+    const combos = Array.from({ length: 301 }, (_, i) => ({ ...plan.to_map[0]!, site_value: `Ministry ${i}` }));
+    const { calls } = routes(true, { ...plan, to_map: combos });
+    renderApp("/group-moves?tab=placement");
+    const table = await screen.findByRole("table", { name: "Value combinations to map" });
+    expect(within(table).queryByLabelText("Agent group for Ministry 300 / it")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save 0 chosen mappings on this page" })).toBeDisabled();
+    await userEvent.selectOptions(within(table).getByLabelText("Agent group for Ministry 0 / it"), "g3");
+    await userEvent.click(screen.getByRole("button", { name: "Save 1 chosen mapping on this page" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST" && c.url.endsWith("/aliases/"))).toHaveLength(1));
+  });
   it("saves which fields hold the site and the group", async () => {
     const { calls } = routes(false);
     renderApp("/group-moves?tab=placement");
@@ -74,23 +87,25 @@ describe("group moves by custom fields (GMP-01)", () => {
     expect(group).toHaveTextContent("Move 2 devices to 2 groups");
     await userEvent.click(within(group).getByRole("button", { name: "Approve" }));
     await userEvent.click(within(group).getByRole("button", { name: "Apply" }));
-    await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/move-now/")).length).toBe(2));
-    const bodies = calls.filter((c) => c.url.endsWith("/move-now/")).map((c) => JSON.parse(String(c.init?.body)));
-    expect(bodies.map((b) => [b.asset, b.target_group])).toEqual([["a1", "g1"], ["a2", "g2"]]);
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST" && c.url.endsWith("/group-move-batches/")).length).toBe(1));
+    const body = JSON.parse(String(calls.find((c) => c.method === "POST" && c.url.endsWith("/group-move-batches/"))?.init?.body));
+    expect(body.items).toEqual([{ asset: "a1", target_group: "g1" }, { asset: "a2", target_group: "g2" }]);
+    expect(body.origin).toBe("placement");
   });
 
-  it("maps value combinations to agent groups, prefilled with the suggestion, and says how many devices were read", async () => {
+  it("maps value combinations to agent groups, requiring explicit acceptance of suggestions, and says how many devices were read", async () => {
     const { calls } = routes();
     renderApp("/group-moves?tab=placement");
     expect(await screen.findByText(/have been read for/)).toHaveTextContent("Custom fields have been read for 12 of 40 devices");
     expect(screen.getByText(/have been read for/)).toHaveTextContent("about 3 more syncs");
     const table = await screen.findByRole("table", { name: "Value combinations to map" });
     const mof = within(table).getByLabelText("Agent group for MoF / it") as HTMLSelectElement;
-    expect(mof.value).toBe("g3"); // the suggestion is preselected
+    expect(mof.value).toBe("");
+    await userEvent.selectOptions(mof, "g3");
     expect(within(table).getByText(/suggested 95%/)).toBeInTheDocument();
     expect(within(table).getByText("No suggestion: choose the group.")).toBeInTheDocument();
     await userEvent.selectOptions(within(table).getByLabelText("Agent group for DRCOR / no value"), "g1");
-    await userEvent.click(screen.getByRole("button", { name: "Save 2 chosen mappings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save 2 chosen mappings on this page" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "POST" && c.url.endsWith("/group-placement/aliases/")).length).toBe(2));
     const bodies = calls.filter((c) => c.method === "POST" && c.url.endsWith("/group-placement/aliases/")).map((c) => JSON.parse(String(c.init?.body)));
     expect(bodies).toEqual([

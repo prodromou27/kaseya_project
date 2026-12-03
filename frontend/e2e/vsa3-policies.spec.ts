@@ -26,6 +26,7 @@ const tile = (page: Page, label: string) => page.locator("div.rounded", { has: p
 test("engineer sees assignment states kept apart and policy configuration labelled", async ({ page }) => {
   await login(page, "demo.engineer.a@demo.invalid");
   await openNav(page, "Patch policies");
+  await page.getByRole("tab", { name: "Policies & drift", exact: true }).click();
   await expect(tile(page, "Policy assigned")).toContainText("112");
   await expect(tile(page, "No Policy (explicit)")).toContainText("11");
   await expect(tile(page, "No Patch Management entry")).toContainText("7");
@@ -42,6 +43,7 @@ test("engineer sees assignment states kept apart and policy configuration labell
 test("expectation needs a second administrator, then drives drift", async ({ page }) => {
   await login(page, "demo.admin.a@demo.invalid");
   await openNav(page, "Patch policies");
+  await page.getByRole("tab", { name: "Policies & drift", exact: true }).click();
   await page.getByLabel("Scope type").selectOption("group");
   await page.getByLabel("Scope", { exact: true }).selectOption("20011"); // HQ / Workstations
   await page.getByLabel("Expected policy").selectOption("301");
@@ -56,6 +58,7 @@ test("expectation needs a second administrator, then drives drift", async ({ pag
   await login(page, "demo.superadmin@demo.invalid");
   await selectDemoA(page);
   await openNav(page, "Patch policies");
+  await page.getByRole("tab", { name: "Policies & drift", exact: true }).click();
   await page.getByRole("table", { name: "Expected policies" }).getByRole("button", { name: "Approve" }).click();
   await expect(page.getByRole("table", { name: "Expected policies" })).toContainText("approved");
   // Group 20011 (HQ/Workstations, 75 devices): 58 on 301, 7 explicit No Policy, 6 drifted to 302, 4 not reported.
@@ -64,6 +67,6 @@ test("expectation needs a second administrator, then drives drift", async ({ pag
   await expect(tile(page, "Expected a policy; No Policy is explicitly configured")).toHaveText(/\D7$/);
   await expect(tile(page, "A different policy is assigned")).toHaveText(/\D6$/);
   await expect(tile(page, "No approved expectation covers this device")).toHaveText(/\D55$/);
-  await page.getByLabel("Drift").selectOption("missing_policy");
+  await page.getByRole("combobox", { name: "Drift", exact: true }).selectOption("missing_policy");
   await expect(page.getByRole("table", { name: "Patch policy by device" })).toContainText("No Policy (explicitly configured)");
 });

@@ -81,6 +81,66 @@ class GroupMoveExecution(models.Model):
         return f"Group move execution {self.proposal_id} ({self.state})"
 
 
+class GroupMoveBatch(models.Model):
+    """Durable operator intent. Cancellation stops future devices, never an in-flight vendor request."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    mode = models.CharField(
+        max_length=16, choices=[(v, v) for v in ("move", "suggest", "execute", "approve", "reject", "verify")]
+    )
+    origin = models.CharField(
+        max_length=16, default="manual", choices=[("manual", "manual"), ("placement", "placement")]
+    )
+    reason = models.CharField(max_length=1000, blank=True)
+    state = models.CharField(
+        max_length=16,
+        default="queued",
+        choices=[(v, v) for v in ("queued", "running", "completed", "cancelled", "failed")],
+    )
+    cancel_requested = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True)
+    finished_at = models.DateTimeField(null=True)
+    heartbeat_at = models.DateTimeField(null=True)
+    error_code = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "id"]
+        indexes = [models.Index(fields=["customer", "state", "created_at"], name="inventory_batch_state_idx")]
+
+    def __str__(self):
+        return f"Group move batch {self.pk} ({self.state})"
+
+
+class GroupMoveBatchItem(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    batch = models.ForeignKey(GroupMoveBatch, on_delete=models.PROTECT, related_name="items")
+    customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT)
+    asset = models.ForeignKey("inventory.Asset", on_delete=models.PROTECT)
+    target_group = models.ForeignKey("inventory.GroupNode", on_delete=models.PROTECT)
+    proposal = models.ForeignKey(GroupMoveRequest, null=True, on_delete=models.PROTECT)
+    position = models.PositiveIntegerField()
+    hostname = models.CharField(max_length=255)
+    state = models.CharField(
+        max_length=16,
+        default="pending",
+        choices=[(v, v) for v in ("pending", "running", "succeeded", "failed", "unknown", "not_run")],
+    )
+    message = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["position"]
+        constraints = [
+            models.UniqueConstraint(fields=["batch", "asset"], name="inventory_batch_asset_unique"),
+            models.UniqueConstraint(fields=["batch", "position"], name="inventory_batch_position_unique"),
+        ]
+
+    def __str__(self):
+        return f"Group move batch item {self.pk} ({self.state})"
+
+
 class Asset(models.Model):
     """Stable identity of a source device. Descriptive data lives in per-generation ``AssetObservation`` rows.
 

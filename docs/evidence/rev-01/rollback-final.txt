@@ -1,0 +1,3 @@
+90 objects imported automatically (use -v 2 for details).
+
+{"fixture_only": true, "path": "0022 -> 0021 -> 0022", "preserved": {"Customer": 2, "User": 5, "Asset": 130, "GroupMoveRequest": 1, "AuditEvent": 3}}

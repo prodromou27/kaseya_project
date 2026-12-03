@@ -1,7 +1,17 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
-from . import changes_views, details_views, health_views, move_views, network_views, placement_views, scope_views, views
+from . import (
+    batch_views,
+    changes_views,
+    details_views,
+    health_views,
+    move_views,
+    network_views,
+    placement_views,
+    scope_views,
+    views,
+)
 
 router = SimpleRouter()
 router.register("assets", views.AssetDetailViewSet, basename="asset")
@@ -24,6 +34,7 @@ nested.register("subnets", network_views.CustomerSubnetViewSet, basename="custom
 nested.register("cleanup", network_views.CustomerCleanupViewSet, basename="customer-cleanup")
 nested.register("scope-custom-fields", network_views.CustomerScopeFieldsViewSet, basename="customer-scope-fields")
 nested.register("group-moves", move_views.GroupMoveViewSet, basename="customer-group-move")
+nested.register("group-move-batches", batch_views.GroupMoveBatchViewSet, basename="customer-group-move-batch")
 nested.register("group-placement", placement_views.PlacementViewSet, basename="customer-group-placement")
 nested.register(
     "group-placement-aliases", placement_views.PlacementAliasViewSet, basename="customer-group-placement-alias"

@@ -29,10 +29,13 @@ for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["ph
     await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
     const selector = page.locator("#customer-selector");
     await selector.selectOption((await selector.locator("option", { hasText: "DEMO-A" }).first().getAttribute("value")) ?? "");
+    const findings: Record<string, string[]> = {};
     for (const path of PAGES) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
-      expect(await violations(page), path).toEqual([]);
+      const found = await violations(page);
+      if (found.length) findings[path] = found;
     }
+    expect(findings, "WCAG violations by page").toEqual({});
   });
 }

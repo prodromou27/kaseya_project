@@ -1,5 +1,7 @@
 # Product roadmap and delivery gates
 
+**2026-12-03 — REV-01 review corrections:** address the seven current implementation findings, with persistent server jobs replacing browser-owned bulk move loops, preflight and freshness checks, explicit mapping choices, layout/export identity and per-source move availability. Migration 0022 is additive. See [REVIEW_FIXES.md](REVIEW_FIXES.md) for results, rollout and remaining gates. Next planned product slice: LIST-03 guided reconciliation.
+
 **CIDR-02 correction:** expose device destinations on the onboarding group itself, with approved/observed subnet evidence above naming-only hints and the existing manual review/transfer boundary. No migration or vendor API change. Evidence: ONBOARDING_SUGGESTIONS.md. LIST-03 remains the next product slice; external gates remain open.
 
 **2026-11-14 usability continuation:** LIST-02 completes focused software/update workspaces, search/export parity, full device-coverage paging and a separately protected coverage report. Local fixture evidence: 614 backend tests (plus final 11-case feature rerun), 89 frontend tests, 43 full browser scenarios; no migration needed. See INTELLIGENCE_LISTS.md. Next: LIST-03 guided reconciliation; then LIST-04 presentation beyond Devices and report/mobile refinement. Historical Docker, live pilot and production gates remain open.

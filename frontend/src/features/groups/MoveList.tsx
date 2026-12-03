@@ -1,12 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { ApproveChoices } from "../../components/ApproveChoices";
 import { Badge } from "../../components/ui";
 import { api, apiDownloadPost, apiUpload, describeError } from "../../lib/api";
 import type { Customer } from "../../lib/types";
-import { moveNow, moveOutcome, type Proposal } from "./GroupMovesPage";
+import { useMoveBatch } from "./MoveBatches";
 
 /**
  * MOV-02: move a list of devices to one group. Paste names / serials / device IDs or upload TXT, CSV or XLSX, choose
@@ -27,7 +27,6 @@ type Check = {
   execution_available: boolean; execution_unavailable_reason: string; move_now_allowed: boolean;
   prefix_length?: number; onboarding_groups?: number;
 };
-type Result = { device: string; ok: boolean; text: string };
 
 const SKIPPED: [string, string][] = [
   ["not_in_vsa", "not in VSA X"], ["already_there", "already in the group"], ["other_organization", "other organisation"],
@@ -42,7 +41,6 @@ const CRLF = String.fromCharCode(13, 10);
 export function MoveList({ customer, mode = "exact" }: { customer: Customer; mode?: "exact" | "prefix" }) {
   const prefix = mode === "prefix";
   const [picked, setPicked] = useState<Record<string, boolean>>({}); // asset id -> ticked (overrides the default)
-  const qc = useQueryClient();
   const canSuggest = customer.my_capabilities.includes("customer.group_move.propose");
   const [target, setTarget] = useState("");
   const [text, setText] = useState("");
@@ -51,9 +49,8 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
   const [find, setFind] = useState("");
   const [round, setRound] = useState(0); // a new check or a finished run asks for Approve again
   const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [results, setResults] = useState<Result[]>([]);
-  const stopRef = useRef(false);
+  const batch = useMoveBatch(customer);
+  const { busy, results } = batch;
   const destinations = useQuery({
     queryKey: ["group-move-destinations", customer.id],
     queryFn: ({ signal }) => api.get<{ groups: Destination[] }>(`/customers/${customer.id}/group-moves/destinations/`, undefined, signal),
@@ -64,7 +61,7 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
     mutationFn: () => file
       ? apiUpload<Check>(endpoint, file, "file", prefix ? { target_group: target, prefix_length: "13" } : { target_group: target })
       : api.post<Check>(endpoint, prefix ? { text, target_group: target, prefix_length: 13 } : { text, target_group: target }),
-    onSuccess: () => { setResults([]); setRound((n) => n + 1); setPicked({}); },
+    onSuccess: () => { setRound((n) => n + 1); setPicked({}); },
   });
   const data = check.data;
   const ticked = (r: Row) => r.status === "move" && Boolean(r.asset_id) && (picked[r.asset_id ?? ""] ?? !r.many);
@@ -72,35 +69,7 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
   const groups = destinations.data?.groups ?? [];
   const sources = new Set(groups.map((g) => g.source)).size > 1;
 
-  const run = async (step: (r: Row) => Promise<Result>) => {
-    setBusy(true);
-    stopRef.current = false;
-    const done: Result[] = [];
-    setResults([]);
-    for (const row of movable) {
-      if (stopRef.current) { done.push({ device: "", ok: false, text: `Stopped: ${movable.length - done.length} device(s) were not sent.` }); break; }
-      let result: Result & { stop?: boolean };
-      try {
-        result = await step(row);
-      } catch (error) {
-        result = { device: row.hostname, ok: false, text: describeError(error) };
-      }
-      done.push(result);
-      setResults([...done]);
-      if (result.stop) {
-        done.push({ device: "", ok: false, text: `Stopped after this answer: the remaining ${movable.length - done.length} device(s) were not sent. Fix the cause first.` });
-        break;
-      }
-    }
-    setResults([...done]);
-    setBusy(false);
-    setRound((n) => n + 1);
-    void qc.invalidateQueries({ queryKey: ["group-moves", customer.id] });
-  };
-  const moveAll = () => run(async (row) => {
-    const outcome = moveOutcome(await moveNow(customer.id, row.asset_id ?? "", target, reason.trim()));
-    return { device: row.hostname, ...outcome };
-  });
+  const moveAll = () => batch.start("move", movable.map((row) => ({ asset: row.asset_id ?? "", target_group: target })), reason.trim());
   const [scriptBusy, setScriptBusy] = useState(false);
   const [scriptError, setScriptError] = useState("");
   const downloadScript = async () => {
@@ -117,10 +86,7 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
       setScriptBusy(false);
     }
   };
-  const suggestAll = () => run(async (row) => {
-    await api.post<Proposal>(base + "/", { asset: row.asset_id, target_group: target, reason: reason.trim() });
-    return { device: row.hostname, ok: true, text: "Suggested; waiting for an administrator" };
-  });
+  const suggestAll = () => batch.start("suggest", movable.map((row) => ({ asset: row.asset_id ?? "", target_group: target })), reason.trim());
 
   const needle = find.trim().toLowerCase();
   const shown = data
@@ -251,9 +217,9 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
                     Move <strong>{movable.length}</strong> device{movable.length === 1 ? "" : "s"} to <strong>{data.target.name}</strong> in VSA X
                     (the new group&apos;s policies apply). Press <em>Approve</em>, then choose <em>Apply</em>, <em>Download python script</em> or <em>Discard</em>.
                   </>}
-                  onApply={() => void moveAll()}
+                  onApply={() => { void moveAll().catch(() => undefined); }}
                   script={{ onClick: () => void downloadScript(), busy: scriptBusy }}
-                  onDiscard={() => { check.reset(); setResults([]); setPicked({}); setScriptError(""); }}
+                  onDiscard={() => { check.reset(); setPicked({}); setScriptError(""); }}
                   busy={busy}
                   applyNote={<p className="text-xs text-slate-500">
                     The script moves the same {prefix ? "ticked " : ""}devices with the documented VSA X API. Run it from a workstation the
@@ -261,7 +227,7 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
                     file or fetched from the server. Downloading it sends nothing to VSA X.
                   </p>}
                 />
-                {busy ? <button type="button" className="btn-secondary" onClick={() => { stopRef.current = true; }}>Stop after the current device</button> : null}
+
                 {scriptError ? <p role="alert" className="text-xs text-red-700">{scriptError}</p> : null}
               </div>
             ) : canSuggest ? (
@@ -272,11 +238,12 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
                 <label className="list-label max-w-xl">Reason (at least 10 characters)
                   <input className="input" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
                 </label>
-                <button type="button" className="btn-primary" disabled={reason.trim().length < 10 || busy} onClick={() => void suggestAll()}>Suggest {movable.length} move{movable.length === 1 ? "" : "s"}</button>
+                <button type="button" className="btn-primary" disabled={reason.trim().length < 10 || busy} onClick={() => { void suggestAll().catch(() => undefined); }}>Suggest {movable.length} move{movable.length === 1 ? "" : "s"}</button>
               </div>
             ) : null
           ) : <p className="text-sm text-slate-600">{prefix && data.to_move ? "No device is ticked." : "Nothing to move: every line is skipped."}</p>}
 
+          {batch.progress}
           {results.length ? (
             <ul aria-label="Move results" aria-live="polite" className="space-y-0.5 text-xs">
               {busy ? <li>Working… {results.length} of {movable.length} done</li> : null}

@@ -258,6 +258,11 @@ CELERY_BEAT_SCHEDULE["prune-old-snapshots"] = {
 }
 CELERY_TASK_ROUTES["apps.integrations.tasks.prune_old_snapshots"] = {"queue": "maintenance"}
 CELERY_TASK_ROUTES["apps.customfields.tasks.*"] = {"queue": "sync_vsa"}
+CELERY_TASK_ROUTES["apps.inventory.tasks.*"] = {"queue": "sync_vsa"}
+CELERY_BEAT_SCHEDULE["dispatch-group-move-batches"] = {
+    "task": "apps.inventory.tasks.dispatch_move_batches",
+    "schedule": 60.0,
+}
 SYNC_MAX_DROP_RATIO = float(env_str("SYNC_MAX_DROP_RATIO", "0.5"))
 # Approving a source mapping creates a sync schedule with this interval (editable under Admin -> Sync schedules).
 SYNC_DEFAULT_INTERVAL_HOURS = env_int("SYNC_DEFAULT_INTERVAL_HOURS", 24)

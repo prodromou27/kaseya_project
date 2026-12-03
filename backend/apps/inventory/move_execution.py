@@ -32,7 +32,7 @@ from apps.integrations.vsa.writer import (
     availability,
 )
 
-from .models import GroupMoveExecution, GroupMoveRequest, GroupNode
+from .models import Asset, GroupMoveExecution, GroupMoveRequest, GroupNode
 from .queries import current_observations, stale_cutoff
 
 logger = logging.getLogger("portal.inventory")
@@ -42,7 +42,7 @@ VERIFIABLE = ("unknown", "unverified", "sending")
 RETRYABLE_ERROR = "still_in_source_group"
 # VSA X answered 2xx without the documented answer and the device stayed put (live tenant 2026-11-23).
 NOT_APPLIED_ERROR = "accepted_not_applied"
-RETRYABLE_ERRORS = (RETRYABLE_ERROR, NOT_APPLIED_ERROR)
+RETRYABLE_ERRORS = (RETRYABLE_ERROR, NOT_APPLIED_ERROR, "preflight_unavailable")
 
 
 def retryable(execution: GroupMoveExecution | None) -> bool:
@@ -93,6 +93,16 @@ def _start(customer: Any, user: Any, proposal_id: Any, request: Any) -> tuple[Gr
         )
         if proposal is None:
             raise NotFound()
+        # Reserve the device, not just this proposal. Other approved proposals must not overlap a send.
+        Asset.objects.select_for_update().get(customer=customer, pk=proposal.asset_id)
+        if (
+            GroupMoveExecution.objects.filter(
+                customer=customer, proposal__asset_id=proposal.asset_id, state__in=VERIFIABLE
+            )
+            .exclude(proposal=proposal)
+            .exists()
+        ):
+            raise ValidationError({"execute": "Another move for this device is unresolved. Verify it first."})
         if proposal.state != "approved":
             raise ValidationError({"execute": "Only approved proposals can be executed."})
         previous = GroupMoveExecution.objects.filter(proposal=proposal).first()
@@ -170,6 +180,23 @@ def execute_move(
         raise ValidationError({"execute": str(exc)}) from exc
     proposal, execution = _start(customer, user, proposal_id, request)
     target = proposal.target_group.external_id
+    observed = _read_back(proposal)
+    if observed is None or observed != proposal.source_group_id:
+        execution.state = "failed"
+        execution.error_code = "preflight_unavailable" if observed is None else "source_group_changed"
+        execution.observed_group_id = observed or ""
+        execution.finished_at = timezone.now()
+        execution.save()
+        _audit("group_move.preflight_blocked", "failure", user, proposal, request, error_code=execution.error_code)
+        raise ValidationError(
+            {
+                "execute": (
+                    "Nothing was sent: the current VSA X group could not be verified. Try again after restoring access."
+                    if observed is None
+                    else "Nothing was sent: the live VSA X group changed. Synchronize and review a new proposal."
+                )
+            }
+        )
     answer: dict[str, Any] = {}
     try:
         answer = writer.move(proposal.asset.external_id, target)

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { moveBatchRoutes } from "../test/moveBatchRoutes";
 import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
 
 const admin = { ...customerA, my_capabilities: ["customer.read", "customer.group_move.approve"] };
@@ -96,6 +97,7 @@ describe("group move execution", () => {
   it("with a second approver required, approves several selected suggestions at once and skips the reviewer's own", async () => {
     const pend = (id: string, name: string, by = "eng@example.test") => ({ ...proposal, id, device_name: name, requested_by: by, state: "pending", reviewed_by: null, execution_enabled: false, self_approval_allowed: false });
     const { calls } = mockFetch({
+      ...moveBatchRoutes(customerA.id, ["PC1", "PC2"], "Approved"),
       "GET /api/v1/auth/me/": { body: makeMe({ email: "admin@example.test" }) },
       "GET /api/v1/customers/": { body: page([admin]) },
       [`GET /api/v1/customers/${customerA.id}/group-moves/`]: { body: page([pend("p1", "PC1"), pend("p2", "PC2"), pend("p3", "PC3", "admin@example.test")]) },
@@ -111,7 +113,7 @@ describe("group move execution", () => {
     await userEvent.click(within(bar).getByRole("button", { name: "Approve (2)" }));
     const results = await screen.findByRole("list", { name: "Decision results" });
     await waitFor(() => expect(results).toHaveTextContent("PC2: Approved"));
-    expect(calls.filter((c) => c.method === "POST").map((c) => JSON.parse(String(c.init?.body)))).toEqual([{ decision: "approved" }, { decision: "approved" }]);
+    expect(JSON.parse(String(calls.find((c) => c.method === "POST" && c.url.endsWith("/group-move-batches/"))?.init?.body))).toMatchObject({ mode: "approve", items: [{ proposal: "p1" }, { proposal: "p2" }] });
     expect(calls.filter((c) => c.url.includes("/p3/"))).toHaveLength(0);
   });
 
@@ -120,6 +122,7 @@ describe("group move execution", () => {
     const moved = { ...proposal, execution: { state: "succeeded", executed_by: "admin@example.test", started_at: "2026-11-24T09:00:00Z",
       finished_at: null, http_status: 200, error_code: "", observed_group_id: "52", verified_at: null } };
     const { calls } = mockFetch({
+      ...moveBatchRoutes(customerA.id),
       "GET /api/v1/auth/me/": { body: makeMe({ email: "admin@example.test" }) },
       "GET /api/v1/customers/": { body: page([admin]) },
       [`GET /api/v1/customers/${customerA.id}/group-moves/`]: { body: page([own("p1", "PC1"), own("p2", "PC2")]) },
@@ -134,7 +137,7 @@ describe("group move execution", () => {
     expect(go).toBeDisabled();
     await userEvent.click(within(bar).getByLabelText(/Move 2 devices in VSA X now/));
     await userEvent.click(go);
-    await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/move-now/"))).toHaveLength(2));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST" && c.url.endsWith("/group-move-batches/"))).toHaveLength(1));
     expect(calls.some((c) => c.url.includes("/review/") || c.url.includes("/execute/"))).toBe(false);
     const list = calls.find((c) => c.method === "GET" && c.url.startsWith(`/api/v1/customers/${customerA.id}/group-moves/?`));
     expect(list?.url).toContain("view=waiting");
@@ -147,6 +150,7 @@ describe("group move execution", () => {
         http_status: 200, error_code: "unreadable_response", observed_group_id: "", verified_at: null } });
     const moved = { ...proposal, execution: { state: "succeeded" } };
     const { calls } = mockFetch({
+      ...moveBatchRoutes(customerA.id),
       "GET /api/v1/auth/me/": { body: makeMe({ email: "admin@example.test" }) },
       "GET /api/v1/customers/": { body: page([admin]) },
       [`GET /api/v1/customers/${customerA.id}/group-moves/`]: { body: page([sent("p1", "PC1"), sent("p2", "PC2")]) },
@@ -160,7 +164,7 @@ describe("group move execution", () => {
     expect(bar).not.toHaveTextContent("skipped");
     await userEvent.click(within(bar).getByRole("button", { name: "Verify in VSA X (2)" }));
     expect(await within(bar).findByRole("list", { name: "Decision results" })).toHaveTextContent("PC2: Moved in VSA X");
-    expect(calls.filter((c) => c.url.includes("/verify/"))).toHaveLength(2);
+    expect(JSON.parse(String(calls.find((c) => c.method === "POST" && c.url.endsWith("/group-move-batches/"))?.init?.body))).toMatchObject({ mode: "verify", items: [{ proposal: "p1" }, { proposal: "p2" }] });
     expect(calls.some((c) => c.url.includes("/execute/"))).toBe(false);
     expect(calls.find((c) => c.method === "GET" && c.url.includes("/group-moves/?"))?.url).toContain("view=to_verify");
   });
@@ -170,6 +174,7 @@ describe("group move execution", () => {
     const notApplied = { ...proposal, execution: { state: "failed", executed_by: "admin@example.test", started_at: "2026-11-23T14:00:00Z",
       finished_at: "2026-11-23T14:00:01Z", http_status: 200, error_code: "accepted_not_applied", observed_group_id: "89", verified_at: "2026-11-23T14:00:01Z" } };
     const { calls } = mockFetch({
+      ...moveBatchRoutes(customerA.id, ["PC1"], "VSA X did not apply the move. Stopped: the remaining moves were not sent.", true),
       "GET /api/v1/auth/me/": { body: makeMe({ email: "admin@example.test" }) },
       "GET /api/v1/customers/": { body: page([admin]) },
       [`GET /api/v1/customers/${customerA.id}/group-moves/`]: { body: page([ready("p1", "PC1"), ready("p2", "PC2"), ready("p3", "PC3")]) },
@@ -185,7 +190,8 @@ describe("group move execution", () => {
     await userEvent.click(within(bar).getByRole("button", { name: "Move in VSA X (3)" }));
     expect(await within(bar).findByRole("list", { name: "Decision results" })).toHaveTextContent("did not apply the move");
     expect(within(bar).getByRole("list", { name: "Decision results" })).toHaveTextContent("Stopped: the remaining moves were not sent");
-    expect(calls.filter((c) => c.url.includes("/execute/"))).toHaveLength(1);
+    expect(calls.filter((c) => c.method === "POST" && c.url.endsWith("/group-move-batches/"))).toHaveLength(1);
+    expect(calls.filter((c) => c.url.includes("/execute/"))).toHaveLength(0);
   });
 
   it("names the exact reason when moving is not available", async () => {

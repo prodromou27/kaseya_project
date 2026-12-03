@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from django.utils import timezone
 
 from apps.audit.models import AuditEvent
 from apps.inventory import placement
@@ -83,7 +84,13 @@ def layout(world, synced):  # noqa: F811
         fetch, _ = DeviceDetailFetch.objects.update_or_create(
             observation=o,
             kind="custom_fields",
-            defaults={"customer": o.customer, "asset": o.asset, "generation": o.generation, "status": "collected"},
+            defaults={
+                "customer": o.customer,
+                "asset": o.asset,
+                "generation": o.generation,
+                "status": "collected",
+                "collected_at": timezone.now(),
+            },
         )
         for name, value in fields.items():
             DeviceCustomField.objects.create(

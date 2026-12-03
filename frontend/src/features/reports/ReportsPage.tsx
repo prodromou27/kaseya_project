@@ -146,7 +146,7 @@ function ReportGallery({ templates, value, onPick }: { templates: ReportTemplate
                 title={t.description} className={`flex flex-col items-start justify-start rounded-lg border bg-white p-3 text-left shadow-card transition-colors hover:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-500 ${t.key === value ? "border-sky-500 ring-1 ring-sky-500" : "border-slate-200"}`}>
                 <span className="block text-sm font-medium text-slate-900">{reportName(t.title)}</span>
                 <span className="mt-0.5 line-clamp-3 text-xs text-slate-500">{t.description}</span>
-                <span className="mt-auto block pt-1.5 text-[11px] text-slate-400">{t.formats.map(formatLabel).join(" · ")}</span>
+                <span className="mt-auto block pt-1.5 text-[11px] text-slate-500">{t.formats.map(formatLabel).join(" · ")}</span>
               </button>
             ))}
           </div>

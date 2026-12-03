@@ -69,6 +69,7 @@ test("super admin approves the demo source mapping and the audit trail records i
   await expect(page.getByRole("row", { name: /Demo Org A \(fixture\)/ })).toHaveCount(0);
   await page.getByLabel("Status").selectOption("approved");
   await expect(page.getByRole("row", { name: /Demo Org A \(fixture\)/ })).toContainText("approved");
+  await page.getByRole("group", { name: "Settings area" }).getByRole("button", { name: "Monitoring & data", exact: true }).click();
   await page.getByRole("tab", { name: "Audit log" }).click();
   await expect(page.getByRole("table", { name: "System audit events" })).toContainText("mapping.approved");
 });

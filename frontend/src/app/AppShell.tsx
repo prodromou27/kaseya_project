@@ -15,7 +15,7 @@ function CustomerSelector() {
   const { customers, selected, select, isLoading, isError } = useCustomers();
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <label htmlFor="customer-selector" className="hidden text-xs font-medium text-slate-500 sm:block">Customer</label>
+      <label htmlFor="customer-selector" className="sr-only text-xs font-medium text-slate-500 sm:not-sr-only">Customer</label>
       <select id="customer-selector" className="input max-w-full bg-slate-50 pr-8 font-medium text-slate-900 sm:w-80 lg:w-96"
         value={selected?.id ?? ""} onChange={(e) => select(e.target.value || null)}
         disabled={isLoading || isError || customers.length === 0}>
@@ -116,7 +116,7 @@ function MainNav({ onNavigate, railed, onToggleRail }: { onNavigate: () => void;
           if (!group.folded) {
             return (
               <section key={group.label} aria-label={group.label}>
-                <h2 className={`mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500 ${hide}`}>{group.label}</h2>
+                <h2 className={`mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400 ${hide}`}>{group.label}</h2>
                 {links}
               </section>
             );
@@ -125,7 +125,7 @@ function MainNav({ onNavigate, railed, onToggleRail }: { onNavigate: () => void;
           return (
             <details key={group.label} aria-label={group.label} open={open} className="group/fold"
               onToggle={(e) => { const now = (e.currentTarget as HTMLDetailsElement).open; if (now !== open) toggle(group.label, now); }}>
-              <summary className={`mb-1 flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500 hover:text-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 ${hide}`}>
+              <summary className={`mb-1 flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400 hover:text-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 ${hide}`}>
                 {group.label}<span aria-hidden="true" className="transition-transform group-open/fold:rotate-90">›</span>
               </summary>
               {links}
@@ -184,7 +184,7 @@ function DeviceSearch() {
         if (hit) go(hit);
       }}>
       <label className="sr-only" htmlFor="global-device-search">Find a device in any of your customers</label>
-      <kbd aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-400 lg:block">⌘K</kbd>
+      <kbd aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 lg:block">⌘K</kbd>
       <input id="global-device-search" className="input w-full md:w-64 lg:pr-10" type="search" placeholder="Find a device (name, serial, ID)…" maxLength={100}
         role="combobox" aria-expanded={open && results.length > 0} aria-controls="device-search-results" aria-autocomplete="list"
         aria-activedescendant={open && results[active] ? `device-hit-${results[active].asset_id}` : undefined}

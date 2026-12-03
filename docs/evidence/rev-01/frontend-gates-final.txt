@@ -1,0 +1,77 @@
+> odyssey-kaseya-portal-frontend@0.1.0 typecheck
+> tsc -b --noEmit
+
+
+> odyssey-kaseya-portal-frontend@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+> odyssey-kaseya-portal-frontend@0.1.0 build
+> tsc -b && vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 189 modules transformed.
+rendering chunks...
+node.exe : [plugin vite:reporter]
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([plugin vite:reporter] :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+(!) C:/Users/cprodromou/Documents/kaseya_project/frontend/src/features/customers/AllCustomersPage.tsx is dynamically
+imported by C:/Users/cprodromou/Documents/kaseya_project/frontend/src/app/App.tsx but also statically imported by
+C:/Users/cprodromou/Documents/kaseya_project/frontend/src/features/dashboard/DashboardPage.tsx, dynamic import will
+not move module into another chunk.
+
+[plugin vite:reporter]
+(!) C:/Users/cprodromou/Documents/kaseya_project/frontend/src/features/alerts/AlertsPage.tsx is dynamically imported
+by C:/Users/cprodromou/Documents/kaseya_project/frontend/src/app/App.tsx but also statically imported by
+C:/Users/cprodromou/Documents/kaseya_project/frontend/src/app/AppShell.tsx, dynamic import will not move module into
+another chunk.
+
+computing gzip size...
+dist/index.html                                    0.51 kB │ gzip:   0.33 kB
+dist/assets/index-BwQlK1EJ.css                    52.22 kB │ gzip:   9.62 kB
+dist/assets/useDebouncedValue-7DM7vn5a.js          0.19 kB │ gzip:   0.17 kB
+dist/assets/InvestigationDeviceLink-CJwZQ6KE.js    0.29 kB │ gzip:   0.24 kB
+dist/assets/ApproveChoices-D8SNQ85F.js             1.16 kB │ gzip:   0.53 kB
+dist/assets/scopes-CKWg0SQP.js                     1.20 kB │ gzip:   0.67 kB
+dist/assets/ScopePicker-Cdtxahyy.js                1.89 kB │ gzip:   0.74 kB
+dist/assets/ExportButton-D-nPCYjS.js               2.02 kB │ gzip:   1.07 kB
+dist/assets/CustomFieldCondition-F96IVYcY.js       2.34 kB │ gzip:   0.96 kB
+dist/assets/PolicyDefinitionView-CGiUA5dh.js       2.86 kB │ gzip:   1.11 kB
+dist/assets/CustomersPage-B2pwBqgs.js              2.89 kB │ gzip:   1.35 kB
+dist/assets/NotificationsPage-Makr_7H-.js          3.50 kB │ gzip:   1.47 kB
+dist/assets/CleanupPage-CtXVAdWv.js                3.69 kB │ gzip:   1.72 kB
+dist/assets/SavedViews-FQeb9Qyo.js                 4.25 kB │ gzip:   1.65 kB
+dist/assets/ChangesPage-DYrHxNob.js                4.95 kB │ gzip:   2.09 kB
+dist/assets/DeviceFilterBar-yYGcS2Tv.js            5.07 kB │ gzip:   1.89 kB
+dist/assets/ConnectVsaPage-3dlHrcgl.js             6.14 kB │ gzip:   2.34 kB
+dist/assets/DeviceFilters-C0IB3hTG.js              6.57 kB │ gzip:   2.25 kB
+dist/assets/LifecyclePage-zhM7DZH0.js              6.72 kB │ gzip:   2.50 kB
+dist/assets/OnboardingPage-CC3GMjyX.js             8.19 kB │ gzip:   3.27 kB
+dist/assets/AutomationPage-BHw1qA0A.js             8.88 kB │ gzip:   2.89 kB
+dist/assets/OnboardingRunPage-D2mFGWEo.js          9.34 kB │ gzip:   3.35 kB
+dist/assets/MappingsPanel-CY6Q1nUG.js              9.80 kB │ gzip:   3.35 kB
+dist/assets/WindowsUpdatesPage-DepYoFG5.js        10.92 kB │ gzip:   3.54 kB
+dist/assets/AssetsPage-BIwmsSoU.js                12.45 kB │ gzip:   4.12 kB
+dist/assets/CustomerDetailPage-d2dWqUsy.js        12.48 kB │ gzip:   4.02 kB
+dist/assets/DeviceHealthPage-CeoNyR6l.js          13.96 kB │ gzip:   4.76 kB
+dist/assets/GroupNetworkPage-CuGtlD5G.js          14.50 kB │ gzip:   4.57 kB
+dist/assets/ServersPage-DTH1uEP7.js               16.29 kB │ gzip:   4.86 kB
+dist/assets/GroupSuggestions-CB8ubd7N.js          16.39 kB │ gzip:   5.37 kB
+dist/assets/DeviceScopesPage-CYCsP3II.js          17.12 kB │ gzip:   5.41 kB
+dist/assets/CompliancePage-BQ1dfaM6.js            17.66 kB │ gzip:   5.25 kB
+dist/assets/GroupsPage-CtJLw-np.js                20.30 kB │ gzip:   6.26 kB
+dist/assets/AssetDetailPage-CXcUOA1h.js           23.33 kB │ gzip:   7.15 kB
+dist/assets/ReportsPage-Ydv_WhD1.js               25.11 kB │ gzip:   7.69 kB
+dist/assets/SoftwarePage-ht4jrNZu.js              25.81 kB │ gzip:   7.61 kB
+dist/assets/PatchPoliciesPage-BBFQoVGB.js         29.98 kB │ gzip:   8.16 kB
+dist/assets/CustomFieldsPage-DgIFceKm.js          48.79 kB │ gzip:  12.84 kB
+dist/assets/DataTable-ByW1TqbI.js                 55.37 kB │ gzip:  15.08 kB
+dist/assets/GroupMovesPage-CgW8L-CH.js            55.39 kB │ gzip:  14.29 kB
+dist/assets/AdminPage-CGfXZUX8.js                 70.21 kB │ gzip:  17.49 kB
+dist/assets/index-tV6jbrWR.js                    397.30 kB │ gzip: 122.86 kB
+✓ built in 4.34s
