@@ -36,14 +36,14 @@ function NavEntry({ item, railed, onNavigate, open, onToggle }: {
     <li>
       <div className="flex items-center">
         <NavLink to={item.to} end onClick={onNavigate} title={railed ? item.label : undefined}
-          aria-current={active ? "page" : undefined} className={() => `${linkClass(active, railed)} min-w-0 flex-1`}>
+          aria-current={active ? "page" : false} className={() => `${linkClass(active, railed)} min-w-0 flex-1`}>
           <span className={active || currentKid ? "text-sky-300" : "text-slate-400"}>{item.icon}</span>
           <span className={railed ? "md:hidden" : ""}>{item.label}</span>
           {railed ? <span className="rail-tip hidden md:block">{item.label}</span> : null}
         </NavLink>
-        {kids.length ? (
+        {kids.length && !currentKid ? (
           <button type="button" onClick={onToggle} aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} ${item.label} pages`}
-            className={`ml-0.5 rounded p-1 text-slate-400 hover:bg-white/5 hover:text-white ${railed ? "md:hidden" : ""}`}>
+            className={`ml-0.5 rounded p-1 text-slate-400 hover:bg-white/5 hover:text-white ${railed ? "md:absolute md:right-0 md:opacity-0 md:focus:opacity-100" : ""}`}>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-90" : ""}`}><path d="M9 6l6 6-6 6" /></svg>
           </button>
         ) : null}
@@ -54,7 +54,7 @@ function NavEntry({ item, railed, onNavigate, open, onToggle }: {
             const here = kid === currentKid;
             return (
               <li key={`${kid.to}:${kid.label}`}>
-                <NavLink to={kid.to} end onClick={onNavigate} aria-current={here ? "page" : undefined} className={() => linkClass(here, false, true)}>
+                <NavLink to={kid.to} end onClick={onNavigate} aria-current={here ? "page" : false} className={() => linkClass(here, false, true)}>
                   {kid.label}
                 </NavLink>
               </li>
@@ -66,17 +66,22 @@ function NavEntry({ item, railed, onNavigate, open, onToggle }: {
   );
 }
 
-function MainNav({ onNavigate, railed, onToggleRail }: { onNavigate: () => void; railed: boolean; onToggleRail: () => void }) {
+function MainNav({ onNavigate, railed, onToggleRail, onExpand }: { onNavigate: () => void; railed: boolean; onToggleRail: () => void; onExpand: () => void }) {
   const me = useMe();
   const { pathname, search } = useLocation();
   const [manual, setManual] = useState<Record<string, boolean>>(readOpen);
   const hide = railed ? "md:hidden" : "";
-  const isOpen = (item: NavItem) => manual[item.label] ?? (item.children ?? []).some((c) => isHere(c, pathname, search));
-  const toggle = (item: NavItem) => setManual((prev) => {
-    const next = { ...prev, [item.label]: !isOpen(item) };
-    try { window.localStorage.setItem(OPEN_KEY, JSON.stringify(next)); } catch { /* per-browser convenience only */ }
-    return next;
-  });
+  // The item of the current page is always open; others follow what was chosen by hand (closed by default).
+  const isOpen = (item: NavItem) => (item.children ?? []).some((c) => isHere(c, pathname, search)) || (manual[item.label] ?? false);
+  const toggle = (item: NavItem) => {
+    const opening = !isOpen(item);
+    if (railed && opening) onExpand(); // the collapsed menu has no room for pages: expand it first
+    setManual((prev) => {
+      const next = { ...prev, [item.label]: opening };
+      try { window.localStorage.setItem(OPEN_KEY, JSON.stringify(next)); } catch { /* per-browser convenience only */ }
+      return next;
+    });
+  };
   return (
     <nav aria-label="Main" className="flex h-full flex-col gap-4 px-3 py-4">
       <div className={`flex items-center gap-2.5 px-2 ${railed ? "md:justify-center md:px-0" : ""}`}>
@@ -123,18 +128,22 @@ export function AppShell() {
     try { return window.localStorage.getItem(RAIL_KEY) === "1"; } catch { return false; }
   });
   const menuButton = useRef<HTMLButtonElement>(null);
-  const toggleRail = () => setRailed((on) => {
-    const next = !on;
+  const setRail = (next: boolean) => {
+    setRailed(next);
     try { window.localStorage.setItem(RAIL_KEY, next ? "1" : "0"); } catch { /* per-browser convenience only */ }
-    return next;
-  });
+  };
+  const toggleRail = () => setRail(!railed);
+  const expandRef = useRef(() => setRail(false));
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && menuOpen) { setMenuOpen(false); menuButton.current?.focus(); }
       // ⌘K / Ctrl-K jumps to Search everything, like the command palette in most dashboards.
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        document.getElementById("search-everything")?.focus();
+        // The search box is hidden in the collapsed menu and in the closed mobile menu: show it, then focus it.
+        expandRef.current();
+        setMenuOpen(true);
+        window.requestAnimationFrame(() => document.getElementById("search-everything")?.focus());
       }
     };
     document.addEventListener("keydown", onKey);
@@ -144,7 +153,7 @@ export function AppShell() {
     <div className="min-h-screen bg-canvas text-slate-800">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:p-2">Skip to content</a>
       <aside id="main-nav" className={`nav-scope ${menuOpen ? "block" : "hidden"} fixed inset-y-0 left-0 z-30 w-60 overflow-y-auto overflow-x-hidden shadow-xl transition-[width] duration-200 md:block md:shadow-none ${railed ? "md:w-16" : "md:w-60"}`}>
-        <MainNav onNavigate={() => setMenuOpen(false)} railed={railed} onToggleRail={toggleRail} />
+        <MainNav onNavigate={() => setMenuOpen(false)} railed={railed} onToggleRail={toggleRail} onExpand={() => setRail(false)} />
       </aside>
       <div className={`min-w-0 transition-[margin] duration-200 ${railed ? "md:ml-16" : "md:ml-60"}`}>
         <Header menuButton={

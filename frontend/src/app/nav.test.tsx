@@ -87,4 +87,35 @@ describe("main menu", () => {
     expect(breadcrumbFor("/admin", "?tab=branding")).toMatchObject({ section: "Administration", item: "Settings" });
     expect(breadcrumbFor("/assets/123")).toMatchObject({ section: "Main", item: "Devices", page: "All devices" });
   });
+  it("only the current page is marked current", async () => {
+    routes(superAdmin);
+    renderApp("/admin?tab=data-coverage");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    const current = within(nav).getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");
+    expect(current.map((a) => a.textContent)).toEqual(["Data & sync"]);
+  });
+
+  it("the current page's item stays open even if it was closed before", async () => {
+    window.localStorage.setItem("okp.navOpen", JSON.stringify({ Patching: false }));
+    routes();
+    renderApp("/patch-policies");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(nav).getByRole("link", { name: "Patch policies" })).toBeInTheDocument();
+    window.localStorage.removeItem("okp.navOpen");
+  });
+
+  it("in the collapsed menu, opening an item's pages or Ctrl+K expands the menu", async () => {
+    window.localStorage.setItem("okp.navRail", "1");
+    routes();
+    renderApp("/reports");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    await userEvent.click(within(nav).getByRole("button", { name: "Show Devices pages" }));
+    expect(within(nav).getByRole("link", { name: "Device health" })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: "Collapse menu" })).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(within(nav).getByRole("button", { name: "Collapse menu" }));
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Search everything" })).toHaveFocus());
+    expect(within(nav).getByRole("button", { name: "Collapse menu" })).toHaveAttribute("aria-pressed", "false");
+    window.localStorage.removeItem("okp.navRail");
+  });
 });

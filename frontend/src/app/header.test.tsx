@@ -127,4 +127,14 @@ describe("header (FRM-03)", () => {
     const title = await screen.findByRole("heading", { level: 1 });
     expect(title.previousElementSibling).toBeNull();
   });
+  it("freshness says the last sync failed or is running instead of claiming fresh data", async () => {
+    routes({ cov: coverage({ last_sync: { state: "failed", trigger: "schedule", started_at: hoursAgo(0.2), ended_at: hoursAgo(0.1) } }) });
+    const { unmount } = renderApp("/reports");
+    expect(await screen.findByText("Last sync failed · 6 min ago")).toBeInTheDocument();
+    expect(screen.queryByText(/devices read/)).not.toBeInTheDocument();
+    unmount();
+    routes({ cov: coverage({ last_sync: { state: "running", trigger: "manual", started_at: hoursAgo(0.05), ended_at: null } }) });
+    renderApp("/reports");
+    expect(await screen.findByText("Syncing now")).toBeInTheDocument();
+  });
 });

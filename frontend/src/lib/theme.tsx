@@ -7,12 +7,13 @@ import type { Me } from "./types";
 
 export type Theme = "light" | "dark";
 const STORAGE_KEY = "okp.theme";
+const PENDING_KEY = "okp.themePending"; // a choice whose save failed; retried on the next load
 
 const valid = (t: unknown): t is Theme => t === "light" || t === "dark";
 
-function stored(): Theme | null {
+function stored(key = STORAGE_KEY): Theme | null {
   try {
-    const t = window.localStorage.getItem(STORAGE_KEY);
+    const t = window.localStorage.getItem(key);
     return valid(t) ? t : null;
   } catch {
     return null;
@@ -28,16 +29,31 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const me = useMe();
   const qc = useQueryClient();
   const [theme, setThemeState] = useState<Theme>(() => {
+    const pending = stored(PENDING_KEY);
+    if (pending) return pending; // the last choice never reached the server
     const saved = me.preferences?.theme;
     return valid(saved) ? saved : stored() ?? "light";
   });
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+  // Signed out (provider unmounted): the login page and the next person use the default theme.
+  useEffect(() => () => { delete document.documentElement.dataset.theme; }, []);
   const save = useMutation({
     mutationFn: (t: Theme) => api.patch<Me>("/auth/me/preferences/", { theme: t }),
-    onSuccess: (updated) => qc.setQueryData(ME_QUERY_KEY, updated),
+    onSuccess: (updated) => {
+      try { window.localStorage.removeItem(PENDING_KEY); } catch { /* per-browser fallback only */ }
+      qc.setQueryData(ME_QUERY_KEY, updated);
+    },
+    onError: (_e, t) => {
+      try { window.localStorage.setItem(PENDING_KEY, t); } catch { /* per-browser fallback only */ }
+    },
   });
+  const { mutate } = save;
+  useEffect(() => {
+    const pending = stored(PENDING_KEY);
+    if (pending) mutate(pending);
+  }, [mutate]);
   const setTheme = (t: Theme) => {
     setThemeState(t);
     try { window.localStorage.setItem(STORAGE_KEY, t); } catch { /* per-browser fallback only */ }

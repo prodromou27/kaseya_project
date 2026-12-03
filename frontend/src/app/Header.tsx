@@ -51,8 +51,9 @@ export function ageText(iso: string, now = Date.now()): string {
 /** The header's one-line freshness text for a customer's coverage (spec §5). */
 export function freshnessText(c: DataCoverage, now = Date.now()): string {
   if (!c.last_sync) return "Never synced";
-  const when = c.last_sync.ended_at ?? c.last_sync.started_at;
-  const age = when ? ageText(when, now) : "syncing now";
+  if (c.last_sync.state === "queued" || c.last_sync.state === "running" || !c.last_sync.ended_at) return "Syncing now";
+  const age = ageText(c.last_sync.ended_at, now);
+  if (c.last_sync.state !== "completed") return `Last sync failed · ${age}`;
   if (c.complete) return `All ${c.devices} devices read · ${age}`;
   const enabled = Object.values(c.kinds).filter((k) => k.enabled);
   const read = enabled.length ? Math.min(...enabled.map((k) => k.read + k.carried_forward)) : c.devices;
@@ -73,10 +74,13 @@ export function Freshness({ customer }: { customer: Customer }) {
   const coverage = useDataCoverage(customer.id);
   if (!coverage.data) return null;
   const text = freshnessText(coverage.data);
-  const tone = coverage.data.complete ? "bg-emerald-500" : "bg-amber-500";
+  const state = coverage.data.last_sync?.state;
+  const tone = !coverage.data.last_sync ? "bg-slate-400"
+    : state === "queued" || state === "running" ? "bg-sky-500"
+      : state !== "completed" ? "bg-red-500" : coverage.data.complete ? "bg-emerald-500" : "bg-amber-500";
   const body = (
     <>
-      <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${coverage.data.last_sync ? tone : "bg-slate-400"}`} />
+      <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${tone}`} />
       <span>{text}</span>
     </>
   );

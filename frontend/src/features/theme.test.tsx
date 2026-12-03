@@ -9,6 +9,7 @@ import { makeMe, mockFetch, page, renderApp } from "../test/utils";
 
 afterEach(() => {
   window.localStorage.removeItem("okp.theme");
+  window.localStorage.removeItem("okp.themePending");
   delete document.documentElement.dataset.theme;
 });
 
@@ -46,6 +47,7 @@ describe("theme", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(window.localStorage.getItem("okp.theme")).toBe("dark");
     expect(await screen.findByRole("button", { name: "Switch to light theme" })).toBeInTheDocument();
+    await waitFor(() => expect(window.localStorage.getItem("okp.themePending")).toBe("dark"));
   });
 
   it("unknown stored theme falls back to light", async () => {
@@ -65,5 +67,16 @@ describe("theme", () => {
     for (const token of ["--color-amber-50", "--color-amber-900", "--color-sky-50", "--color-red-50", "--color-emerald-50", "--color-slate-900", "--color-canvas"]) {
       expect(dark).toContain(`${token}:`);
     }
+  });
+  it("a theme whose save failed is kept after reload and saved again", async () => {
+    window.localStorage.setItem("okp.theme", "dark");
+    window.localStorage.setItem("okp.themePending", "dark");
+    const { calls } = routes("light");
+    renderApp("/");
+    await screen.findByRole("button", { name: "Switch to light theme" });
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(JSON.parse(String(calls.find((c) => c.method === "PATCH")?.init?.body))).toEqual({ theme: "dark" });
+    await waitFor(() => expect(window.localStorage.getItem("okp.themePending")).toBeNull());
   });
 });

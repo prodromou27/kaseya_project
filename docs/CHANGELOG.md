@@ -1,5 +1,12 @@
 # Changelog
 
+## FRM-05 - 2026-12-03 - Stage 2 review fixes
+
+- Header freshness no longer says the data is fresh after a failed sync: it shows *Last sync failed · 6 min ago* (red dot) or *Syncing now* while a sync runs.
+- Collapsed menu: opening an item's pages, or Ctrl+K, expands the menu, so every page and Search everything stay reachable (Ctrl+K also opens the mobile menu).
+- Only the page you are on is marked as current in the menu (screen readers announced several before). The item of the current page always stays open.
+- A theme whose save failed is kept after reloading and saved again; signing out returns the login page to the default theme.
+
 ## FRM-04 - 2026-12-03 - Shared command bar, widgets, KPI tiles and status icons
 
 - New shared pieces (spec §6) in `components/frame.tsx`: **StatusIcon** (✓ ! ✕ i ? with a text label, never colour alone), **CommandBar** (the page's command row), **Widget** (card with title, ⋯ options and *View details*) and **KpiTile** (one figure, a link when it has a target).
