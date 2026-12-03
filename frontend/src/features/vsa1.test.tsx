@@ -69,11 +69,18 @@ describe("groups & network", () => {
   it("renders the org > site > group tree with honest counts", async () => {
     routes();
     renderApp("/groups?view=hierarchy");
-    const orgs = await screen.findByRole("list", { name: "Organisations" });
-    expect(within(orgs).getByText("Demo Org A")).toBeInTheDocument();
-    expect(within(orgs).getByRole("link", { name: "Workstations" })).toHaveAttribute("href", "/groups/20011");
-    expect(within(orgs).getByText("inactive")).toBeInTheDocument();
-    expect(within(orgs).getAllByText("1 no network data").length).toBeGreaterThan(0);
+    const tree = await screen.findByRole("table", { name: "Organisations, sites and groups" });
+    expect(within(tree).getByText("Demo Org A")).toBeInTheDocument();
+    expect(within(tree).getByRole("link", { name: "Workstations" })).toHaveAttribute("href", "/groups/20011");
+    expect(within(tree).getByText("inactive")).toBeInTheDocument();
+    expect(within(tree).getAllByRole("columnheader", { name: "No network data" })).toHaveLength(1);
+    // Counts are aligned numbers that open the matching devices; zero is a dash.
+    expect(within(tree).getByRole("link", { name: "Workstations devices: 3, open devices" })).toHaveAttribute("href", "/assets?group_id=20011");
+    // Folding a site hides its groups.
+    const fold = within(tree).getAllByRole("button", { name: /^Collapse / })[1]!;
+    const before = within(tree).getAllByRole("row").length;
+    await userEvent.click(fold);
+    expect(within(tree).getAllByRole("row").length).toBeLessThan(before);
     expect(screen.getByText(/2 device\(s\) are outside the listed groups/)).toBeInTheDocument();
     expect(screen.getByText(/1 source device-list entries have no inventory record/)).toBeInTheDocument();
   });

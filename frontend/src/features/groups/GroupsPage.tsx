@@ -8,61 +8,12 @@ import { api } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { formatUtc } from "../../lib/format";
-import type { Customer, GroupTreeNode, HierarchyResponse, NodeCounts } from "../../lib/types";
+import type { Customer, GroupTreeNode, HierarchyResponse } from "../../lib/types";
 import { DataSources } from "../inventory/DataSources";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { Tabs } from "../../components/Tabs";
+import { HierarchyTable } from "./HierarchyTable";
 import { SubnetInventory } from "./SubnetInventory";
-
-function Counts({ c }: { c: NodeCounts }) {
-  return (
-    <span className="flex flex-wrap gap-1 text-[11px] text-slate-600">
-      <span className="font-medium text-slate-800">{c.devices} devices</span>
-      {c.stale ? <Badge tone="warn">{c.stale} not seen recently</Badge> : null}
-      {c.never_seen ? <Badge tone="warn">{c.never_seen} never seen</Badge> : null}
-      {c.agent_not_installed ? <Badge tone="warn">{c.agent_not_installed} no agent</Badge> : null}
-      {c.no_network_data ? <Badge tone="neutral">{c.no_network_data} no network data</Badge> : null}
-      {c.no_update_data ? <Badge tone="neutral">{c.no_update_data} no update data</Badge> : null}
-    </span>
-  );
-}
-
-function Hierarchy({ h }: { h: HierarchyResponse }) {
-  return (
-            <ul className="space-y-3" aria-label="Organisations">
-              {h.organizations.map((o) => (
-                <li key={`${o.instance_id ?? ""}-${o.external_id}`} className="rounded border border-slate-200 bg-white p-3">
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">{o.name || "(unnamed organisation)"}</span>
-                    <code className="text-[11px] text-slate-500">org {o.external_id}{o.source ? ` / ${o.source}` : ""}</code>
-                    <Counts c={o.counts} />
-                  </div>
-                  <ul className="ml-4 space-y-2" aria-label={`Sites of ${o.name}`}>
-                    {o.sites.map((s) => (
-                      <li key={s.external_id}>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium">{s.name || "(unnamed site)"}</span>
-                          <code className="text-[11px] text-slate-500">site {s.external_id}</code>
-                          <Counts c={s.counts} />
-                        </div>
-                        <ul className="ml-4 mt-1 space-y-1" aria-label={`Groups of ${s.name}`}>
-                          {s.groups.map((g) => (
-                            <li key={g.external_id} className="flex flex-wrap items-center gap-2">
-                              <Link className="text-sky-800 hover:underline" to={`/groups/${g.external_id}${g.instance_id ? `?instance=${g.instance_id}` : ""}`}>{g.name || "(unnamed group)"}</Link>
-                              <code className="text-[11px] text-slate-500">group {g.external_id}</code>
-                              {g.is_active === false ? <Badge tone="neutral">inactive</Badge> : null}
-                              <Counts c={g.counts} />
-                            </li>
-                          ))}
-                        </ul>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-  );
-}
 
 type GroupRow = GroupTreeNode & { site: string; siteId: string; organization: string; source: string };
 function Directory({ h }: { h: HierarchyResponse }) {
@@ -106,7 +57,7 @@ function Workspace({ customer }: { customer: Customer }) {
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><p>As of {h.as_of.map(formatUtc).join(", ")} / {h.data_basis.join(", ")}</p><label className="flex items-center gap-2">Not seen recently after<select className="input py-1" value={days} onChange={(event) => update({ stale_days: event.target.value })}>{[1, 7, 14, 30, 90].map((day) => <option key={day} value={day}>{day} days</option>)}</select></label></div>
     <Tabs label="Group navigation" active={filters.view} onChange={(view) => update({ view })} tabs={[
       { id: "list", label: "Group list", content: <Directory h={h} /> },
-      { id: "hierarchy", label: "Hierarchy", content: <Hierarchy h={h} /> },
+      { id: "hierarchy", label: "Hierarchy", content: <HierarchyTable h={h} staleDays={days} /> },
       { id: "subnets", label: "Subnets", content: <SubnetInventory customer={customer} /> },
     ]} />
     {h.unassigned.devices ? <Notice tone="warn">{h.unassigned.devices} device(s) are outside the listed groups. <Link className="underline" to="/assets">Open device inventory</Link>.</Notice> : null}

@@ -1,5 +1,11 @@
 # Changelog
 
+## UX-14 - 2026-12-03 - Groups & network -> Hierarchy as a tree table
+
+- The Hierarchy view is now one table: organisation -> site -> group rows with the same aligned columns (Devices, Not seen recently, Never seen, No agent, No network data, No update data). Zero is shown as a dash, so problems stand out.
+- Organisations and sites fold (**Expand all**, **Collapse to sites**); **Only groups that need attention** hides groups with nothing not seen, never seen or without an agent.
+- Device and *Not seen recently* counts open the matching devices on the Devices page; group names open the group. Devices outside the listed groups are a footer row.
+
 ## GMP-01 - 2026-12-03 - Group moves by custom fields
 
 - New **Group moves -> By custom fields**: administrators choose which approved device custom field names the VSA X site (e.g. *Ministry*) and which names the agent group (e.g. *Department*). Every device whose values point to another group is proposed for a move.
