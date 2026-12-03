@@ -1,5 +1,10 @@
 # Changelog
 
+## DSF-06 - 2026-12-03 - Settings → Portal → Email (SMTP)
+
+- Verification: full backend suite 972 passed, full frontend suite 196 passed (fixtures and stubs only; no real mail server or VSA X).
+- New **Portal** area in Settings with the **Email (SMTP)** tab (super administrators): switch email on, server, port, STARTTLS or SSL/TLS, username, password (shown as *Saved – leave empty to keep*), From address, **Save** and **Send test email** (to your own address, using the saved settings). Errors say why, for example *SMTPAuthenticationError (server code 535)*.
+
 ## DSF-05 - 2026-12-03 - SMTP settings (backend)
 
 - New super-admin API `GET`/`PATCH /api/v1/system/smtp/` and `POST /api/v1/system/smtp/test/`: server, port, STARTTLS or SSL/TLS (required; certificates verified), username, write-only password, From address, on/off. The password is Fernet-encrypted (`CONNECTOR_ENCRYPTION_KEY`), bound to its purpose, never returned (`has_password` instead) and never audited; an empty password keeps the stored one, `clear_password` removes it.

@@ -24,6 +24,7 @@ import { LifecycleCatalogPanel } from "./LifecycleCatalogPanel";
 import { SystemStatusPanel } from "./SystemStatusPanel";
 import { RetentionPanel } from "./RetentionPanel";
 import { ScriptCollectorsPanel } from "./ScriptCollectorsPanel";
+import { SmtpPanel } from "./SmtpPanel";
 import { mappingColumns } from "../customers/MappingsPanel";
 
 function UsersPanel() {
@@ -422,6 +423,9 @@ export function AdminPage() {
       { id: "status", label: "System status", content: <SystemStatusPanel /> },
       { id: "retention", label: "Data retention", content: <RetentionPanel /> },
       { id: "audit", label: "Audit log", content: <AuditTable path="/audit-events/" caption="System audit events" /> },
+    ] },
+    { id: "portal", label: "Portal", hint: "Portal-wide settings such as outgoing email.", tabs: [
+      { id: "email", label: "Email (SMTP)", content: <SmtpPanel /> },
     ] },
     { id: "reports", label: "Reports", hint: "How PDF and Word reports look.", tabs: [
       { id: "branding", label: "Report branding", content: <BrandingPanel /> },

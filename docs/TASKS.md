@@ -229,7 +229,7 @@ Plan: [superpowers/plans/2026-12-03-redesign-stage1-data-sync.md](superpowers/pl
 - [x] **DSF-03** Data-coverage API per detail kind (read, carried forward, failed, never read).
 - [x] **DSF-04** Coverage note on pages and Administration → Data coverage (numbers check).
 - [x] **DSF-05** SMTP settings: encrypted password, TLS required, audited test send.
-- [ ] **DSF-06** Administration → Email (SMTP) tab.
+- [x] **DSF-06** Administration → Email (SMTP) tab.
 
 ## REV-01 - current implementation review fixes (2026-12-03)
 
