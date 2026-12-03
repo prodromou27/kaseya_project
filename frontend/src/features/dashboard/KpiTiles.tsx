@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { StatusIcon } from "../../components/frame";
 import { ErrorState, LoadingState } from "../../components/States";
 import { api } from "../../lib/api";
 import type { Customer, HealthSummary, OsUpdateSummary, SoftwareSummary } from "../../lib/types";
@@ -35,10 +36,10 @@ export function tileLevel(value: number | null, of: number | null | undefined): 
 }
 
 const LEVEL = {
-  bad: { border: "border-red-200", icon: "bg-red-50 text-red-700", value: "text-red-700", badge: "bg-red-100 text-red-800" },
-  warn: { border: "border-amber-200", icon: "bg-amber-50 text-amber-700", value: "text-amber-800", badge: "bg-amber-100 text-amber-800" },
-  good: { border: "border-slate-200", icon: "bg-emerald-50 text-emerald-700", value: "text-slate-900", badge: "bg-emerald-100 text-emerald-800" },
-  none: { border: "border-slate-200", icon: "bg-sky-50 text-sky-700", value: "text-slate-900", badge: "" },
+  bad: { border: "border-red-200", icon: "bg-red-50 text-red-700", value: "text-red-700" },
+  warn: { border: "border-amber-200", icon: "bg-amber-50 text-amber-700", value: "text-amber-800" },
+  good: { border: "border-slate-200", icon: "bg-emerald-50 text-emerald-700", value: "text-slate-900" },
+  none: { border: "border-slate-200", icon: "bg-sky-50 text-sky-700", value: "text-slate-900" },
 } as const;
 
 /** A shape as well as a colour: "!" needs review, "✓" is fine; the words are for screen readers and the tooltip. */
@@ -46,11 +47,7 @@ function TileStatus({ tile, empty }: { tile: Tile; empty: boolean }) {
   if (!tile.check || tile.value === null || empty) return null;
   const review = tile.value > 0;
   const level = tileLevel(tile.value, tile.of);
-  return (
-    <span title={review ? "Needs review" : "OK"} className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${LEVEL[level].badge}`}>
-      <span aria-hidden="true">{review ? "!" : "✓"}</span><span className="sr-only">{review ? "Needs review" : "OK"}</span>
-    </span>
-  );
+  return <StatusIcon status={level === "bad" ? "fail" : review ? "warn" : "ok"} label={review ? "Needs review" : "OK"} />;
 }
 
 /** Compact figure: label and state, the number, what it counts, and its share of the devices. */

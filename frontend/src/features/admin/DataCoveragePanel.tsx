@@ -3,7 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { COVERAGE_LABELS, useDataCoverage } from "../../components/CoverageNote";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { QueryBoundary } from "../../components/States";
-import { Badge, Notice } from "../../components/ui";
+import { StatusIcon } from "../../components/frame";
+import { Notice } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
 import { formatUtc } from "../../lib/format";
@@ -60,8 +61,11 @@ function Coverage({ customer }: { customer: Customer }) {
                       <td className="px-3 py-2 text-right tabular-nums">{c.never_read}</td>
                       <td className="px-3 py-2">{c.oldest_read_at ? formatUtc(c.oldest_read_at) : "—"}</td>
                       <td className="px-3 py-2">
-                        {!c.enabled ? <Badge tone="neutral">Not read</Badge>
-                          : c.complete ? <Badge tone="good">✓ Complete</Badge> : <Badge tone="warn">! Incomplete</Badge>}
+                        <span className="inline-flex items-center gap-1.5">
+                          {!c.enabled ? <><StatusIcon status="unknown" label="Not read" decorative />Not read</>
+                            : c.complete ? <><StatusIcon status="ok" label="Complete" decorative />Complete</>
+                              : <><StatusIcon status="warn" label="Incomplete" decorative />Incomplete</>}
+                        </span>
                       </td>
                     </tr>
                   );

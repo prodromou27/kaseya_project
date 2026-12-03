@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, describeError } from "../lib/api";
+import { StatusIcon } from "./frame";
 import type { CoverageKind, Customer, DataCoverage } from "../lib/types";
 
 export const COVERAGE_LABELS: Record<CoverageKind, string> = {
@@ -40,6 +41,7 @@ export function CoverageNote({ customer, kind }: { customer: Customer; kind: Cov
   return (
     <div role="status" aria-label={`${label} coverage`}
       className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+      <StatusIcon status="warn" label="Incomplete" />
       <span>
         {label} read for <strong>{read}</strong> of <strong>{coverage.data.devices}</strong> devices
         {c.never_read ? <> · {c.never_read} not read yet</> : null}

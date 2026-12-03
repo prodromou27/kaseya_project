@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import { CommandBar } from "../../components/frame";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { EmptyState, ErrorState, LoadingState } from "../../components/States";
 import { Badge, PageHeader, statusTone } from "../../components/ui";
@@ -48,7 +49,7 @@ export function DashboardPage() {
     <>
       <PageHeader title="Dashboard"
         subtitle={selected ? <CustomerLine me={me} customer={selected} /> : customers.length > 1 ? "All your customers" : "No customer selected"}
-        actions={selected ? <ScorecardButton customer={selected} /> : undefined} />
+        actions={selected ? <CommandBar><ScorecardButton customer={selected} /></CommandBar> : undefined} />
       {me.is_super_admin ? <><SystemStatusBanner /><SetupChecklist /></> : null}
 
       {isLoading ? <LoadingState /> : null}

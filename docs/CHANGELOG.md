@@ -1,5 +1,11 @@
 # Changelog
 
+## FRM-04 - 2026-12-03 - Shared command bar, widgets, KPI tiles and status icons
+
+- New shared pieces (spec §6) in `components/frame.tsx`: **StatusIcon** (✓ ! ✕ i ? with a text label, never colour alone), **CommandBar** (the page's command row), **Widget** (card with title, ⋯ options and *View details*) and **KpiTile** (one figure, a link when it has a target).
+- Adopted where pages were already restyled: the coverage line on pages, Data & sync → Data coverage (Result column), the dashboard's figure status marks and its command row. The stage 3 dashboard is built from Widget and KpiTile.
+- Frontend only; no API change. Stage 2 (frame and design system) is complete.
+
 ## FRM-03 - 2026-12-03 - Header with freshness, Sync now, theme and account menu
 
 - New header (spec §5): breadcrumb (*Main / Patching / Patch policies*), the selected customer's freshness (*All 961 devices read · 2 h ago*, *812 of 961 read · 2 h ago* or *Never synced*, from the data-coverage API), **Sync now** for users with `customer.sync`, customer selector, light/dark switch, alerts and an **Account** menu (name, role, **Sign out**).
