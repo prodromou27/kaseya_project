@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 
+import { ApproveChoices } from "../../components/ApproveChoices";
 import { Badge } from "../../components/ui";
 import { api, apiDownloadPost, apiUpload, describeError } from "../../lib/api";
 import type { Customer } from "../../lib/types";
@@ -48,7 +49,7 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
   const [file, setFile] = useState<File | null>(null);
   const [show, setShow] = useState("all"); // all | move | skipped | a skip reason
   const [find, setFind] = useState("");
-  const [sure, setSure] = useState(false);
+  const [round, setRound] = useState(0); // a new check or a finished run asks for Approve again
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
@@ -63,7 +64,7 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
     mutationFn: () => file
       ? apiUpload<Check>(endpoint, file, "file", prefix ? { target_group: target, prefix_length: "13" } : { target_group: target })
       : api.post<Check>(endpoint, prefix ? { text, target_group: target, prefix_length: 13 } : { text, target_group: target }),
-    onSuccess: () => { setResults([]); setSure(false); setPicked({}); },
+    onSuccess: () => { setResults([]); setRound((n) => n + 1); setPicked({}); },
   });
   const data = check.data;
   const ticked = (r: Row) => r.status === "move" && Boolean(r.asset_id) && (picked[r.asset_id ?? ""] ?? !r.many);
@@ -93,7 +94,7 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
     }
     setResults([...done]);
     setBusy(false);
-    setSure(false);
+    setRound((n) => n + 1);
     void qc.invalidateQueries({ queryKey: ["group-moves", customer.id] });
   };
   const moveAll = () => run(async (row) => {
@@ -222,7 +223,7 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
                       <td className="px-2 py-1">
                         {r.status === "move" && r.asset_id ? (
                           <input type="checkbox" aria-label={`Move ${r.hostname}`} checked={ticked(r)} disabled={busy}
-                            onChange={(e) => { setPicked({ ...picked, [r.asset_id ?? ""]: e.target.checked }); setSure(false); }} />
+                            onChange={(e) => { setPicked({ ...picked, [r.asset_id ?? ""]: e.target.checked }); setRound((n) => n + 1); }} />
                         ) : null}
                       </td>
                     ) : null}
@@ -243,22 +244,25 @@ export function MoveList({ customer, mode = "exact" }: { customer: Customer; mod
                 <label className="list-label max-w-xl">Note for the audit log (optional)
                   <input className="input" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Finance laptops to the new site" />
                 </label>
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
-                  Move {movable.length} device{movable.length === 1 ? "" : "s"} to {data.target.name} in VSA X now (the new group&apos;s policies apply)
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" className="btn-primary" disabled={!sure || busy} onClick={() => void moveAll()}>Move {movable.length} device{movable.length === 1 ? "" : "s"}</button>
-                  {busy ? <button type="button" className="btn-secondary" onClick={() => { stopRef.current = true; }}>Stop after the current device</button> : null}
-                  <button type="button" className="btn-secondary" disabled={scriptBusy || busy} onClick={() => void downloadScript()}>{scriptBusy ? "Preparing…" : "Download move script (Python)"}</button>
-                </div>
+                <ApproveChoices
+                  key={round}
+                  label="Approve the move"
+                  summary={<>
+                    Move <strong>{movable.length}</strong> device{movable.length === 1 ? "" : "s"} to <strong>{data.target.name}</strong> in VSA X
+                    (the new group&apos;s policies apply). Press <em>Approve</em>, then choose <em>Apply</em>, <em>Download python script</em> or <em>Discard</em>.
+                  </>}
+                  onApply={() => void moveAll()}
+                  script={{ onClick: () => void downloadScript(), busy: scriptBusy }}
+                  onDiscard={() => { check.reset(); setResults([]); setPicked({}); setScriptError(""); }}
+                  busy={busy}
+                  applyNote={<p className="text-xs text-slate-500">
+                    The script moves the same {prefix ? "ticked " : ""}devices with the documented VSA X API. Run it from a workstation the
+                    firewall allows; it asks you for the API token when it runs (secret hidden), and the token is never written into the
+                    file or fetched from the server. Downloading it sends nothing to VSA X.
+                  </p>}
+                />
+                {busy ? <button type="button" className="btn-secondary" onClick={() => { stopRef.current = true; }}>Stop after the current device</button> : null}
                 {scriptError ? <p role="alert" className="text-xs text-red-700">{scriptError}</p> : null}
-                <p className="text-xs text-slate-500">
-                  If VSA X answers OK but the devices do not move (a proxy or firewall may be answering), download the script and run it from a
-                  workstation that is allowed through the firewall. It uses the documented VSA X API and asks you for the API token when it runs
-                  (on your workstation, secret hidden); the token is never written into the file or fetched from the server.
-                  {prefix ? " The script contains only the ticked devices." : ""}
-                </p>
               </div>
             ) : canSuggest ? (
               <div className="space-y-2 rounded-md bg-slate-50 p-3 text-sm ring-1 ring-inset ring-slate-200" role="group" aria-label="Suggest the moves">

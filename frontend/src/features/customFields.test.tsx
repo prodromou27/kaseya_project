@@ -78,11 +78,14 @@ describe("Custom fields", () => {
     expect(calls.filter((c) => c.url === `${base}/custom-field-jobs/j1/preview/`)).toHaveLength(1);
     expect(within(preview).getByText("Ring 1")).toBeInTheDocument();
     expect(within(preview).getByText("inherited")).toBeInTheDocument();
-    const apply = screen.getByRole("button", { name: "Apply changes" });
-    expect(apply).toBeDisabled();
-    // One checkbox covers the change and the overwrite of the device that has another value.
-    await userEvent.click(screen.getByLabelText(/I confirm setting PatchRing on 2 workstations in VSA X, overwriting a different value on 1 of them/));
-    await userEvent.click(apply);
+    // APR-01: nothing is sent until Approve is pressed; then Apply, Download python script and Discard appear.
+    const approval = screen.getByRole("group", { name: "Approve the change" });
+    expect(approval).toHaveTextContent("Set PatchRing on 2 workstations in VSA X, overwriting a different value on 1 of them");
+    expect(within(approval).queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
+    await userEvent.click(within(approval).getByRole("button", { name: "Approve" }));
+    expect(within(approval).getByRole("link", { name: "Download python script" })).toHaveAttribute("href", `${base}/custom-field-jobs/j1/script/`);
+    expect(within(approval).getByRole("button", { name: "Discard" })).toBeEnabled();
+    await userEvent.click(within(approval).getByRole("button", { name: "Apply" }));
     const confirmCall = calls.find((c) => c.url === `${base}/custom-field-jobs/j1/confirm/`);
     expect(JSON.parse(String(confirmCall?.init?.body))).toEqual({ confirm: true, acknowledge_overwrite: true });
     const results = await screen.findByRole("table", { name: "Results" });
@@ -182,7 +185,7 @@ describe("Custom fields", () => {
     expect(JSON.parse(String(created?.init?.body)).filters).toEqual({ custom_field: "PatchRing", custom_field_state: "equals", custom_field_value: "TBD" });
   });
 
-  it("says why Apply changes is unavailable when every device already has a value", async () => {
+  it("says why nothing can be applied when every device already has a value", async () => {
     const previewed = job({ state: "previewed", value: "TBD", only_if_empty: true, previewed_at: "2026-11-25T09:00:00Z",
       counts: { items: 3, match: { matched: 3 }, action: { skip: 3 }, to_change: 0, updates: 0,
         not_changed: { "Has a value from the organisation, site or group; left unchanged": 2, "Already has a value; left unchanged": 1 } } });
@@ -198,7 +201,7 @@ describe("Custom fields", () => {
     const reasons = screen.getByRole("list", { name: "Why devices are not changed" });
     expect(reasons).toHaveTextContent("2 devices: Has a value from the organisation, site or group; left unchanged");
     expect(reasons).toHaveTextContent("1 device: Already has a value; left unchanged");
-    expect(screen.getByRole("button", { name: "Apply changes" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
   });
 
   it("explains why the change cannot be applied while writes are off", async () => {
@@ -214,8 +217,10 @@ describe("Custom fields", () => {
     await userEvent.click(within(waiting).getByRole("button", { name: "Review and apply" }));
     expect(await screen.findByText(/Cannot apply yet: Writing custom fields to VSA X is switched off/)).toBeInTheDocument();
     expect(screen.getByText("Unassigned")).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText(/I confirm setting/));
-    expect(screen.getByRole("button", { name: "Apply changes" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+    // The script stays available: it runs from a workstation, not from this server.
+    expect(screen.getByRole("link", { name: "Download python script" })).toBeInTheDocument();
   });
 
   it("discards prepared jobs from the waiting list, all with nothing to apply at once", async () => {
@@ -266,8 +271,8 @@ describe("Custom fields", () => {
     await userEvent.click(await screen.findByRole("button", { name: "PatchRing = Ring 0" }));
     expect(await screen.findByText("Ready for an administrator")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Waiting for you to apply" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Apply changes" })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/I confirm setting/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Download python script" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Preview again" })).toBeEnabled();
   });
 

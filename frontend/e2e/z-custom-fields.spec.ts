@@ -59,18 +59,21 @@ test("a super admin enables PatchRing, an engineer prepares a pasted list and an
   await expect(preview.getByRole("row", { name: /DEMOA-WS001/ })).toContainText(/Assign|Update/);
   // Engineers prepare and preview; only an administrator applies.
   await expect(job.getByText("Ready for an administrator")).toBeVisible();
-  await expect(job.getByRole("button", { name: "Apply changes" })).toHaveCount(0);
+  await expect(job.getByRole("button", { name: "Approve" })).toHaveCount(0);
   await page.getByRole("button", { name: "Sign out" }).click();
 
   await login(page, "demo.admin.a@demo.invalid");
   await selectDemoA(page);
   await openNav(page, "Custom fields");
-  // The prepared job is waiting at the top of the page: one click to open, one confirmation to apply.
+  // The prepared job is waiting at the top of the page: open it, press Approve, then Apply.
   const waiting = page.getByRole("region", { name: "Waiting for you to apply" });
   await waiting.getByRole("listitem").filter({ hasText: value }).getByRole("button", { name: "Review and apply" }).click();
   await expect(job.getByRole("table", { name: "Preview of changes" }).getByRole("row", { name: /DEMOA-WS005/ })).toContainText("Update");
-  await job.getByLabel(/I confirm setting PatchRing on \d+ workstations? in VSA X, overwriting/).check();
-  await job.getByRole("button", { name: "Apply changes" }).click();
+  const approval = job.getByRole("group", { name: "Approve the change" });
+  await expect(approval).toContainText(/Set PatchRing on \d+ workstations? in VSA X, overwriting/);
+  await approval.getByRole("button", { name: "Approve" }).click();
+  await expect(approval.getByRole("link", { name: "Download python script" })).toBeVisible();
+  await approval.getByRole("button", { name: "Apply" }).click();
   const results = job.getByRole("table", { name: "Results" });
   await expect(results.getByText("Verified success")).toHaveCount(2, { timeout: 60_000 });
   await expect(job.getByRole("link", { name: "Download results (Excel)" })).toBeVisible();

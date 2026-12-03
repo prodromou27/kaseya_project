@@ -375,8 +375,10 @@ your server is set to require a second approver, the screens say **Propose** and
   first column), choose **Move to group** and press **Check list**. Each line shows what happens: *move*, or *skipped*
   with the reason - **not in VSA X (not onboarded)**, already in the group, in another VSA organisation, several devices
   match (use the device ID or serial), listed twice, or the inventory is out of date (press **Sync now** first). Nothing
-  is recorded or sent by the check. Administrators then tick **Move N devices to <group> in VSA X now** and press
-  **Move N devices**: each device is moved with the same one-device step (recorded, audited, read back), progress and the
+  is recorded or sent by the check. Administrators then press **Approve** and choose one of three: **Apply** moves the
+  devices now, **Download python script** gives a script that moves the same devices from a workstation the firewall
+  allows (nothing is sent from the portal; it asks for the API token when it runs), **Discard** clears the list without
+  moving anything. With **Apply**, each device is moved with the same one-device step (recorded, audited, read back), progress and the
   result per device are shown, **Stop after the current device** is available, and the list stops at the first *answered
   OK but did not apply* result. Engineers (or when moving is switched off) record the moves as suggestions with a reason
   instead.
@@ -423,8 +425,8 @@ of 15 characters: `MCWDCAL2CKALAPODAS` also finds a device stored as `MCWDCAL2CK
   are still in a group marked *Use as an onboarding group* (Groups & network -> the group); when no group is marked, the
   page says so and moves nothing. Untick the devices that should not move. Then move the ticked devices exactly as in
   *Move a list* (engineers suggest them instead).
-  **Download move script (Python)** is offered here too and contains only the ticked devices (the portal re-checks the
-  list, including the onboarding rule, when it builds the script).
+  **Download python script** (after **Approve**) is offered here too and contains only the ticked devices (the portal
+  re-checks the list, including the onboarding rule, when it builds the script).
 - **Custom fields -> Rings by name**: choose the **Ring field** (preselected when one
   field with a value list has "ring" in its name) and the **Ring**, paste or upload the names and press **Check list**. Servers are listed as
   *excluded* and never changed. **Prepare ring change for N devices** opens a normal custom field job: it shows each
@@ -451,8 +453,11 @@ date).
    on the device), *Already correct*, *Requires review* (could not be read) or *Blocked*.
 4. **Apply (administrators only).** Engineers prepare and preview a job; a customer administrator then opens it under
    from **Waiting for you to apply** at the top of the Custom fields page, checks the preview and applies it with one
-   confirmation (which also names how many devices have a different value that will be overwritten). A preview older
-   than 30 minutes is refreshed automatically when the job is opened. When you are an administrator, **Apply changes** also approves the job (one step); it only waits for a second administrator when the server requires one (`REQUIRE_SECOND_APPROVER`). Progress is shown; **Stop job** ends the job at once (devices not started are not sent; a device being sent at
+   **Approve** (the text above it names how many devices change and how many have a different value that will be
+   overwritten). Approve then offers three choices: **Apply** sends the change to VSA X now; **Download python script**
+   gives a script with exactly the devices to change, to run from a workstation the firewall allows (it asks for the
+   API token when it runs; nothing is sent from the portal and the job stays open); **Discard** cancels the job.
+   A preview older than 30 minutes is refreshed automatically when the job is opened. When you are an administrator, **Apply** also approves the job (one step); it only waits for a second administrator when the server requires one (`REQUIRE_SECOND_APPROVER`). Progress is shown; **Stop job** ends the job at once (devices not started are not sent; a device being sent at
    that moment shows *Unknown outcome* until Retry failed reads it). A job for the same field that is still running
    blocks a new one: the message names it, open it from *Assignment history* and press **Stop job**.
    **Discard** removes a prepared job from the list; jobs marked *nothing to apply* (every device already correct) can
@@ -473,7 +478,7 @@ final values are known:
    has a value; left unchanged* and is not touched. Servers are never changed.
 3. Apply it as usual. A value someone sets in VSA X after the preview is also left alone (the device is re-read just
    before each write).
-   If **Apply changes** stays grey with *Nothing to apply*, every device already shows a value; the list says why.
+   If there is no **Approve** button and the job says *Nothing to apply*, every device already shows a value; the list says why.
    *Has a value from the organisation, site or group* means VSA X sets the field above device level (or for the whole
    field), so those devices are left alone. To put the placeholder on them anyway, use *Device assignments* (it sets a
    device value; the inherited value stays in place).

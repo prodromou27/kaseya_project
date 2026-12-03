@@ -744,6 +744,33 @@ def test_export_apply_script_has_no_token_keeps_tls_and_lists_unapplied_devices(
     assert event.metadata["devices"] == 1 and "Ring 1" not in str(event.metadata)
 
 
+def test_approve_choice_script_of_a_previewed_job_lists_only_devices_to_change(
+    world, ready, django_capture_on_commit_callbacks
+):
+    """APR-01: after Approve, an administrator may download the script instead of applying; nothing is sent."""
+    ws_tbd, ws_ok = workstations(world, 2)[:2]
+    fixtures.FIXTURE_CUSTOM_FIELDS[(str(ready.id), "901", str(ws_tbd.asset.external_id))] = "TBD"
+    fixtures.FIXTURE_CUSTOM_FIELDS[(str(ready.id), "901", str(ws_ok.asset.external_id))] = "Ring 1"
+    eng = world.client(world.engineer_a)
+    job = eng.post(
+        f"{base(world)}/custom-field-jobs/",
+        {"field": str(ring(world).id), "value": "Ring 1", "assets": [str(ws_tbd.asset_id), str(ws_ok.asset_id)]},
+        format="json",
+    ).json()
+    with django_capture_on_commit_callbacks(execute=True):
+        eng.post(f"{base(world)}/custom-field-jobs/{job['id']}/preview/")
+    assert AssignmentJob.objects.get(pk=job["id"]).state == AssignmentJob.State.PREVIEWED
+    resp = world.client(world.admin_a).get(f"{base(world)}/custom-field-jobs/{job['id']}/script/")
+    assert resp.status_code == 200
+    body = resp.content.decode()
+    assert f'"device": "{ws_tbd.asset.external_id}"' in body
+    assert f'"device": "{ws_ok.asset.external_id}"' not in body  # already correct: not in the script
+    # Downloading the script does not apply or change the job.
+    assert AssignmentJob.objects.get(pk=job["id"]).state == AssignmentJob.State.PREVIEWED
+    event = AuditEvent.objects.filter(target_id=job["id"], action="custom_field.script_exported").latest("created_at")
+    assert event.metadata["devices"] == 1
+
+
 def test_export_apply_script_requires_apply_permission(world, ready, django_capture_on_commit_callbacks):
     job, _ws, eng = _update_tbd_job(world, ready, django_capture_on_commit_callbacks)
     # An engineer (prepare/preview only) may not export a runnable writer.

@@ -1,5 +1,10 @@
 # Changelog
 
+## APR-01 - 2026-12-03 - Approve before pushing ring or group changes
+
+- **Custom fields (Rings by name, Device assignments, Placeholder)** and **Group moves (Move a list, Match by name)**: nothing is sent to VSA X until an administrator presses **Approve**. Approve then offers three choices: **Apply** (send the change now through the API), **Download python script** (a stand-alone script with exactly the devices to change, to run from a workstation the firewall allows; nothing is sent from the portal) or **Discard** (custom field job cancelled; group move list cleared). This replaces the *I confirm* tick box and the *Apply changes* / *Move N devices* buttons.
+- The custom field script can now be downloaded from a previewed job, before it is applied. It lists only devices the preview marks *Assign* or *Update* and still included; *Already correct*, *Blocked* and *Requires review* devices are never in a script (after a run, too). Downloading is audited (`custom_field.script_exported`) and leaves the job open. The token is never written into the script.
+
 ## LCY-02 - 2026-12-02 - Lifecycle: device counts open their devices
 
 - **Lifecycle**: the **Devices** / **Installations** number of each release row is now a link that lists exactly the devices of that release (before, only the four status tiles opened a list). The list scrolls into view. API: `GET /customers/{id}/lifecycle/devices/?group=<key>`; summary groups carry `key`.

@@ -71,12 +71,14 @@ describe("move a list of devices (MOV-02)", () => {
     expect(result).toHaveTextContent("2 will be moved");
     expect(result).toHaveTextContent("1 skipped: not in VSA X");
     expect(JSON.parse(String(calls.find((c) => c.url.endsWith("/check-list/"))?.init?.body))).toEqual({ text: "WS-01\nWS-02\nGHOST-PC", target_group: "g52" });
-    const move = screen.getByRole("button", { name: "Move 2 devices" });
-    expect(move).toBeDisabled();
-    // MOV-03: the apply-script escape hatch is offered for admins (for the WAF-blocked case).
-    expect(screen.getByRole("button", { name: "Download move script (Python)" })).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText(/Move 2 devices to Sales in VSA X now/));
-    await userEvent.click(move);
+    // APR-01: nothing moves until Approve is pressed; then Apply, Download python script and Discard appear.
+    const approval = screen.getByRole("group", { name: "Approve the move" });
+    expect(approval).toHaveTextContent("Move 2 devices to Sales in VSA X");
+    expect(within(approval).queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
+    await userEvent.click(within(approval).getByRole("button", { name: "Approve" }));
+    expect(within(approval).getByRole("button", { name: "Download python script" })).toBeInTheDocument();
+    expect(within(approval).getByRole("button", { name: "Discard" })).toBeInTheDocument();
+    await userEvent.click(within(approval).getByRole("button", { name: "Apply" }));
     await waitFor(() => expect(screen.getByRole("list", { name: "Move results" }).querySelectorAll("li")).toHaveLength(2));
     const posts = calls.filter((c) => c.method === "POST" && c.url.endsWith("/move-now/")).map((c) => JSON.parse(String(c.init?.body)).asset);
     expect(posts).toEqual(["a1", "a2"]);
@@ -85,8 +87,8 @@ describe("move a list of devices (MOV-02)", () => {
   it("stops the list when VSA X answers OK without applying the move", async () => {
     const { calls } = routes(true, "accepted_not_applied");
     await checkList();
-    await userEvent.click(screen.getByLabelText(/Move 2 devices to Sales/));
-    await userEvent.click(screen.getByRole("button", { name: "Move 2 devices" }));
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(await screen.findByText(/the remaining 1 device\(s\) were not sent/)).toBeInTheDocument();
     expect(calls.filter((c) => c.url.endsWith("/move-now/"))).toHaveLength(1);
     const results = screen.getByRole("list", { name: "Move results" });
@@ -94,6 +96,15 @@ describe("move a list of devices (MOV-02)", () => {
       "VSA X's answer: HTTP 200, text/html; charset=utf-8, 5120 bytes - not the documented API answer (an HTML page usually means a proxy",
     );
     expect(results).toHaveTextContent('Answered by: page title "Request Rejected"; Server: BigIP.');
+  });
+
+  it("discards the checked list after Approve without moving anything", async () => {
+    const { calls } = routes(true);
+    await checkList();
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByRole("region", { name: "List check" })).not.toBeInTheDocument();
+    expect(calls.some((c) => c.url.endsWith("/move-now/") || c.url.endsWith("/list-script/"))).toBe(false);
   });
 
   it("records suggestions with a reason when moving directly is not available", async () => {
@@ -142,13 +153,14 @@ describe("match a list by name (NPS-01)", () => {
     expect(within(result).queryByText(/No onboarding group is marked/)).not.toBeInTheDocument();
     await userEvent.click(within(result).getByRole("checkbox", { name: "Move MCWDCAL2CKALAXX" }));
     // The script holds only the ticked devices (the server re-checks the list with the same rules).
-    await userEvent.click(screen.getByRole("button", { name: "Download move script (Python)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await userEvent.click(screen.getByRole("button", { name: "Download python script" }));
     await waitFor(() => expect(c2.some((c) => c.url.endsWith("/list-script/"))).toBe(true));
     expect(JSON.parse(String(c2.find((c) => c.url.endsWith("/list-script/"))?.init?.body))).toEqual({
       text: "MCWDCAL2CKALAPODAS", target_group: "g52", prefix_length: 13, assets: ["a1"],
     });
-    await userEvent.click(screen.getByLabelText(/Move 1 device to Sales in VSA X now/));
-    await userEvent.click(screen.getByRole("button", { name: "Move 1 device" }));
+    expect(c2.some((c) => c.url.endsWith("/move-now/"))).toBe(false); // the script sends nothing
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
     await waitFor(() => expect(c2.filter((c) => c.url.endsWith("/move-now/"))).toHaveLength(1));
     expect(JSON.parse(String(c2.find((c) => c.url.endsWith("/move-now/"))?.init?.body)).asset).toBe("a1");
   });

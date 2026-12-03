@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
+import { ApproveChoices } from "../../components/ApproveChoices";
 import { QueryBoundary } from "../../components/States";
 import { Badge, Notice, type Tone } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
@@ -161,7 +162,6 @@ export function JobPanel({ customer, jobId, onClose, onRetry }: { customer: Cust
   const qc = useQueryClient();
   const me = useMe();
   const job = useJob(customer, jobId);
-  const [sure, setSure] = useState(false);
   const caps = customer.my_capabilities;
   // Engineers prepare and preview; only administrators (customer.custom_field.approve) apply or retry.
   const canApply = caps.includes(CAP.cfApprove);
@@ -263,23 +263,31 @@ export function JobPanel({ customer, jobId, onClose, onRetry }: { customer: Cust
                   </Notice>
                 ) : null}
                 {canApply && c.to_change ? (
-                  <label className="flex items-start gap-2 text-sm">
-                    <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
-                    <span>
-                      I confirm setting <strong>{j.field_name}</strong> on <strong>{c.to_change}</strong> workstation{c.to_change === 1 ? "" : "s"} in VSA X
-                      {c.updates ? <>, overwriting a different value on <strong>{c.updates}</strong> of them</> : null}.
-                    </span>
-                  </label>
-                ) : null}
-                <div className="flex flex-wrap gap-2">
-                  {canApply ? (
-                    <button type="button" className="btn-primary" disabled={!sure || !c.to_change || !j.writes.available || act.isPending}
-                            onClick={() => act.mutate({ path: "confirm", body: { confirm: true, acknowledge_overwrite: Boolean(c.updates) && sure } })}>Apply changes</button>
-                  ) : null}
-                  {canApply && c.to_change && j.writes.available && !sure ? <span className="self-center text-xs text-slate-600">Tick the confirmation above to apply.</span> : null}
-                  <button type="button" className="btn-secondary" disabled={act.isPending} onClick={() => act.mutate({ path: "preview" })}>Preview again</button>
-                  <button type="button" className="btn-secondary" disabled={act.isPending} onClick={() => act.mutate({ path: "cancel" })}>Discard</button>
-                </div>
+                  <ApproveChoices
+                    label="Approve the change"
+                    summary={<>
+                      Set <strong>{j.field_name}</strong> on <strong>{c.to_change}</strong> workstation{c.to_change === 1 ? "" : "s"} in VSA X
+                      {c.updates ? <>, overwriting a different value on <strong>{c.updates}</strong> of them</> : null}. Press
+                      <em> Approve</em>, then choose <em>Apply</em>, <em>Download python script</em> or <em>Discard</em>.
+                    </>}
+                    onApply={() => act.mutate({ path: "confirm", body: { confirm: true, acknowledge_overwrite: Boolean(c.updates) } })}
+                    applyDisabled={!j.writes.available}
+                    script={{ href: `/api/v1${base(customer, j.id)}/script/` }}
+                    onDiscard={() => act.mutate({ path: "cancel" })}
+                    busy={act.isPending}
+                    extra={<button type="button" className="btn-secondary" disabled={act.isPending} onClick={() => act.mutate({ path: "preview" })}>Preview again</button>}
+                    applyNote={<p className="text-xs text-slate-500">
+                      The script contains only the {c.to_change} device{c.to_change === 1 ? "" : "s"} above that need the change. Run it from a
+                      workstation the firewall allows; it asks for the API token when it runs, and the token is never written into the file.
+                      Downloading it sends nothing to VSA X and leaves this job open.
+                    </p>}
+                  />
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="btn-secondary" disabled={act.isPending} onClick={() => act.mutate({ path: "preview" })}>Preview again</button>
+                    <button type="button" className="btn-secondary" disabled={act.isPending} onClick={() => act.mutate({ path: "cancel" })}>Discard</button>
+                  </div>
+                )}
               </>
             ) : null}
 

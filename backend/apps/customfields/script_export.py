@@ -35,7 +35,15 @@ _PENDING_RESULTS = (
 
 def targets(job: AssignmentJob) -> list[dict[str, str]]:
     rows = []
-    for item in job.items.filter(match_status=AssignmentItem.Match.MATCHED).order_by("position"):
+    # Only devices the preview marked for a write (assign/update) and still included; skipped, blocked and
+    # needs-review devices are never in the script. Works for a previewed job (APR-01: "Download python script"
+    # chosen after Approve instead of Apply) as well as after a run (the writes that did not land).
+    items = job.items.filter(
+        match_status=AssignmentItem.Match.MATCHED,
+        included=True,
+        action__in=(AssignmentItem.Action.ASSIGN, AssignmentItem.Action.UPDATE),
+    )
+    for item in items.order_by("position"):
         # Skip rows already verified / already-correct; include the rest that have a device and a value to set.
         if item.result in (AssignmentItem.Result.VERIFIED, AssignmentItem.Result.ALREADY_CORRECT):
             continue
