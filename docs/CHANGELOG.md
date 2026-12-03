@@ -1,5 +1,11 @@
 # Changelog
 
+## DSF-03 - 2026-12-03 - Data coverage per detail kind
+
+- New read-only API `GET /api/v1/customers/{id}/data-coverage/` (customer read access, customer-scoped). For Windows update details, applied patch policies, notifications and custom fields it reports how many of the customer's current devices were **read**, **carried forward** from an earlier sync, **failed** or **never read**, the oldest read time, and whether the kind is switched on. It also gives the last sync (state, trigger, times) and the next scheduled sync.
+- This is the basis of the *numbers check*: totals on the patch policy, update and placement pages only count read devices, and the pages can now say so.
+- No database change. Fixture-tested only.
+
 ## DSF-02 - 2026-12-03 - Syncs at fixed times of day
 
 - Sync schedules run at **fixed local times**, by default **06:00, 13:00 and 19:00** (portal time zone, `PORTAL_TIME_ZONE`, default `Asia/Nicosia`; daylight saving is followed). **Run now** / **Sync now** still sync at once.

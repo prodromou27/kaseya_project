@@ -1,6 +1,8 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
+from apps.integrations.coverage_views import CustomerDataCoverageViewSet
+
 from . import (
     batch_views,
     changes_views,
@@ -40,6 +42,7 @@ nested.register(
     "group-placement-aliases", placement_views.PlacementAliasViewSet, basename="customer-group-placement-alias"
 )
 nested.register("device-scopes", scope_views.CustomerDeviceScopeViewSet, basename="customer-device-scope")
+nested.register("data-coverage", CustomerDataCoverageViewSet, basename="customer-data-coverage")  # DSF-03
 
 urlpatterns = [
     path("", include(router.urls)),

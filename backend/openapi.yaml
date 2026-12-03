@@ -2395,6 +2395,29 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/{customer_pk}/data-coverage/:
+    get:
+      operationId: customers_data_coverage_retrieve
+      description: How many devices each per-device detail (updates, policies, notifications,
+        custom fields) was read for.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/customers/{customer_pk}/datasets/:
     get:
       operationId: customers_datasets_retrieve
