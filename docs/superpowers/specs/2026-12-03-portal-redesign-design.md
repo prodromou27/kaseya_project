@@ -1,6 +1,6 @@
 # Odyssey VSA portal redesign: design
 
-Status: draft for product-owner approval, 2026-12-03.
+Status: **approved by the product owner, 2026-12-03** (with customer deletion added). SMTP settings answered in §11.
 Approved look: [dashboard mockup](assets/2026-12-03-portal-redesign-dashboard.html) (A = light, B = dark). One change to it: **Sync now** belongs in the header, not in the command bar.
 
 ## 1. Why
@@ -223,6 +223,11 @@ Taken from the approved mockup:
 - Permissions apply to all customers by default. A per-user customer restriction can be added later; the backend keeps customer scoping, so this stays possible.
 - **Mapping from today's model:** super admin → Administrator; customer admin → all features at Approve; engineer → Act; viewer → View. Existing capabilities (`Cap.*`) become the enforcement layer behind the feature permissions, and every endpoint keeps its check.
 - **Delete user:** permanent if the user has no history. Otherwise the user's access is removed, they are anonymised ("deleted user #id") and hidden. Their audit events remain. *(Builder's call; product owner may change.)*
+- **Delete customer (administrators only; product owner, 2026-12-03):**
+  - The customer must be archived first, and the administrator types its code to confirm.
+  - All of the customer's data is removed permanently: devices and history, patch and policy data, reports and downloads, dashboards, settings, mappings, schedules and integrations scoped to it.
+  - Audit events are kept. They lose the link to the customer but keep its code and name in their metadata, and one `customer.deleted` event records who deleted it and when.
+  - Deletion runs as a background job with progress, and cannot be undone. *(Builder's call: archive-first and type-to-confirm.)*
 
 ### 8.8 Status updates
 - **In-app first:** the notifications bell lists new alerts, finished syncs, failed syncs, finished jobs and approvals waiting. Each user chooses what they follow.
@@ -238,7 +243,7 @@ Taken from the approved mockup:
 - Migrations stay additive where possible, with rollback noted in ADMIN_GUIDE.
 
 ## 10. Build order (each stage ships on its own)
-1. **Data & sync foundation:**
+1. **Data & sync foundation** (plus SMTP settings, §11):
    - detail pass under a rate limit;
    - scheduled syncs (2–3 a day) and Sync now;
    - coverage indicators;
@@ -251,13 +256,21 @@ Taken from the approved mockup:
    - new menu, with old pages reachable under it.
 3. **Operations dashboard and alerts** (computed issues, links to devices).
 4. **Patching area**, including **errors grouped by cause** with the cause library.
-5. **Users & permissions** (feature permissions, permission sets, user delete/anonymise).
+5. **Users & permissions** (feature permissions, permission sets, user delete/anonymise, customer delete).
 6. **Devices, Sites & groups, Networks, Placement, Rings, Group moves**, restyled and consolidated; old pages retired.
 7. **Report builder and custom dashboards** (shared/pinned), with fixed reports moved to templates.
 8. **Status updates** (in-app first; email if SMTP is approved).
 
-## 11. Open questions for the product owner
-1. **Email:** is there an SMTP relay we may use for digests and scheduled report emails? Until there is, updates are in-app only.
+## 11. Answered questions
+1. **Email (product owner, 2026-12-03):** administrators enter the SMTP settings in the portal, under Settings. The fields are:
+   - host and port;
+   - security: STARTTLS or SSL/TLS (TLS is required, and certificates are always verified);
+   - username;
+   - password, stored encrypted and never shown again;
+   - From address;
+   - enabled.
+
+   **Send test email** sends to the administrator's own address. Changes and tests are audited. The settings are built in stage 1, so emails can be used from stage 8 on.
 
 ## 12. Left to the builder
 - Exact widget catalogue and sizes, chart library choice within the existing dependencies, and the cause-library seed list (common Windows Update error codes with documented meanings).
