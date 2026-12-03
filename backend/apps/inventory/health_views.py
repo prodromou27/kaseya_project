@@ -46,7 +46,13 @@ class CustomerDeviceHealthViewSet(CustomerScopedMixin, viewsets.GenericViewSet):
     )
     @action(detail=False, methods=["get"])
     def devices(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        rows = health.filter_rows(health.device_rows(self.get_customer().id), request.query_params)
+        from .population import narrow_rows
+
+        customer = self.get_customer()
+        rows = health.filter_rows(health.device_rows(customer.id), request.query_params)
+        # FLT-02: the Devices page's device filters (site, scope, role, patch policy ...) narrow this list too.
+        # ``group_id`` and ``agent_version`` already mean the group and the agent health state here.
+        rows = narrow_rows(customer, request.query_params, rows, exclude=("group_id", "agent_version"))
         page = self.paginate_queryset(rows)  # type: ignore[arg-type]
         return self.get_paginated_response(page)
 

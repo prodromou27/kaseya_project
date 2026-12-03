@@ -90,11 +90,13 @@ class CustomerPatchFailureViewSet(CustomerScopedMixin, mixins.ListModelMixin, vi
     def get_queryset(self) -> QuerySet[DeviceNotification]:
         if getattr(self, "swagger_fake_view", False):
             return DeviceNotification.objects.none()
-        return (
-            failures.failures(self.get_customer().id, **_params(self.request))
-            .select_related("fetch__observation")
-            .order_by("-occurred_at", "id")
-        )
+        from apps.inventory.population import asset_ids
+
+        customer = self.get_customer()
+        qs = failures.failures(customer.id, **_params(self.request))
+        if (ids := asset_ids(customer, self.request.query_params)) is not None:  # FLT-02
+            qs = qs.filter(asset_id__in=ids)
+        return qs.select_related("fetch__observation").order_by("-occurred_at", "id")
 
     def get_serializer_context(self) -> dict[str, Any]:
         context = super().get_serializer_context()

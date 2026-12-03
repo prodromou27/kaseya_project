@@ -41,9 +41,9 @@ type Facets = {
 };
 
 /** The request parameters: empty values dropped, custom field rules only when complete. */
-export function advancedParams(values: Record<string, string>): Record<string, string> {
+export function advancedParams(values: Record<string, string>, omit: readonly string[] = []): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const key of ADVANCED_KEYS) if (values[key]?.trim()) out[key] = values[key].trim();
+  for (const key of ADVANCED_KEYS) if (!omit.includes(key) && values[key]?.trim()) out[key] = values[key].trim();
   if (!out.software) delete out.software_presence;
   CF_SUFFIXES.forEach((sfx) => {
     const c = conditionParams({
@@ -82,7 +82,9 @@ function Choice({ label, value, options, onChange, any = "Any" }: { label: strin
 }
 
 /** Hardware & identity, Software & patching, and up to three custom field rules (all must match). */
-export function DeviceFilters({ customer, values, onChange }: { customer: Customer; values: Record<string, string>; onChange: (next: Record<string, string>) => void }) {
+export function DeviceFilters({ customer, values, onChange, omit = [] }: {
+  customer: Customer; values: Record<string, string>; onChange: (next: Record<string, string>) => void; omit?: readonly string[];
+}) {
   const facets = useQuery({
     queryKey: ["assets", customer.id, "facets"],
     queryFn: ({ signal }) => api.get<Facets>(`/customers/${customer.id}/assets/facets/`, undefined, signal),
@@ -103,7 +105,7 @@ export function DeviceFilters({ customer, values, onChange }: { customer: Custom
           <Choice label="Manufacturer" value={v("manufacturer")} options={f.manufacturer ?? []} onChange={set("manufacturer")} />
           <TypedFilter label="Model contains" value={v("model")} onChange={set("model")} placeholder="e.g. Latitude" />
           <Choice label="OS version" value={v("os_version")} options={f.os_version ?? []} onChange={set("os_version")} />
-          <Choice label="Agent version" value={v("agent_version")} options={f.agent_version ?? []} onChange={set("agent_version")} />
+          {omit.includes("agent_version") ? null : <Choice label="Agent version" value={v("agent_version")} options={f.agent_version ?? []} onChange={set("agent_version")} />}
           <Choice label="Domain" value={v("domain")} options={f.domain ?? []} onChange={set("domain")} />
           <Choice label="VSA tag" value={v("tag")} options={f.tag ?? []} onChange={set("tag")} />
         </div>

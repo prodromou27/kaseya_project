@@ -1,5 +1,13 @@
 # Changelog
 
+## FLT-02 - 2026-12-03 - One device filter bar on every device list
+
+- **Device health**, **Windows updates** (Update records and Collection coverage), **Software -> Third-party patching**, **Servers & owners** and **Patch failures** now have the same **Device filters** bar: Site, Group, OS and Last seen, plus **More device filters** (device scope, role, manufacturer, model, OS and agent version, domain, VSA tag, program installed / not installed, outdated software, missing updates, patch policy, patch failures, up to three custom field rules). Before, most of these lists could only be filtered by their own fields.
+- Active filters show as removable chips; **Clear device filters** removes them all. Filters live in the page address with the Devices page names, so links and bookmarks carry them between lists.
+- The server applies exactly the Devices page rules and checks (a value it does not know returns an error naming the field; another customer's device scope or an unapproved custom field is refused).
+- Exports of Windows update records, collection coverage and patch failures now hold the same devices as the filtered list.
+- On Patch failures, *Device scope* moved into the device filter bar. *Open these devices in Devices* keeps every device filter.
+
 ## POL-05 - 2026-12-03 - Patch policy kept when VSA X does not answer during a sync
 
 - **Device scopes** (Needs attention -> Patch policy), the **patch report** and **Policy status** showed *Not collected* for devices whose patch policy the portal already knew. Two sync paths dropped it: a device whose `appliedpolicies` call failed lost its last known policy, and when VSA X stopped answering (three timeouts or 5xx in a row) the sync skipped the step that keeps every other device's last known policy and the policies' configuration. Both now keep the last collected values (shown as *carried forward*). The same applies to installed updates and to per-device notifications and custom fields.

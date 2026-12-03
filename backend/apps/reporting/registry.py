@@ -18,6 +18,8 @@ from rest_framework import serializers
 
 from apps.accounts.roles import Cap
 from apps.inventory.filters import AssetFilters, filter_inventory
+from apps.inventory.population import DEVICE_KEYS, DeviceFilterFields
+from apps.inventory.population import narrow as narrow_devices
 from apps.patching import patch_report
 
 ALL_FORMATS = ("csv", "xlsx", "pdf", "docx")
@@ -346,7 +348,7 @@ SOFTWARE_LIMITATIONS = (
 # ---------------------------------------------------------------------------------------------- RPT-04
 
 
-class OsUpdateFilters(ScopedAssetFilterMixin, serializers.Serializer):
+class OsUpdateFilters(ScopedAssetFilterMixin, DeviceFilterFields):  # type: ignore[valid-type,misc]
     search = serializers.CharField(required=False, allow_blank=True, max_length=100)
     state = serializers.ChoiceField(choices=["available", "installed"], required=False)
     severity = serializers.CharField(required=False, allow_blank=True, max_length=32)
@@ -370,7 +372,7 @@ def _os_update_rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any]
         qs = qs.filter(asset_id=filters["asset"])
     from apps.patching.queries import search_update_rows
 
-    qs = search_update_rows(qs, filters.get("search", ""))
+    qs = narrow_devices(customer, search_update_rows(qs, filters.get("search", "")), filters)
     for d in qs.order_by("patch_observation__observation__hostname", "state", "os_update__kb_article", "id").iterator(
         chunk_size=2000
     ):
@@ -392,7 +394,7 @@ def _os_update_rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any]
         ]
 
 
-class CoverageFilters(serializers.Serializer):
+class CoverageFilters(DeviceFilterFields):  # type: ignore[valid-type,misc]
     available_status = serializers.ChoiceField(
         choices=["collected", "not_collected", "not_supported", "failed", "not_requested", "carried_forward"],
         required=False,
@@ -408,7 +410,9 @@ def _coverage_rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any])
         "asset", "observation", "generation"
     )
     for row in (
-        filter_device_coverage(qs, filters).order_by("observation__hostname", "asset_id").iterator(chunk_size=2000)
+        narrow_devices(customer, filter_device_coverage(qs, filters), filters)
+        .order_by("observation__hostname", "asset_id")
+        .iterator(chunk_size=2000)
     ):
         yield [
             row.asset.external_id,
@@ -753,7 +757,7 @@ def _notification_rows(customer: Any, filters: dict[str, Any], pins: dict[str, A
         ]
 
 
-class PatchFailureFilters(serializers.Serializer):
+class PatchFailureFilters(DeviceFilterFields):  # type: ignore[valid-type,misc]
     kind = serializers.ChoiceField(choices=["os", "third_party"], required=False)
     device_scope = serializers.UUIDField(required=False)
     q = serializers.CharField(required=False, allow_blank=True, max_length=100)
@@ -781,6 +785,7 @@ def _patch_failure_rows(customer: Any, filters: dict[str, Any], pins: dict[str, 
         qs = qs.filter(asset_id__in=failures.assets_with_policy(customer.id, filters["policy"]))
     if filters.get("device_scope"):
         qs = qs.filter(asset_id__in=failures.assets_in_scope(customer.id, filters["device_scope"]))
+    qs = narrow_devices(customer, qs, filters)
     qs = qs.select_related("asset", "fetch__observation", "generation").order_by("-occurred_at", "id")
     rows = list(qs.iterator(chunk_size=2000))
     policies = failures.policy_by_asset(customer.id, list({n.asset_id for n in rows}))
@@ -1205,6 +1210,7 @@ REPORT_TYPES: dict[str, ReportType] = {
         formats=ALL_FORMATS,
         required_capabilities=SNAPSHOT_CAPS,
         filter_serializer=CoverageFilters,
+        ui_filters=("available_status", "search"),
         columns=(
             "device_id",
             "hostname",
@@ -1233,6 +1239,7 @@ REPORT_TYPES: dict[str, ReportType] = {
         formats=ALL_FORMATS,
         required_capabilities=SNAPSHOT_CAPS,
         filter_serializer=OsUpdateFilters,
+        ui_filters=("search", "state", "severity", "kb", "asset"),
         columns=(
             "device_id",
             "hostname",
@@ -1403,6 +1410,7 @@ REPORT_TYPES: dict[str, ReportType] = {
         formats=ALL_FORMATS,
         required_capabilities=SNAPSHOT_CAPS,
         filter_serializer=PatchFailureFilters,
+        ui_filters=("kind", "device_scope", "q", "days", "policy"),
         columns=(
             "device_id",
             "hostname",
@@ -1550,6 +1558,11 @@ def validate_filters(report_type: ReportType, customer: Any, raw: dict[str, Any]
         raise serializers.ValidationError({"filters": f"Unknown filter keys: {', '.join(sorted(unknown))}"})
     if hasattr(s, "validate_for_customer"):
         s.validate_for_customer(customer, s.validated_data)
+    if isinstance(s, DeviceFilterFields):
+        # FLT-02: device filters are checked exactly as on the Devices page (custom field approval, own scope).
+        from apps.inventory.population import asset_ids
+
+        asset_ids(customer, {k: v for k, v in (raw or {}).items() if k in DEVICE_KEYS})
     return {
         k: (v.isoformat() if hasattr(v, "isoformat") else (str(v) if hasattr(v, "hex") else v))
         for k, v in s.validated_data.items()

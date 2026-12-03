@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
@@ -12,6 +12,7 @@ import { api, describeError } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
 import type { Customer, Paginated, ReportDefinitionRow, ReportRun, ReportScheduleRow } from "../../lib/types";
 import { useUrlFilters } from "../../lib/useUrlFilters";
+import { DeviceFilterBar, useDeviceFilters } from "../inventory/DeviceFilterBar";
 
 export type ServerRow = {
   asset_id: string; hostname: string; os_name: string; os_version: string; site: string; vsa_group: string;
@@ -131,11 +132,13 @@ function BulkActions({ customer, rows, groups }: { customer: Customer; rows: Ser
 function ServersTab({ customer, groups }: { customer: Customer; groups: OwnerGroup[] }) {
   const { filters, update } = useUrlFilters({ scope: "servers", owner: "", attention: "", search: "" });
   const [page, setPage] = useState(1);
+  const devices = useDeviceFilters();
+  useEffect(() => setPage(1), [devices.key]);
   const canManage = customer.my_capabilities.includes("customer.manage_exceptions");
   const query = useQuery({
-    queryKey: ["servers", customer.id, filters.scope, filters.owner, filters.attention, filters.search],
+    queryKey: ["servers", customer.id, filters.scope, filters.owner, filters.attention, filters.search, devices.key],
     queryFn: ({ signal }) => api.get<ServerList>(`/customers/${customer.id}/servers/`, {
-      scope: filters.scope === "all" ? "all" : "", owner_group: filters.owner, attention: filters.attention, search: filters.search,
+      ...devices.params, scope: filters.scope === "all" ? "all" : "", owner_group: filters.owner, attention: filters.attention, search: filters.search,
     }, signal),
   });
   const set = (patch: Record<string, string>) => { setPage(1); update(patch); };
@@ -161,6 +164,8 @@ function ServersTab({ customer, groups }: { customer: Customer; groups: OwnerGro
       : <span className="text-xs text-slate-500">{row.original.is_server ? "Nothing found" : "—"}</span> },
   ];
   return (
+    <div className="space-y-4">
+    <DeviceFilterBar customer={customer} state={devices} />
     <QueryBoundary query={query}>
       {(data) => (
         <div className="space-y-4">
@@ -205,6 +210,7 @@ function ServersTab({ customer, groups }: { customer: Customer; groups: OwnerGro
         </div>
       )}
     </QueryBoundary>
+    </div>
   );
 }
 

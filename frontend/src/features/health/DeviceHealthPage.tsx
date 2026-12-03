@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useUrlFilters } from "../../lib/useUrlFilters";
+import { DeviceFilterBar, useDeviceFilters } from "../inventory/DeviceFilterBar";
 import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
@@ -166,18 +167,23 @@ function Thresholds({ customer, summary }: { customer: Customer; summary: Health
   );
 }
 
+/** ``agent_version`` is a health state on this page, not the device filter of the same name. */
+const HEALTH_OWN = ["agent_version"] as const;
+
 function Devices({ customer, summary, filter, setFilter }: {
   customer: Customer; summary: HealthSummary; filter: Partial<Record<HealthDimension, string>>; setFilter: (f: Partial<Record<HealthDimension, string>>) => void;
 }) {
   const { page, setPage } = useUrlFilters({});
+  const devices = useDeviceFilters(HEALTH_OWN);
   const query = useQuery({
-    queryKey: ["device-health", customer.id, "devices", filter, page],
-    queryFn: ({ signal }) => api.get<Paginated<HealthRow>>(`/customers/${customer.id}/device-health/devices/`, { ...filter, page }, signal),
+    queryKey: ["device-health", customer.id, "devices", filter, devices.key, page],
+    queryFn: ({ signal }) => api.get<Paginated<HealthRow>>(`/customers/${customer.id}/device-health/devices/`, { ...devices.params, ...filter, page }, signal),
   });
   const active = Object.entries(filter).filter(([, v]) => v) as [HealthDimension, string][];
   return (
     <section aria-labelledby="dev-h">
       <h2 id="dev-h" className="mb-2 scroll-mt-24 text-sm font-semibold text-slate-900">Devices</h2>
+      <div className="mb-3"><DeviceFilterBar customer={customer} state={devices} /></div>
       {active.length ? (
         <p className="mb-2 flex flex-wrap items-center gap-1 text-sm">Filtered by
           {active.map(([d, v]) => <Badge key={d} tone="info">{DIMENSION_TITLE[d]}: {v.split(",").map((value) => summary.labels[d]?.[value] ?? value).join(" or ")}</Badge>)}

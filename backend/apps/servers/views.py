@@ -132,6 +132,9 @@ class ServerViewSet(CustomerScopedMixin, viewsets.ViewSet):
         params = request.query_params
         include_all = params.get("scope") == "all"
         data = server_status.rows(customer.id, include_all=include_all)
+        from apps.inventory.population import narrow_rows
+
+        data = narrow_rows(customer, params, data)  # FLT-02: the Devices page's device filters
         owner = params.get("owner_group", "")
         if owner == "none":
             data = [r for r in data if not r["owner_group_id"]]

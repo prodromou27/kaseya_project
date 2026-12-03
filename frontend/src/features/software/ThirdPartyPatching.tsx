@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
@@ -9,6 +9,7 @@ import { Badge } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import type { ComplianceState, Customer } from "../../lib/types";
+import { DeviceFilterBar, useDeviceFilters } from "../inventory/DeviceFilterBar";
 
 type Coverage = "covered" | "not_covered" | "no_policy" | "unknown";
 type Counts = Record<Coverage, number>;
@@ -41,11 +42,13 @@ function Stat({ label, value, hint, onClick, active }: { label: string; value: n
 
 function Devices({ customer, program, coverage, onClear }: { customer: Customer; program: Program | null; coverage: Coverage | ""; onClear: () => void }) {
   const [page, setPage] = useState(1);
+  const devices = useDeviceFilters();
+  useEffect(() => setPage(1), [devices.key, program?.program_key, coverage]);
   const query = useQuery({
-    queryKey: ["software", customer.id, "third-party-devices", program?.program_key ?? "", coverage, page],
+    queryKey: ["software", customer.id, "third-party-devices", program?.program_key ?? "", coverage, devices.key, page],
     queryFn: ({ signal }) => api.get<{ count: number; page_size: number; results: DeviceRow[] }>(
       `/customers/${customer.id}/software/third-party/devices/`,
-      { program: program?.program_key ?? "", coverage, version_state: "outdated", page }, signal),
+      { ...devices.params, program: program?.program_key ?? "", coverage, version_state: "outdated", page }, signal),
   });
   const columns: ColumnDef<DeviceRow, unknown>[] = [
     { header: "Device", cell: ({ row }) => <Link className="font-medium text-sky-800 hover:underline" to={`/assets/${row.original.asset_id}`}>{row.original.hostname}</Link> },
@@ -67,6 +70,7 @@ function Devices({ customer, program, coverage, onClear }: { customer: Customer;
         {program ? <button type="button" className="filter-chip" onClick={onClear}>Program: {program.program} ✕</button> : null}
         {coverage ? <span className="text-xs text-slate-600">· {COVERAGE_LABEL[coverage]}</span> : null}
       </div>
+      <DeviceFilterBar customer={customer} state={devices} />
       <QueryBoundary query={query}>
         {(d) => <DataTable caption="Outdated third-party installations" columns={columns} rows={d.results} total={d.count} page={page} pageSize={d.page_size}
           onPageChange={setPage} getRowId={(r) => `${r.asset_id}-${r.program}-${r.installed_version}`} emptyTitle="No outdated installations match." />}

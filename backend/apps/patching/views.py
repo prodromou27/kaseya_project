@@ -85,9 +85,13 @@ class CustomerOsUpdateViewSet(CustomerScopedMixin, mixins.ListModelMixin, viewse
     def get_queryset(self) -> QuerySet[DeviceOsUpdate]:
         if getattr(self, "swagger_fake_view", False):
             return DeviceOsUpdate.objects.none()
-        return queries.filtered_device_updates(self.get_customer().id, self.request.query_params).order_by(
-            "-os_update__kb_article", "patch_observation__observation__hostname", "id"
-        )
+        from apps.inventory.population import asset_ids
+
+        customer = self.get_customer()
+        qs = queries.filtered_device_updates(customer.id, self.request.query_params)
+        if (ids := asset_ids(customer, self.request.query_params)) is not None:  # FLT-02
+            qs = qs.filter(asset_id__in=ids)
+        return qs.order_by("-os_update__kb_article", "patch_observation__observation__hostname", "id")
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=["get"])
@@ -97,8 +101,12 @@ class CustomerOsUpdateViewSet(CustomerScopedMixin, mixins.ListModelMixin, viewse
     @extend_schema(responses={200: DevicePatchStatusSerializer(many=True)})
     @action(detail=False, methods=["get"])
     def devices(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        qs = queries.filtered_devices(self.get_customer().id, request.query_params).order_by(
-            "observation__hostname", "asset_id"
-        )
+        from apps.inventory.population import asset_ids
+
+        customer = self.get_customer()
+        qs = queries.filtered_devices(customer.id, request.query_params)
+        if (ids := asset_ids(customer, request.query_params)) is not None:  # FLT-02
+            qs = qs.filter(asset_id__in=ids)
+        qs = qs.order_by("observation__hostname", "asset_id")
         page = self.paginate_queryset(qs)
         return self.get_paginated_response(DevicePatchStatusSerializer(page, many=True).data)

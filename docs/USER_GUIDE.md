@@ -81,6 +81,19 @@ All filters combine (every one must match), show as removable chips, and apply t
 never counted as *not installed*, *nothing outdated* or *none missing*, so these lists never claim more than the data
 shows.
 
+**The same device filters on every device list (FLT-02).** *Device health* (Devices list), *Windows updates* (Update
+records and Collection coverage), *Software -> Third-party patching* (Outdated installations), *Servers & owners* and
+*Patch policies -> Patch failures* have a **Device filters** bar: Site, Group, OS and Last seen in one row, and **More
+device filters** for everything in the table above (device scope, role, patch policy, custom fields ...). Each active
+filter shows as a chip you can remove; **Clear device filters** removes them all. The filters are in the page address,
+so a copied link opens the same devices, and the filters use the same names as on Devices: a link from one list to
+another keeps them. The page's own filters (health state, KB, owner, failure type ...) still apply on top. Exports of
+Windows update records, collection coverage and patch failures hold the same devices as the list. Summary tiles and
+charts at the top of a page still count every device.
+
+On *Device health*, the agent health state (current / old ...) is a health filter; the exact *Agent version* filter is
+not offered there.
+
 **Fresh details for one device:** updates, policies, notifications and custom fields are fetched once a day (updates,
 notifications) or once a week (policies, custom fields), and only for devices that were online. If you need them now,
 for example after patching, open the device and press **Refresh details now** (needs sync permission). The sync starts

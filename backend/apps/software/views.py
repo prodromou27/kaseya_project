@@ -90,9 +90,13 @@ class CustomerSoftwareViewSet(CustomerScopedMixin, mixins.ListModelMixin, viewse
     @action(detail=False, methods=["get"], url_path="third-party/devices")
     def third_party_devices(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """Per device and program, filtered by program, coverage, version state or search; paged."""
+        from apps.inventory.population import narrow_rows
+
         from . import thirdparty
 
-        data = thirdparty.filter_rows(thirdparty.rows(self.get_customer().id), request.query_params)
+        customer = self.get_customer()
+        data = thirdparty.filter_rows(thirdparty.rows(customer.id), request.query_params)
+        data = narrow_rows(customer, request.query_params, data)  # FLT-02: the Devices page's device filters
         try:
             page = max(1, int(request.query_params.get("page", 1)))
         except ValueError:

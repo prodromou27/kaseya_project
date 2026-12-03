@@ -354,3 +354,78 @@ def test_onboarding_no_patch_policy_flag_only_for_explicit_none():
     )
     assert [r.flags for r in out.rows] == [["NO_PATCH_POLICY"], [], []]
     assert "NO_PATCH_POLICY" not in out.summary["parameters"]["flags_not_evaluated"]
+
+
+def test_device_filters_narrow_every_device_list(world, synced):
+    """FLT-02: the Devices page's device filters work the same way on the other device lists."""
+    from apps.inventory.models import Asset
+
+    client = world.client(world.viewer_a)
+    ws = str(Asset.objects.get(customer=world.customer_a, external_id="11-dev-001").id)
+    health = client.get(url(world.customer_a, "device-health/devices/"), {"patch_policy": "WS weekly"}).json()
+    assert [r["asset_id"] for r in health["results"]] == [ws]
+    # Without a device filter nothing is narrowed.
+    assert client.get(url(world.customer_a, "device-health/devices/")).json()["count"] == 4
+    # Device health's own ``agent_version`` (a health state) is not read as the device filter of the same name.
+    every_state = "current,old,unparseable,missing,not_evaluated"
+    states = client.get(url(world.customer_a, "device-health/devices/"), {"agent_version": every_state})
+    assert states.json()["count"] == 4
+    # "No policy" (explicit none or not reported) as on the Devices page.
+    none = client.get(url(world.customer_a, "device-health/devices/"), {"patch_policy": "__none__"}).json()
+    assert none["count"] == 2
+    servers = client.get(url(world.customer_a, "servers/"), {"scope": "all", "patch_policy": "WS weekly"}).json()
+    assert [r["asset_id"] for r in servers["rows"]] == [ws]
+    for tail in ("os-updates/", "os-updates/devices/", "patch-failures/", "software/third-party/devices/"):
+        assert client.get(url(world.customer_a, tail), {"patch_policy": "WS weekly"}).status_code == 200, tail
+
+
+def test_device_filters_are_validated_and_customer_scoped(world, synced):
+    from apps.inventory.models import DeviceScope
+
+    client = world.client(world.viewer_a)
+    bad = client.get(url(world.customer_a, "device-health/devices/"), {"role": "printer"})
+    assert bad.status_code == 400 and "role" in bad.json()["error"]["details"]
+    other = DeviceScope.objects.create(customer=world.customer_b, name="B ring", criteria={})
+    resp = client.get(url(world.customer_a, "os-updates/"), {"device_scope": str(other.id)})
+    assert resp.status_code == 400 and "device_scope" in resp.json()["error"]["details"]
+
+
+def test_device_filters_narrow_exports(world, synced, django_capture_on_commit_callbacks):
+    """FLT-02: an export of a filtered list holds the same devices as the list."""
+    from apps.inventory.models import DeviceScope
+
+    client = world.client(world.engineer_a)
+    for report_type in ("os_update_coverage", "os_updates", "patch_failures"):
+        with django_capture_on_commit_callbacks(execute=True):
+            all_rows = client.post(
+                url(world.customer_a, "reports/"),
+                {"report_type": report_type, "format": "csv", "filters": {}},
+                format="json",
+            )
+            narrowed = client.post(
+                url(world.customer_a, "reports/"),
+                {"report_type": report_type, "format": "csv", "filters": {"patch_policy": "WS weekly"}},
+                format="json",
+            )
+        assert all_rows.status_code == narrowed.status_code == 202, narrowed.content
+        rows = {}
+        for name, resp in (("all", all_rows), ("narrowed", narrowed)):
+            raw = client.get(f"/api/v1/reports/{resp.json()['id']}/download/")
+            rows[name] = csv_rows(b"".join(raw.streaming_content))[1]
+        assert {r[0] for r in rows["narrowed"]} <= {"11-dev-001"}, report_type
+        if report_type == "os_update_coverage":
+            assert len(rows["all"]) == 4 and [r[0] for r in rows["narrowed"]] == ["11-dev-001"]
+    # Validated as on the Devices page: a bad value or another customer's scope is refused.
+    bad = client.post(
+        url(world.customer_a, "reports/"),
+        {"report_type": "os_updates", "format": "csv", "filters": {"role": "printer"}},
+        format="json",
+    )
+    assert bad.status_code == 400
+    other = DeviceScope.objects.create(customer=world.customer_b, name="B ring", criteria={})
+    foreign = client.post(
+        url(world.customer_a, "reports/"),
+        {"report_type": "os_update_coverage", "format": "csv", "filters": {"device_scope": str(other.id)}},
+        format="json",
+    )
+    assert foreign.status_code == 400
