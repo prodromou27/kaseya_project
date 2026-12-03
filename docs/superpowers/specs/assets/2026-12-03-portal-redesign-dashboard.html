@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Odyssey VSA – A and B, Intune / NinjaOne inspired</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#e6e9ee;font-family:"Segoe UI",Inter,system-ui,sans-serif;color:#1b1f24;font-size:13px;-webkit-font-smoothing:antialiased}
+  .intro{max-width:1260px;margin:24px auto 4px;padding:0 20px}
+  .intro h1{font-size:20px;font-weight:600;margin:0 0 4px}
+  .intro p{margin:0;color:#4a5361}
+  .choice{max-width:1260px;margin:20px auto 8px;padding:0 20px;display:flex;align-items:center;gap:10px}
+  .choice h2{margin:0;font-size:15px;font-weight:600}
+  .choice span{color:#5f6b7a}
+  .choice button{margin-left:auto;border:1px solid #8a94a3;background:#fff;border-radius:4px;padding:5px 12px;font:600 12.5px inherit;cursor:pointer}
+  .choice button.selected{background:#0f6cbd;color:#fff;border-color:#0f6cbd}
+  .frame{max-width:1260px;margin:0 auto 30px;padding:0 20px}
+
+  .app{display:grid;grid-template-columns:220px 1fr;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--bg);color:var(--fg);font-variant-numeric:tabular-nums;box-shadow:0 12px 30px -22px rgba(0,0,0,.5)}
+  /* NinjaOne-style navy sidebar in both themes */
+  .nav{background:var(--nav);color:#c9d3e3;display:flex;flex-direction:column;padding:12px 10px}
+  .brand{display:flex;align-items:center;gap:9px;padding:4px 8px 14px;color:#fff;font-weight:600;font-size:14px}
+  .brand i{width:26px;height:26px;border-radius:5px;background:#0f6cbd;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700}
+  .navsearch{display:flex;align-items:center;gap:7px;margin:0 2px 10px;padding:6px 9px;border-radius:5px;background:rgba(255,255,255,.07);color:#8f9bb0;font-size:12.5px}
+  .navsearch svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
+  .ni{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:5px;color:#c9d3e3;font-weight:500;cursor:pointer}
+  .ni svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;flex:none}
+  .ni:hover{background:rgba(255,255,255,.06)}
+  .ni.on{background:rgba(15,108,189,.35);color:#fff;box-shadow:inset 3px 0 0 #4ea1ff}
+  .ni .n{margin-left:auto;font-size:11px;font-weight:600;color:#fff;background:#c4314b;border-radius:9px;padding:0 6px}
+  .grp{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6f7d94;padding:14px 10px 5px}
+  .navfoot{margin-top:auto;border-top:1px solid rgba(255,255,255,.08);padding:10px 8px 2px;display:flex;align-items:center;gap:9px;color:#e6ecf5}
+  .av{width:28px;height:28px;border-radius:50%;background:#0f6cbd;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:600}
+  .navfoot small{display:block;color:#8f9bb0;font-size:11px}
+
+  .main{min-width:0;display:flex;flex-direction:column}
+  .top{height:48px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .crumb{color:var(--muted)}.crumb a{color:var(--link)}.crumb b{color:var(--strong);font-weight:600}
+  .grow{flex:1}
+  .cust{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:var(--panel);font-weight:600}
+  .cust svg,.ib svg,.cmd svg,.wh svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8}
+  .fresh{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+  .ok{width:14px;height:14px;border-radius:50%;background:var(--green);display:grid;place-items:center}
+  .ok svg{width:9px;height:9px;stroke:#fff;fill:none;stroke-width:3.2}
+  .ib{width:32px;height:32px;display:grid;place-items:center;border-radius:4px;color:var(--fg);position:relative}
+  .ib:hover{background:var(--hover)}
+  .ib .pip{position:absolute;top:6px;right:7px;width:7px;height:7px;border-radius:50%;background:#c4314b;border:2px solid var(--panel)}
+
+  .page{padding:16px 20px 22px}
+  .title{display:flex;align-items:baseline;gap:10px}
+  .title h3{margin:0;font-size:20px;font-weight:600;color:var(--strong)}
+  .title span{color:var(--muted)}
+  /* Intune command bar */
+  .cmdbar{display:flex;align-items:center;gap:2px;margin:10px 0 14px;padding:4px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .cmd{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:4px;color:var(--fg);cursor:pointer}
+  .cmd svg{color:var(--link)}
+  .cmd:hover{background:var(--hover)}
+  .cmdbar .sep{width:1px;height:18px;background:var(--line);margin:0 6px}
+  .cmdbar .range{margin-left:auto;display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+  .range span{padding:4px 10px;color:var(--muted);border-right:1px solid var(--line)}
+  .range span:last-child{border-right:0}
+  .range span.on{background:var(--sel);color:var(--strong);font-weight:600}
+
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+  .w{background:var(--panel);border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column}
+  .wh{display:flex;align-items:center;gap:8px;padding:11px 14px 0}
+  .wh h4{margin:0;font-size:13.5px;font-weight:600;color:var(--strong)}
+  .wh small{color:var(--muted)}
+  .wh .more{margin-left:auto;color:var(--muted);cursor:pointer}
+  .wb{padding:10px 14px 12px;flex:1}
+  .wf{border-top:1px solid var(--line2);padding:8px 14px;color:var(--link);font-weight:500}
+
+  /* KPI tiles (NinjaOne-like) */
+  .kpi .wb{display:flex;flex-direction:column;gap:2px}
+  .kpi .lab{color:var(--muted);font-weight:500}
+  .kpi .val{display:flex;align-items:center;gap:8px;font-size:26px;font-weight:600;color:var(--strong);margin-top:4px}
+  .kpi .sub{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+  .st{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;flex:none}
+  .st svg{width:10px;height:10px;stroke:#fff;fill:none;stroke-width:3}
+  .st.g{background:var(--green)}.st.r{background:var(--red)}.st.a{background:var(--amber)}.st.b{background:var(--blue)}.st.n{background:var(--neutral)}
+  .delta-up{color:var(--red);font-weight:600}.delta-ok{color:var(--green);font-weight:600}
+  .kpi svg.spark{margin-top:6px;width:100%;height:26px}
+
+  table{width:100%;border-collapse:collapse}
+  th{white-space:nowrap;font-size:12px;font-weight:600;color:var(--muted);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+  td{padding:8px 10px;border-bottom:1px solid var(--line2)}
+  tr:last-child td{border-bottom:0}
+  tbody tr:hover td{background:var(--hover)}
+  .num{text-align:right;white-space:nowrap}
+  td.nw{white-space:nowrap}
+  td:has(.bar),td.t1{white-space:nowrap}
+  .t1{color:var(--strong);font-weight:600}
+  .t2{color:var(--muted);font-size:12px;margin-top:1px}
+  .lnk{color:var(--link);font-weight:500;white-space:nowrap}
+  .code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12.5px;color:var(--strong)}
+  .chip{display:inline-block;font-size:11px;font-weight:600;border-radius:3px;padding:1px 6px;background:var(--sel);color:var(--link);margin-left:6px}
+  .sev{display:flex;gap:10px;align-items:flex-start}
+  .sev .st{margin-top:2px}
+  .tabs{display:flex;gap:16px;border-bottom:1px solid var(--line);margin:0 0 4px}
+  .tabs span{padding:6px 0;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tabs span.on{color:var(--strong);font-weight:600;border-color:var(--link)}
+  .tabs em{font-style:normal;color:var(--muted);font-weight:400;margin-left:4px}
+
+  .donutrow{display:flex;gap:18px;align-items:center}
+  .legend{flex:1}
+  .legend div{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line2)}
+  .legend div:last-child{border-bottom:0}
+  .legend i{width:10px;height:10px;border-radius:2px}
+  .legend b{margin-left:auto;color:var(--strong)}
+  .legend span.p{width:46px;text-align:right;color:var(--muted)}
+  .seg2{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;margin-left:auto}
+  .seg2 span{padding:2px 9px;font-size:12px;color:var(--muted)}
+  .seg2 span.on{background:var(--sel);color:var(--strong);font-weight:600}
+
+  .bar{display:inline-block;width:80px;height:6px;border-radius:3px;background:var(--line2);vertical-align:middle;margin-right:8px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--red)}
+  .val-cell{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
+
+  .light{--bg:#f3f4f6;--panel:#fff;--fg:#2b3138;--strong:#14181d;--muted:#5f6b7a;--line:#dde1e6;--line2:#eef0f3;--hover:#f5f7fa;--sel:#ebf3fc;--link:#0f6cbd;
+    --nav:#16233a;--green:#107c41;--red:#c4314b;--amber:#c77700;--blue:#0f6cbd;--neutral:#8a94a3;--chart:#0f6cbd;--grid:#eceff3}
+  .dark{--bg:#0f141b;--panel:#161c25;--fg:#c8d0db;--strong:#f1f4f8;--muted:#8b96a6;--line:#273041;--line2:#1e2531;--hover:#1c2430;--sel:#1b2a40;--link:#62abf5;
+    --nav:#0b1019;--green:#3ea35f;--red:#e5546a;--amber:#e0a030;--blue:#4ea1ff;--neutral:#6b778a;--chart:#4ea1ff;--grid:#222a37}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>A (light) and B (dark), with ideas from Intune and NinjaOne</h1>
+  <p>Intune: command bar under the title, widgets with "⋯" menu and "View details", small status icons, crisp tables, Microsoft blue. NinjaOne: navy sidebar in both themes, compact tiles, alerts with severity icon and action, search in the sidebar.</p>
+</div>
+
+<div class="choice"><h2>A · Light</h2><span>navy sidebar, white workspace</span><button data-choice="light" onclick="toggleSelect(this)">Looks right</button></div>
+<div class="frame"><div class="app light" data-slot></div></div>
+<div class="choice"><h2>B · Dark</h2><span>same layout, dark workspace</span><button data-choice="dark" onclick="toggleSelect(this)">Looks right</button></div>
+<div class="frame"><div class="app dark" data-slot></div></div>
+
+<template id="tpl">
+  <aside class="nav">
+    <div class="brand"><i>O</i>Odyssey VSA</div>
+    <div class="navsearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search everything</div>
+    <div class="ni on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="8" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="15" width="7" height="6" rx="1"/></svg>Dashboards</div>
+    <div class="ni"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>Patching<span class="n">96</span></div>
+    <div class="ni"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>Devices</div>
+    <div class="ni"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6"/></svg>Sites &amp; groups</div>
+    <div class="ni"><svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/></svg>Reports</div>
+    <div class="grp">Operations</div>
+    <div class="ni"><svg viewBox="0 0 24 24"><path d="M4 12h12M12 6l6 6-6 6"/></svg>Group moves</div>
+    <div class="ni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Rings</div>
+    <div class="ni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Networks</div>
+    <div class="grp">Administration</div>
+    <div class="ni"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c.8-3.2 3.2-5 6-5s5.2 1.8 6 5"/></svg>Users &amp; permissions</div>
+    <div class="ni"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Data &amp; sync</div>
+    <div class="ni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Settings</div>
+    <div class="navfoot"><span class="av">CP</span><div>C. Prodromou<small>Administrator</small></div></div>
+  </aside>
+
+  <section class="main">
+    <div class="top">
+      <span class="crumb"><a>Dashboards</a> &rsaquo; <b>Operations</b></span>
+      <span class="grow"></span>
+      <span class="fresh"><span class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span>All 961 devices read · 2 h ago</span>
+      <span class="cust"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13"/></svg>All customers<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
+      <span class="ib" title="Light / dark"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span>
+      <span class="ib" title="Notifications"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4"/></svg><span class="pip"></span></span>
+    </div>
+
+    <div class="page">
+      <div class="title"><h3>Operations</h3><span>Team dashboard · pinned · 4 customers</span></div>
+      <div class="cmdbar">
+        <span class="cmd"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Sync now</span>
+        <span class="cmd"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Export</span>
+        <span class="sep"></span>
+        <span class="cmd"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit dashboard</span>
+        <span class="cmd"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 11l7.6-4.6M8.2 13l7.6 4.6"/></svg>Share</span>
+        <span class="cmd"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filter</span>
+        <span class="range"><span>24 h</span><span>7 days</span><span class="on">30 days</span><span>90 days</span></span>
+      </div>
+
+      <div class="grid">
+        <div class="w kpi" style="grid-column:span 3"><div class="wh"><h4>Devices</h4><span class="more">⋯</span></div><div class="wb">
+          <div class="val">961</div><div class="sub"><span class="st g"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span>912 online · <span class="st n"><svg viewBox="0 0 24 24"><path d="M7 12h10"/></svg></span>49 offline</div>
+          <svg class="spark" viewBox="0 0 200 26" preserveAspectRatio="none"><polyline points="0,18 25,17 50,18 75,14 100,15 125,12 150,13 175,10 200,9" fill="none" stroke="var(--chart)" stroke-width="1.6"/></svg></div></div>
+        <div class="w kpi" style="grid-column:span 3"><div class="wh"><h4>Patch compliance</h4><span class="more">⋯</span></div><div class="wb">
+          <div class="val">78.0%</div><div class="sub"><span class="delta-ok">▲ 4.1 pts</span> this week · target 90%</div>
+          <svg class="spark" viewBox="0 0 200 26" preserveAspectRatio="none"><polyline points="0,20 25,20 50,18 75,18 100,14 125,13 150,11 175,9 200,7" fill="none" stroke="var(--green)" stroke-width="1.6"/></svg></div></div>
+        <div class="w kpi" style="grid-column:span 3"><div class="wh"><h4>Failed patches</h4><span class="more">⋯</span></div><div class="wb">
+          <div class="val"><span class="st r" style="width:20px;height:20px"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></span>96</div><div class="sub"><span class="delta-up">▲ 21</span> since Monday · 14 error codes</div>
+          <svg class="spark" viewBox="0 0 200 26" preserveAspectRatio="none"><polyline points="0,21 25,20 50,21 75,17 100,16 125,16 150,12 175,8 200,5" fill="none" stroke="var(--red)" stroke-width="1.6"/></svg></div></div>
+        <div class="w kpi" style="grid-column:span 3"><div class="wh"><h4>Onboarded · 30 days</h4><span class="more">⋯</span></div><div class="wb">
+          <div class="val">47</div><div class="sub"><span class="st a"><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg></span>5 still in onboarding group</div>
+          <svg class="spark" viewBox="0 0 200 26" preserveAspectRatio="none"><polyline points="0,22 25,21 50,19 75,20 100,15 125,13 150,10 175,8 200,6" fill="none" stroke="var(--chart)" stroke-width="1.6"/></svg></div></div>
+
+        <div class="w" style="grid-column:span 7">
+          <div class="wh"><h4>Alerts</h4><small>needs attention · sorted by impact</small><span class="more">⋯</span></div>
+          <div class="wb" style="padding-top:6px">
+            <div class="tabs"><span class="on">All<em>5</em></span><span>Patching<em>1</em></span><span>Health<em>2</em></span><span>Placement<em>2</em></span></div>
+            <table>
+              <thead><tr><th>Alert</th><th class="num">Devices</th><th>Since</th><th></th></tr></thead>
+              <tbody>
+              <tr><td><div class="sev"><span class="st r"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></span><div><span class="t1">Patch error 0x80070005 · Access denied</span><div class="t2">KB5048667 · 3 customers · antivirus or WU permissions</div></div></div></td><td class="num t1">41</td><td class="nw">2 days</td><td class="lnk">Investigate</td></tr>
+              <tr><td><div class="sev"><span class="st a"><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg></span><div><span class="t1">Low disk space on C:</span><div class="t2">under 15% free · 9 also fail patches</div></div></div></td><td class="num t1">23</td><td class="nw">3 days</td><td class="lnk">View devices</td></tr>
+              <tr><td><div class="sev"><span class="st b"><svg viewBox="0 0 24 24"><path d="M5 12h12M12 6l6 6-6 6"/></svg></span><div><span class="t1">Devices in the wrong group</span><div class="t2">custom fields point elsewhere <span class="chip">Ready to move</span></div></div></div></td><td class="num t1">12</td><td class="nw">1 day</td><td class="lnk">Review moves</td></tr>
+              <tr><td><div class="sev"><span class="st a"><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg></span><div><span class="t1">Unexpected subnet for site</span><div class="t2">10.21.4.0/24 seen at Ministry of Finance</div></div></div></td><td class="num t1">6</td><td class="nw">5 days</td><td class="lnk">View devices</td></tr>
+              <tr><td><div class="sev"><span class="st r"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></span><div><span class="t1">Not seen for 7+ days</span><div class="t2">4 without an agent group</div></div></div></td><td class="num t1">18</td><td class="nw">7 days</td><td class="lnk">View devices</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="wf">View all alerts</div>
+        </div>
+
+        <div class="w" style="grid-column:span 5">
+          <div class="wh"><h4>Update status</h4><span class="seg2"><span class="on">OS</span><span>Third-party</span></span><span class="more">⋯</span></div>
+          <div class="wb">
+            <div class="donutrow">
+              <svg viewBox="0 0 120 120" width="128" height="128">
+                <circle cx="60" cy="60" r="46" fill="none" stroke="var(--line2)" stroke-width="14"/>
+                <circle cx="60" cy="60" r="46" fill="none" stroke="var(--green)" stroke-width="14" stroke-dasharray="218.4 289" transform="rotate(-90 60 60)"/>
+                <circle cx="60" cy="60" r="46" fill="none" stroke="var(--amber)" stroke-width="14" stroke-dasharray="33.6 289" stroke-dashoffset="-219.4" transform="rotate(-90 60 60)"/>
+                <circle cx="60" cy="60" r="46" fill="none" stroke="var(--red)" stroke-width="14" stroke-dasharray="27.5 289" stroke-dashoffset="-254" transform="rotate(-90 60 60)"/>
+                <circle cx="60" cy="60" r="46" fill="none" stroke="var(--neutral)" stroke-width="14" stroke-dasharray="6.5 289" stroke-dashoffset="-282.5" transform="rotate(-90 60 60)"/>
+                <text x="60" y="58" text-anchor="middle" font-size="21" font-weight="600" fill="var(--strong)">961</text>
+                <text x="60" y="74" text-anchor="middle" font-size="9.5" fill="var(--muted)">devices</text>
+              </svg>
+              <div class="legend">
+                <div><i style="background:var(--green)"></i>Up to date<b>750</b><span class="p">78.0%</span></div>
+                <div><i style="background:var(--amber)"></i>Pending install<b>115</b><span class="p">12.0%</span></div>
+                <div><i style="background:var(--red)"></i>Failed<b>96</b><span class="p">10.0%</span></div>
+                <div><i style="background:var(--neutral)"></i>Reboot required<b>33</b><span class="p">3.4%</span></div>
+              </div>
+            </div>
+            <div style="display:flex;color:var(--muted);font-size:12px;margin:12px 0 2px"><span>Compliance, 30 days</span><span style="margin-left:auto">- - target 90%</span></div>
+            <svg viewBox="0 0 320 96" width="100%" height="96">
+              <g stroke="var(--grid)"><line x1="30" y1="10" x2="320" y2="10"/><line x1="30" y1="40" x2="320" y2="40"/><line x1="30" y1="70" x2="320" y2="70"/></g>
+              <g font-size="9" fill="var(--muted)"><text x="0" y="13">100%</text><text x="4" y="43">80%</text><text x="4" y="73">60%</text><text x="30" y="92">3 Nov</text><text x="158" y="92">18 Nov</text><text x="292" y="92">3 Dec</text></g>
+              <line x1="30" y1="25" x2="320" y2="25" stroke="var(--green)" stroke-dasharray="4 4" opacity=".8"/>
+              <polyline points="30,64 50,62 70,63 90,58 110,56 130,57 150,51 170,50 190,47 210,45 230,43 250,40 270,39 290,36 320,34" fill="none" stroke="var(--chart)" stroke-width="2"/>
+              <circle cx="320" cy="34" r="3" fill="var(--chart)"/>
+            </svg>
+          </div>
+          <div class="wf">View details</div>
+        </div>
+
+        <div class="w" style="grid-column:span 6">
+          <div class="wh"><h4>Top patch errors</h4><small>last 7 days · 96 failures</small><span class="more">⋯</span></div>
+          <div class="wb">
+            <table>
+              <thead><tr><th>Error</th><th class="num">Devices</th><th>Share</th><th class="num">Customers</th></tr></thead>
+              <tbody>
+              <tr><td><span class="code">0x80070005</span><div class="t2">Access denied · AV / WU permissions</div></td><td class="num t1">41</td><td><span class="bar" style="width:60px"><i style="width:43%"></i></span>43%</td><td class="num">3</td></tr>
+              <tr><td><span class="code">0x800F0922</span><div class="t2">Install failed · disk space</div></td><td class="num t1">22</td><td><span class="bar" style="width:60px"><i style="width:23%"></i></span>23%</td><td class="num">2</td></tr>
+              <tr><td><span class="code">no code</span><div class="t2">"Patch failed to install" · third-party</div></td><td class="num t1">18</td><td><span class="bar" style="width:60px"><i style="width:19%"></i></span>19%</td><td class="num">2</td></tr>
+              <tr><td><span class="code">0x80240022</span><div class="t2">Download failed · proxy</div></td><td class="num t1">15</td><td><span class="bar" style="width:60px"><i style="width:16%"></i></span>16%</td><td class="num">1</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="wf">View all errors</div>
+        </div>
+
+        <div class="w" style="grid-column:span 6">
+          <div class="wh"><h4>Sites needing attention</h4><small>worst first</small><span class="more">⋯</span></div>
+          <div class="wb">
+            <table>
+              <thead><tr><th>Site</th><th class="num">Devices</th><th class="num">Compliance</th><th class="num">Failed</th><th class="num">Low disk</th><th class="num">Offline</th></tr></thead>
+              <tbody>
+              <tr><td class="t1">DRCOR</td><td class="num">96</td><td class="num"><span class="val-cell"><span class="st r"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></span>52%</span></td><td class="num delta-up">41</td><td class="num">9</td><td class="num">11</td></tr>
+              <tr><td class="t1">Υπουργείο Υγείας</td><td class="num">312</td><td class="num"><span class="val-cell"><span class="st a"><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg></span>81%</span></td><td class="num delta-up">34</td><td class="num">4</td><td class="num">9</td></tr>
+              <tr><td class="t1">Public Works (PWD)</td><td class="num">141</td><td class="num"><span class="val-cell"><span class="st a"><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg></span>79%</span></td><td class="num">12</td><td class="num">2</td><td class="num">7</td></tr>
+              <tr><td class="t1">Ministry of Finance</td><td class="num">188</td><td class="num"><span class="val-cell"><span class="st g"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span>94%</span></td><td class="num">5</td><td class="num">7</td><td class="num">2</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="wf">View all sites</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
+<script>
+  const tpl = document.getElementById("tpl");
+  document.querySelectorAll("[data-slot]").forEach((slot) => slot.appendChild(tpl.content.cloneNode(true)));
+</script>
+</body>
+</html>

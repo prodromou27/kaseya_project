@@ -34,3 +34,6 @@ Thumbs.db
 
 # Original documentation package archive (contents already extracted at repo root and docs/)
 /*.zip
+
+# Brainstorm mockups (local only)
+.superpowers/
