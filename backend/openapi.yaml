@@ -3249,6 +3249,197 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/{customer_pk}/group-placement-aliases/{id}/:
+    delete:
+      operationId: customers_group_placement_aliases_destroy
+      description: |-
+        ``DELETE /customers/{id}/group-placement-aliases/{alias id}/``; listing and saving are under
+        ``group-placement/aliases/``.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Mapping ID
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/{customer_pk}/group-placement/aliases/:
+    get:
+      operationId: customers_group_placement_aliases_retrieve
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: customers_group_placement_aliases_create
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AliasInput'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/customers/{customer_pk}/group-placement/plan/:
+    get:
+      operationId: customers_group_placement_plan_retrieve
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/customers/{customer_pk}/group-placement/rule/:
+    get:
+      operationId: customers_group_placement_rule_retrieve
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: customers_group_placement_rule_create
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleInput'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/customers/{customer_pk}/group-placement/script/:
+    post:
+      operationId: customers_group_placement_script_create
+      description: |-
+        The move script for the chosen devices, each to its own group. Every choice is checked against a fresh plan
+        (the proposed group, or one of the row's site groups); the API token is never written into the file.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScriptInput'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/customers/{customer_pk}/groups/{id}/network/:
     get:
       operationId: customers_groups_network_retrieve
@@ -7560,6 +7751,30 @@ components:
       - review_status
       - reviewed_at
       - reviewed_by
+    AliasInput:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/ExpectedSubnetScopeTypeEnum'
+        value:
+          type: string
+          maxLength: 255
+        instance:
+          type: string
+          format: uuid
+        target:
+          type: string
+          description: 'Site: the VSA X site ID. Group: the group''s portal ID.'
+          maxLength: 64
+        site:
+          type: string
+          description: 'Group aliases: site ID'
+          maxLength: 64
+      required:
+      - instance
+      - kind
+      - target
+      - value
     ArchitectureEnum:
       enum:
       - any
@@ -12184,6 +12399,17 @@ components:
       - id
       - kind
       - label
+    RuleInput:
+      type: object
+      properties:
+        site_field:
+          type: string
+          maxLength: 120
+        group_field:
+          type: string
+          maxLength: 120
+      required:
+      - site_field
     RuleKindEnum:
       enum:
       - required_software
@@ -12248,6 +12474,18 @@ components:
       - owner
       - updated_at
       - view_type
+    ScriptInput:
+      type: object
+      properties:
+        moves:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              type: string
+          maxItems: 5000
+      required:
+      - moves
     SeverityEnum:
       enum:
       - low

@@ -427,6 +427,34 @@ Execution is refused when the approval is older than 24 hours, the device has ch
 the destination group is no longer active, or the inventory is stale. When execution is not enabled the page says why,
 and the move can still be made manually in VSA X.
 
+## Group moves by custom fields (GMP-01)
+
+When each device carries custom fields that say where it belongs - for example **Ministry** (the VSA X site) and
+**Department** (the agent group) - **Group moves -> By custom fields** proposes the right group for every device.
+
+1. **Setup** (administrators, once per customer): choose the *Site field* and the *Group field* from the approved
+   custom fields (Customer -> Custom fields) and press **Save**. The group field may be left empty.
+2. For each device the portal reads the two values from the last sync and finds the **site** whose name is the same
+   text, then the **group of that site** whose name is the same text. Upper/lower case, accents (Greek capitals have
+   none), punctuation and extra spaces are ignored; nothing is guessed.
+3. Each device shows what would happen:
+   - **move** - its values point to another group; ticked by default.
+   - **choose group** - it has a site value but **no Department**: choose one of that site's groups in the row.
+     *Group not found* and *several groups* also offer the site's groups.
+   - **in place** / **right site** - already in the group, or in the right site with no Department (it stays).
+   - **site not found** - no site has that name. Map it once under **Mappings** (for example *MoF* -> *Ministry of
+     Finance*); the mapping is reused for every device.
+   - **no site value**, **not read** (custom fields not collected in the last sync), **out of date** - nothing proposed.
+4. Where a Department is written differently from the group name, choose the group in the row and press **Remember**:
+   the value is mapped to that group for that site from now on. Saved mappings are listed (and deleted) under
+   **Mappings**.
+5. Administrators press **Approve**, then **Apply** (each device is moved with the normal one-device step, recorded and
+   read back), **Download python script** (each device to its own group, run from a workstation the firewall allows;
+   it asks for the API token) or **Discard**. Engineers suggest the moves with a reason instead.
+
+The list shows **To do** first (moves and rows that need a group); the other views show devices already in place, site
+values not matched and devices with nothing proposed. Saving the setup, mappings and script downloads are audited.
+
 ## Match by name and Rings by name (NPS-01, NPS-04)
 
 Both compare the **whole name, to the last letter** (upper/lower case and a domain such as `.dmrid.local` are

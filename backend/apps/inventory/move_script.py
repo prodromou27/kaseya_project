@@ -30,8 +30,15 @@ def render_for(base_url: str, check_result: dict[str, Any]) -> str:
     ``check_result`` is the dict returned by :func:`apps.inventory.move_lists.check`.
     """
     target = check_result["target"]
+    # GMP-01: a row may carry its own destination (``group_id`` / ``group_name``), otherwise the list's target.
     moves = [
-        {"device": r["device"], "hostname": r.get("hostname") or r["device"], "from": r.get("current_group") or ""}
+        {
+            "device": r["device"],
+            "hostname": r.get("hostname") or r["device"],
+            "from": r.get("current_group") or "",
+            "group_id": str(r.get("group_id") or target["external_id"]),
+            "group_name": r.get("group_name") or target.get("name") or str(target["external_id"]),
+        }
         for r in check_result["rows"]
         if r.get("status") == "move" and r.get("device")
     ]
@@ -109,7 +116,6 @@ SESSION.proxies = {"http": None, "https": None}
 HEADERS = {"Accept": "application/json", "Content-Type": "application/json"}
 TIMEOUT = 30
 BASE = CONFIG["base_url"]
-GROUP_ID = int(CONFIG["target_group_id"])
 
 
 def current_group(device):
@@ -120,9 +126,9 @@ def current_group(device):
     return str(data.get("GroupId") or ""), str(data.get("GroupName") or "")
 
 
-def move(device):
+def move(device, group_id):
     url = "%s/api/v3/devices/%s/move" % (BASE, device)
-    resp = SESSION.put(url, json={"GroupId": GROUP_ID}, headers=HEADERS, auth=AUTH, timeout=TIMEOUT, verify=True)
+    resp = SESSION.put(url, json={"GroupId": int(group_id)}, headers=HEADERS, auth=AUTH, timeout=TIMEOUT, verify=True)
     ctype = resp.headers.get("Content-Type", "")
     documented = False
     try:
@@ -135,25 +141,30 @@ def move(device):
 def main():
     moves = CONFIG["moves"]
     print("VSA X: %s" % BASE)
-    print("Move %d device(s) to group %s (%s)\n" % (len(moves), CONFIG["target_group_id"], CONFIG["target_group_name"]))
+    targets = sorted(set(m["group_name"] for m in moves))
+    if len(targets) == 1:
+        print("Move %d device(s) to group %s\n" % (len(moves), targets[0]))
+    else:
+        print("Move %d device(s) to %d groups\n" % (len(moves), len(targets)))
     ok = skipped = failed = 0
     for m in moves:
         device, host = m["device"], m.get("hostname") or m["device"]
+        group_id, group_name = str(m["group_id"]), m.get("group_name") or str(m["group_id"])
         try:
             gid, gname = current_group(device)
-            if gid == str(GROUP_ID):
+            if gid == group_id:
                 print("  = %-20s already in the target group" % host)
                 skipped += 1
                 continue
-            status, ctype, documented = move(device)
+            status, ctype, documented = move(device, group_id)
             if status < 200 or status >= 300:
                 print("  x %-20s HTTP %s" % (host, status))
                 failed += 1
                 continue
             time.sleep(2)
             gid2, gname2 = current_group(device)
-            if gid2 == str(GROUP_ID):
-                print("  + %-20s moved to %s" % (host, CONFIG["target_group_name"]))
+            if gid2 == group_id:
+                print("  + %-20s moved to %s" % (host, group_name))
                 ok += 1
             else:
                 hint = ""

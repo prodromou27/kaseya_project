@@ -201,6 +201,7 @@ SPECTACULAR_SETTINGS = {
         "ReconciliationRunStateEnum": "apps.onboarding.models.ReconciliationRun.State",
         "ReviewedExpectationStateEnum": "apps.inventory.models.ExpectedSubnet.State",
         "HealthThresholdsStateEnum": "apps.inventory.models.HealthThresholds.State",
+        "ExpectedSubnetScopeTypeEnum": "apps.inventory.models.PlacementAlias.Kind",  # same site/group set
     },
 }
 

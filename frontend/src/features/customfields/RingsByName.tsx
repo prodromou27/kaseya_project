@@ -9,8 +9,9 @@ import type { CfJob, Customer } from "../../lib/types";
 import { useEditableFields } from "./CustomFieldsPage";
 
 /**
- * NPS-01 "Rings by name": paste device names, the portal lists every workstation whose name starts with the same first
- * characters (13 by default); the ticked devices become a normal custom field job (preview, apply, read back).
+ * NPS-01/NPS-04 "Rings by name": paste device names, the portal lists the workstation with exactly that name (whole
+ * name; or the name VSA X cut to 15 characters); the ticked devices become a normal custom field job (preview, apply,
+ * read back).
  */
 type Row = {
   line: number; input: string; key: string; status: string; note: string; asset_id: string | null;

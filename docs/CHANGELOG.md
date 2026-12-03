@@ -1,5 +1,13 @@
 # Changelog
 
+## GMP-01 - 2026-12-03 - Group moves by custom fields
+
+- New **Group moves -> By custom fields**: administrators choose which approved device custom field names the VSA X site (e.g. *Ministry*) and which names the agent group (e.g. *Department*). Every device whose values point to another group is proposed for a move.
+- Names are matched exactly, ignoring upper/lower case, accents, punctuation and extra spaces. Values written differently (abbreviations) are mapped once to a site or group (**Mappings**, or **Remember** in a row) and reused.
+- Devices without a Department get their site's groups to choose from. Devices already in place, without a site value, or whose custom fields were not read are listed but not moved.
+- Moves use **Approve** -> **Apply** / **Download python script** / **Discard**; the script now supports a different group per device. Engineers suggest the moves instead.
+- Database: migration `inventory 0020_placement_rules` (two new tables, additive).
+
 ## FLT-02 - 2026-12-03 - One device filter bar on every device list
 
 - **Device health**, **Windows updates** (Update records and Collection coverage), **Software -> Third-party patching**, **Servers & owners** and **Patch failures** now have the same **Device filters** bar: Site, Group, OS and Last seen, plus **More device filters** (device scope, role, manufacturer, model, OS and agent version, domain, VSA tag, program installed / not installed, outdated software, missing updates, patch policy, patch failures, up to three custom field rules). Before, most of these lists could only be filtered by their own fields.

@@ -651,3 +651,55 @@ class DeviceScopeMember(models.Model):
 
     def __str__(self) -> str:
         return f"{self.scope_id}:{self.asset_id}"
+
+
+class PlacementRule(models.Model):
+    """GMP-01: which approved device custom fields say where a device belongs (per customer).
+
+    ``site_field`` holds the VSA X site name (e.g. *Ministry*), ``group_field`` the agent group (e.g. *Department*).
+    Group moves -> *By custom fields* proposes a move for every device whose values point to another group."""
+
+    customer = models.OneToOneField("customers.Customer", on_delete=models.PROTECT, related_name="placement_rule")
+    site_field = models.CharField(max_length=120)
+    group_field = models.CharField(max_length=120, blank=True)
+    updated_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f"{self.customer_id}: {self.site_field} / {self.group_field}"
+
+
+class PlacementAlias(models.Model):
+    """GMP-01: a custom field value whose text differs from the VSA X name, mapped once to the site or group it means.
+
+    A group alias belongs to one site (``site_external_id``): the same *Department* may exist under several sites."""
+
+    class Kind(models.TextChoices):
+        SITE = "site", "Site"
+        GROUP = "group", "Group"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT, related_name="placement_aliases")
+    integration_instance = models.ForeignKey(
+        "integrations.IntegrationInstance", on_delete=models.PROTECT, related_name="+"
+    )
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    value = models.CharField(max_length=255, help_text="The custom field value as entered")
+    value_key = models.CharField(max_length=255, help_text="Normalized value used for matching")
+    site_external_id = models.CharField(max_length=64, blank=True, help_text="Group aliases: the site they belong to")
+    target_external_id = models.CharField(max_length=64, help_text="The VSA X site or group ID")
+    target_name = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["kind", "value"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["customer", "integration_instance", "kind", "site_external_id", "value_key"],
+                name="inventory_placementalias_unique",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind}: {self.value} -> {self.target_external_id}"

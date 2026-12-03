@@ -15,6 +15,7 @@ import { useUrlFilters } from "../../lib/useUrlFilters";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { SuggestionEvidence, type GroupSuggestion } from "./GroupSuggestions";
 import { MoveList } from "./MoveList";
+import { PlacementMoves } from "./PlacementMoves";
 
 export type Proposal = {
   id: string; asset: string; device_name: string; source_group_name: string;
@@ -375,6 +376,7 @@ function Workspace({ customer }: { customer: Customer }) {
     ...(canList ? [
       { id: "list", label: "Move a list", content: <MoveList customer={customer} /> },
       { id: "prefix", label: "Match by name", content: <MoveList key="prefix" customer={customer} mode="prefix" /> },
+      { id: "placement", label: "By custom fields", content: <PlacementMoves customer={customer} /> },
     ] : []),
   ];
   return <Tabs label="Group moves" tabs={tabs} active={tabs.some((t) => t.id === filters.tab) ? filters.tab : "results"} onChange={(id) => update({ tab: id }, true)} />;
