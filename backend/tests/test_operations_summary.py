@@ -90,3 +90,38 @@ def test_portal_settings_super_admin_only_and_validated(world):
     assert PortalSettings.load().patch_target_pct == 90
     event = AuditEvent.objects.get(action="system.portal_settings_saved")
     assert event.metadata["changed"] == ["onboarding_stuck_days", "patch_target_pct"]
+
+
+def test_trend_has_one_point_per_day_across_sources(world, synced, monkeypatch):
+    from apps.reporting import trends
+
+    def os(reporting, available):
+        return {"devices_reporting": reporting, "devices_with_available": available}
+
+    points = [
+        {"day": "2026-12-01", "os_updates": os(10, 2)},
+        {"day": "2026-12-01", "os_updates": os(30, 3)},  # a second VSA source, same day
+        {"day": "2026-12-02", "os_updates": os(4, 9)},  # more devices with updates than reporting: clamp at 0
+        {"day": "2026-12-03", "os_updates": os(0, 0)},
+    ]
+    monkeypatch.setattr(trends, "trend_points", lambda customer_id, days: {"points": points})
+    from apps.alerts import operations
+
+    operations.invalidate(world.customer_a)
+    trend = world.client(world.engineer_a).get(url(world.customer_a)).json()["compliance_trend"]
+    assert trend == [
+        {"day": "2026-12-01", "pct": 87.5},
+        {"day": "2026-12-02", "pct": 0.0},
+        {"day": "2026-12-03", "pct": None},
+    ]
+
+
+def test_third_party_unknown_excludes_excluded_and_unsupported(world, synced, monkeypatch):
+    from apps.alerts import operations
+    from apps.software import queries
+
+    totals = {"current": 5, "outdated": 2, "newer": 1, "unknown": 3, "unsupported": 4, "excluded": 7}
+    monkeypatch.setattr(queries, "summary", lambda customer_id: {"totals": totals})
+    operations.invalidate(world.customer_a)
+    tp = world.client(world.engineer_a).get(url(world.customer_a)).json()["update_status"]["third_party"]
+    assert tp == {"current": 6, "outdated": 2, "unknown": 3}

@@ -128,6 +128,10 @@ describe("operations dashboard (OPS-03)", () => {
     const status = await screen.findByRole("region", { name: "Update status" });
     const table = within(status).getByRole("table", { name: "OS update status" });
     expect(within(table).getByRole("row", { name: /Missing critical/ })).toHaveTextContent("2");
+    // "Up to date" and "Not reporting" have no list of their own: no link that would open the available updates.
+    expect(within(table).queryByRole("link", { name: "Up to date" })).not.toBeInTheDocument();
+    expect(within(table).queryByRole("link", { name: "Not reporting" })).not.toBeInTheDocument();
+    expect(within(table).getByRole("link", { name: "Missing critical" })).toHaveAttribute("href", "/windows-updates?state=available&severity=Critical");
     await userEvent.click(within(status).getByRole("button", { name: "Third-party" }));
     expect(within(within(status).getByRole("table", { name: "Third-party update status" })).getByRole("row", { name: /Outdated/ })).toHaveTextContent("12");
     await userEvent.click(within(status).getByRole("button", { name: "Show trend as table" }));

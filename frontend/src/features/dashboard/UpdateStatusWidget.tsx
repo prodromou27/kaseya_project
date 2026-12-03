@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { StatusIcon, Widget, type Status } from "../../components/frame";
 import type { OperationsSummary } from "../../lib/types";
 
-type Slice = { label: string; value: number; status: Status; color: string; to: string };
+type Slice = { label: string; value: number; status: Status; color: string; to?: string };
 
 /** Status colours carry meaning only (spec §6); each slice also has an icon and a label in the table. */
 const COLOR = { ok: "var(--color-emerald-600)", fail: "var(--color-red-600)", warn: "var(--color-amber-500)", unknown: "var(--color-slate-400)" } as const;
@@ -13,10 +13,10 @@ function slices(data: OperationsSummary["update_status"], view: "os" | "third_pa
   if (view === "os") {
     const s = data.os;
     return [
-      { label: "Up to date", value: s.compliant, status: "ok", color: COLOR.ok, to: "/windows-updates" },
+      { label: "Up to date", value: s.compliant, status: "ok", color: COLOR.ok },
       { label: "Missing critical", value: s.missing_critical, status: "fail", color: COLOR.fail, to: "/windows-updates?state=available&severity=Critical" },
       { label: "Missing other updates", value: s.missing_other, status: "warn", color: COLOR.warn, to: "/windows-updates?state=available" },
-      { label: "Not reporting", value: s.not_reporting, status: "unknown", color: COLOR.unknown, to: "/windows-updates" },
+      { label: "Not reporting", value: s.not_reporting, status: "unknown", color: COLOR.unknown },
     ];
   }
   const t = data.third_party;
@@ -104,7 +104,7 @@ export function UpdateStatusWidget({ data }: { data: OperationsSummary }) {
                   <span className="inline-flex items-center gap-2">
                     <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ background: p.color }} />
                     <StatusIcon status={p.status} label={p.label} decorative />
-                    <Link to={p.to} className="text-slate-700 hover:underline">{p.label}</Link>
+                    {p.to ? <Link to={p.to} className="text-slate-700 hover:underline">{p.label}</Link> : <span className="text-slate-700">{p.label}</span>}
                   </span>
                 </th>
                 <td className="py-1 text-right font-semibold tabular-nums text-slate-900">{p.value}</td>

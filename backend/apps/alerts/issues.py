@@ -12,6 +12,7 @@ import logging
 from datetime import timedelta
 from typing import Any, TypedDict
 
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
@@ -127,18 +128,61 @@ def _stuck_onboarding(customer: Any) -> int:
     return sum(1 for inst, group, created in rows if (inst, group) in onboarding and created < cutoff)
 
 
+CACHE_SECONDS = 300
+
+
+def snapshot_key(prefix: str, customer: Any) -> str:
+    """A cache key that changes with the customer's current data (a new sync publishes new generations) and with
+    ``invalidate``. Settings, rules and approvals edited between syncs show within ``CACHE_SECONDS``."""
+    from apps.core.models import PortalSettings
+    from apps.inventory.queries import current_generations
+
+    gens = ",".join(sorted(str(g) for g in current_generations(customer.id).values_list("id", flat=True)))
+    version = cache.get(f"okp:ops-version:{customer.id}", 0)
+    cfg = PortalSettings.load()
+    return f"okp:{prefix}:{customer.id}:{version}:{cfg.patch_target_pct}:{cfg.onboarding_stuck_days}:{gens}"
+
+
+def invalidate(customer: Any) -> None:
+    """Forget cached dashboard figures for a customer (the next load recomputes them)."""
+    key = f"okp:ops-version:{customer.id}"
+    cache.set(key, cache.get(key, 0) + 1, None)
+
+
+def cached_counts(customer: Any) -> dict[str, int]:
+    key = snapshot_key("issues", customer)
+    counts = cache.get(key)
+    if counts is None:
+        counts = _counts(customer)
+        cache.set(key, counts, CACHE_SECONDS)
+    return counts
+
+
+def _locked_states(customer: Any) -> dict[str, IssueState]:
+    return {s.key: s for s in IssueState.objects.select_for_update().filter(customer=customer)}
+
+
 def compute(customer: Any, user: Any) -> list[Issue]:
     """The customer's current issues, with since dates and this user's acknowledgement state."""
-    counts = {k: n for k, n in _counts(customer).items() if n > 0}
+    from apps.customers.models import Customer
+
+    counts = {k: n for k, n in cached_counts(customer).items() if n > 0}
     now = timezone.now()
     with transaction.atomic():
+        # One request per customer at a time (the customer row is the lock), so first-seen rows are not raced or
+        # deadlocked; the insert also tolerates a row another request created anyway.
+        Customer.objects.select_for_update().filter(pk=customer.pk).exists()
         IssueState.objects.filter(customer=customer).exclude(key__in=list(counts)).delete()
-        states = {s.key: s for s in IssueState.objects.select_for_update().filter(customer=customer)}
+        states = _locked_states(customer)
+        missing = [
+            IssueState(customer=customer, key=k, since=now, devices=n) for k, n in counts.items() if k not in states
+        ]
+        if missing:
+            IssueState.objects.bulk_create(missing, ignore_conflicts=True)
+            states = {s.key: s for s in IssueState.objects.filter(customer=customer)}
         for key, n in counts.items():
-            state = states.get(key)
-            if state is None:
-                states[key] = IssueState.objects.create(customer=customer, key=key, since=now, devices=n)
-            elif state.devices != n:
+            state = states[key]
+            if state.devices != n:
                 state.devices = n
                 state.save(update_fields=["devices", "updated_at"])
     acks = {a.key: a for a in IssueAck.objects.filter(user=user, customer=customer)}
@@ -169,7 +213,7 @@ def compute(customer: Any, user: Any) -> list[Issue]:
 def acknowledge(customer: Any, user: Any, key: str) -> IssueAck:
     # The count shown when acknowledging; computed now if the issue was never listed (it reappears when it grows).
     state = IssueState.objects.filter(customer=customer, key=key).first()
-    devices = state.devices if state else _counts(customer).get(key, 0)
+    devices = state.devices if state else cached_counts(customer).get(key, 0)
     ack, _ = IssueAck.objects.update_or_create(
         user=user,
         customer=customer,

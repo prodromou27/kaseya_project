@@ -78,10 +78,12 @@ def test_since_kept_while_present_and_restarts_after_gone(world, synced):
     from apps.inventory.models import DiskObservation
 
     DiskObservation.objects.update(free_percentage=80)
+    issues.invalidate(world.customer_a)  # same snapshot, edited in place: drop the cached counts
     assert "low_disk" not in _by_key(issues.compute(world.customer_a, world.engineer_a))
     assert not IssueState.objects.filter(customer=world.customer_a, key="low_disk").exists()
     # ... and comes back with a new since date.
     DiskObservation.objects.update(free_percentage=1)
+    issues.invalidate(world.customer_a)
     since = datetime.fromisoformat(_by_key(issues.compute(world.customer_a, world.engineer_a))["low_disk"]["since"])
     assert since > old + timedelta(days=4)
 
@@ -145,3 +147,26 @@ def test_no_devices_returns_empty(world):
     r = world.client(world.engineer_a).get(url(world.customer_a))
     assert r.status_code == 200
     assert r.json()["issues"] == []
+
+
+def test_first_seen_insert_survives_a_concurrent_insert(world, synced, monkeypatch):
+    """Two first loads at once: the other request already inserted the row this one did not see (review OPS-04)."""
+    issues.compute(world.customer_a, world.engineer_a)
+    old = timezone.now() - timedelta(days=3)
+    IssueState.objects.filter(customer=world.customer_a).update(since=old)
+    issues.invalidate(world.customer_a)
+    monkeypatch.setattr(issues, "_locked_states", lambda customer: {})  # as if read before the other insert
+    found = _by_key(issues.compute(world.customer_a, world.engineer_a))  # must not raise IntegrityError
+    assert found["low_disk"]["since"] == old.isoformat()
+
+
+def test_counts_are_cached_per_current_data(world, synced, monkeypatch):
+    from apps.inventory import health
+
+    calls = []
+    real = health.device_rows
+    monkeypatch.setattr(health, "device_rows", lambda *a, **k: calls.append(1) or real(*a, **k))
+    issues.invalidate(world.customer_a)
+    issues.compute(world.customer_a, world.engineer_a)
+    issues.compute(world.customer_a, world.admin_a)
+    assert len(calls) == 1  # the second load reuses the counts of the same data

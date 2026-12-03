@@ -145,6 +145,7 @@ fixture-verified only (no live VSA X validation).
 - [x] **CRM-03** Live-evaluated report figures (compliance, third-party, subnets, scorecard) are kept with the run; regeneration reproduces them. Commit 3125ec2.
 - [x] **UX-07** Catalog quick-add from Installed programs; stale onboarding suggestions explained with Sync now (operator feedback). Commit e8e0385.
 - [x] **CIDR-03** Destination plan (devices grouped by target group/site, ties and no-evidence lists, CSV move list) and leading-letter naming evidence. Operator feedback 2026-11-15.
+- [x] **OPS-04** Stage 3 review fixes (concurrent loads, cached figures, per-day trend, third-party unknown, links).
 - [x] **OPS-03** Cleanup centre (duplicates, stale/never seen, no group, onboarding leftovers, no agent, missing serial; CSV to-do list). Commit bbb95a2.
 - [x] **OPS-04** Alerts & watchlists: per-user watches (new device, offline > N days, disk critical, program appears, compliance below), in-portal bell and Alerts page. *Open: email digest (DEC-09).* Commit 44cc735.
 - [x] **CRM-05** All-customers overview: customers side by side (health, updates, software, compliance, freshness), sorting, CSV, drill-down. Commit 5f79092.

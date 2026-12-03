@@ -1,5 +1,13 @@
 # Changelog
 
+## OPS-04 - 2026-12-03 - Stage 3 review fixes
+
+- Two dashboard loads at the same moment no longer fail: alert first-seen dates are written one request per customer at a time and tolerate a row the other request already wrote.
+- Dashboard figures and alert counts are computed once per sync snapshot and reused for 5 minutes (a new sync shows at once; settings, placement rules and subnet approvals within 5 minutes); the page refreshes them at most once a minute.
+- The 30-day compliance trend has one point per day (sources of the same day are added up) and never drops below 0%.
+- Third-party *Unknown* counts only installations without a justified classification (excluded and unsupported are no longer included).
+- *Up to date* and *Not reporting* in Update status are no longer links (they opened the list of available updates); a snoozed alert shows the correct end date.
+
 ## OPS-03 - 2026-12-03 - Operations dashboard with alerts and update status
 
 - The dashboard of a selected customer is now the **Operations dashboard** (spec §8.1): key figures (devices online/offline, patch compliance against target, failed patches, new in 30 days), **Alerts** with All / Patching / Health / Placement tabs and per-user **Acknowledge** / **Snooze 7 days**, **Update status** (OS / Third-party ring with a table, 30-day compliance trend with a dashed target line and a table view), **Top patch errors** and **Sites needing attention**. Every number links to its devices.

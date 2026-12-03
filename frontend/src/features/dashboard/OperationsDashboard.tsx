@@ -86,6 +86,7 @@ export function OperationsDashboard({ customer }: { customer: Customer }) {
   const query = useQuery({
     queryKey: ["operations-summary", customer.id],
     queryFn: ({ signal }) => api.get<OperationsSummary>(`/customers/${customer.id}/operations-summary/`, undefined, signal),
+    staleTime: 60_000,
   });
   if (query.isPending) return <LoadingState label="Loading the dashboard…" />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;

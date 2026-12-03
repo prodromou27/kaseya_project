@@ -24,18 +24,20 @@ export function AlertsWidget({ customer }: { customer: Customer }) {
   const query = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => api.get<IssueList>(`/customers/${customer.id}/issues/`, undefined, signal),
+    staleTime: 60_000, // computed server-side from the current snapshot; no need to recompute on every focus
   });
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("all");
   const [showHidden, setShowHidden] = useState(false);
   const act = useMutation({
     mutationFn: ({ path, body }: { path: string; body: Record<string, unknown> }) => api.post<unknown>(`/customers/${customer.id}/issues/${path}/`, body),
     onSuccess: (_r, { path, body }) => {
-      // Reflect the change at once; the refetch confirms it.
+      // Show the change as soon as the server accepted it; the refetch confirms it.
       qc.setQueryData<IssueList>(key, (old) => old && {
         ...old,
         issues: old.issues.map((i) => i.key !== body.key ? i
           : path === "restore" ? { ...i, acknowledged: false, snoozed_until: null }
-            : path === "acknowledge" ? { ...i, acknowledged: true } : { ...i, snoozed_until: new Date().toISOString() }),
+            : path === "acknowledge" ? { ...i, acknowledged: true }
+              : { ...i, snoozed_until: new Date(Date.now() + Number(body.days ?? 7) * 86_400_000).toISOString() }),
       });
       void qc.invalidateQueries({ queryKey: key });
     },

@@ -13,9 +13,12 @@ from collections import defaultdict
 from datetime import timedelta
 from typing import Any
 
+from django.core.cache import cache
 from django.utils import timezone
 
-from .issues import LOW_DISK_STATES, NOT_SEEN_STATES
+from .issues import CACHE_SECONDS, LOW_DISK_STATES, NOT_SEEN_STATES, invalidate, snapshot_key
+
+__all__ = ["invalidate", "summary"]
 
 TREND_DAYS = 30
 SITES_SHOWN = 10
@@ -55,7 +58,26 @@ def _sites(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return ranked[:SITES_SHOWN]
 
 
+def _trend(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One point per day: sources of the same day are added up; never below 0 %."""
+    days: dict[str, list[int]] = {}
+    for p in points:
+        r, a = days.setdefault(p["day"], [0, 0]), p["os_updates"]
+        r[0] += a["devices_reporting"]
+        r[1] += a["devices_with_available"]
+    return [{"day": d, "pct": _pct(max(0, rep - avail), rep)} for d, (rep, avail) in sorted(days.items())]
+
+
 def summary(customer: Any) -> dict[str, Any]:
+    key = snapshot_key("operations", customer)
+    data = cache.get(key)
+    if data is None:
+        data = _summary(customer)
+        cache.set(key, data, CACHE_SECONDS)
+    return data
+
+
+def _summary(customer: Any) -> dict[str, Any]:
     from apps.core.models import PortalSettings
     from apps.inventory.health import device_rows
     from apps.inventory.models import Asset
@@ -73,22 +95,9 @@ def summary(customer: Any) -> dict[str, Any]:
     critical = os["devices_by_severity"].get("Critical", 0)
     fails = failures.summary(customer.id, 7)
     sw = sw_queries.summary(customer.id)["totals"]
-    eligible = sum(sw.values())
     current = sw.get("current", 0) + sw.get("newer", 0)
-    trend = (
-        [
-            {
-                "day": p["day"],
-                "pct": _pct(
-                    p["os_updates"]["devices_reporting"] - p["os_updates"]["devices_with_available"],
-                    p["os_updates"]["devices_reporting"],
-                ),
-            }
-            for p in trend_points(customer.id, TREND_DAYS)["points"]
-        ]
-        if rows
-        else []
-    )
+    # Unknown = no justified classification only; excluded and unsupported installations are not "unknown".
+    trend = _trend(trend_points(customer.id, TREND_DAYS)["points"]) if rows else []
     new_since = timezone.now() - timedelta(days=30)
     return {
         "kpis": {
@@ -112,7 +121,7 @@ def summary(customer: Any) -> dict[str, Any]:
             "third_party": {
                 "current": current,
                 "outdated": sw.get("outdated", 0),
-                "unknown": max(0, eligible - current - sw.get("outdated", 0)),
+                "unknown": sw.get("unknown", 0),
             },
         },
         "compliance_trend": trend,
