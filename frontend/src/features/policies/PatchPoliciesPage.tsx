@@ -7,6 +7,7 @@ import { EmptyState, QueryBoundary } from "../../components/States";
 import { Badge, Field, Notice, PageHeader, statusTone, type Tone } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
+import { CoverageNote } from "../../components/CoverageNote";
 import { formatUtc } from "../../lib/format";
 import {
   CAP,
@@ -233,7 +234,12 @@ export function PatchPoliciesPage() {
   return (
     <>
       <PageHeader title="Patch policies" subtitle="Assigned VSA X Patch Management policies, drift from the approved expectation, and OS / third-party patch failures." />
-      {!selected ? <SelectCustomer /> : <Workspace key={selected.id} customer={selected} />}
+      {!selected ? <SelectCustomer /> : (
+        <>
+          <CoverageNote customer={selected} kind="applied_policies" />
+          <Workspace key={selected.id} customer={selected} />
+        </>
+      )}
     </>
   );
 }

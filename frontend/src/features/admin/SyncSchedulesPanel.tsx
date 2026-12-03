@@ -44,7 +44,7 @@ function TimesEditor({ times, onChange }: { times: string[]; onChange: (t: strin
         <span key={t} className="inline-flex items-center gap-1 rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-sm tabular-nums">
           {t}
           <button type="button" className="text-slate-500 hover:text-red-700" aria-label={`Remove ${t}`}
-            onClick={() => onChange(times.filter((x) => x !== t))}>Ã—</button>
+            onClick={() => onChange(times.filter((x) => x !== t))}>×</button>
         </span>
       ))}
       {times.length < MAX_TIMES ? (
@@ -106,7 +106,7 @@ function ScheduleActions({ row, onSaved }: { row: SyncScheduleRow; onSaved: () =
         <label className="inline-flex items-center gap-1 text-sm">
           <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />Enabled
         </label>
-        <button type="submit" className="btn-primary" disabled={save.isPending || !valid}>{save.isPending ? "Savingâ€¦" : "Save"}</button>
+        <button type="submit" className="btn-primary" disabled={save.isPending || !valid}>{save.isPending ? "Saving…" : "Save"}</button>
         <button type="button" className="btn-secondary" onClick={() => { setEditing(false); reset(); save.reset(); }}>Cancel</button>
         {save.isError ? <p role="alert" className="w-full text-sm text-red-700">{describeError(save.error)}</p> : null}
       </form>
@@ -116,7 +116,7 @@ function ScheduleActions({ row, onSaved }: { row: SyncScheduleRow; onSaved: () =
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="btn-secondary" onClick={() => { reset(); setEditing(true); }}>Edit</button>
       <button type="button" className="btn-secondary" disabled={!row.enabled || runNow.isPending} title={row.enabled ? undefined : "Enable the schedule first"}
-        onClick={() => runNow.mutate()}>{runNow.isPending ? "Startingâ€¦" : "Run now"}</button>
+        onClick={() => runNow.mutate()}>{runNow.isPending ? "Starting…" : "Run now"}</button>
       {runNow.isSuccess ? <span role="status" className="text-xs text-emerald-800">Starts within a minute.</span> : null}
       {runNow.isError ? <p role="alert" className="w-full text-sm text-red-700">{describeError(runNow.error)}</p> : null}
     </div>
@@ -143,17 +143,17 @@ export function SyncSchedulesPanel() {
       <Notice tone="info">
         Scheduled syncs are read-only collections run by the worker (Celery Beat). Only approved mappings can be
         scheduled; a mapping revoked later is skipped and audited. New schedules run daily at 06:00, 13:00 and 19:00
-        (portal time). <strong>Edit</strong> sets up to six daily times, or every 1â€“168 hours, or turns a schedule off.{" "}
+        (portal time). <strong>Edit</strong> sets up to six daily times, or every 1–168 hours, or turns a schedule off.{" "}
         <strong>Run now</strong> starts a sync within a minute.
       </Notice>
       <form onSubmit={submit} aria-label="Add sync schedule" className="flex flex-wrap items-end gap-3 rounded border border-slate-200 bg-white p-3">
         <Field label="Approved mapping">
           {(id) => (
             <select id={id} className="input w-80" required value={mapping} onChange={(e) => setMapping(e.target.value)}>
-              <option value="">Selectâ€¦</option>
+              <option value="">Select…</option>
               {(approved.data?.results ?? []).filter((m) => !scheduled.has(m.id)).map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.customer.code} Â· {m.integration.name} Â· org {m.external_org_id}
+                  {m.customer.code} · {m.integration.name} · org {m.external_org_id}
                 </option>
               ))}
             </select>
@@ -167,7 +167,7 @@ export function SyncSchedulesPanel() {
           <DataTable caption="Sync schedules" rows={d.results} getRowId={(r) => r.id} emptyTitle="No sync schedules."
             columns={[
               { header: "Customer", cell: ({ row }) => row.original.customer.code },
-              { header: "Source", cell: ({ row }) => `${row.original.integration} Â· org ${row.original.external_org_id}` },
+              { header: "Source", cell: ({ row }) => `${row.original.integration} · org ${row.original.external_org_id}` },
               { header: "When", cell: ({ row }) => describeWhen(row.original) },
               { header: "Next run", cell: ({ row }) => formatUtc(row.original.next_run_at) },
               { header: "Last run", cell: ({ row }) => formatUtc(row.original.last_run_at) },

@@ -227,7 +227,7 @@ Plan: [superpowers/plans/2026-12-03-redesign-stage1-data-sync.md](superpowers/pl
 - [x] **DSF-01** Per-device detail limits are an hourly allowance per VSA X endpoint shared by all syncs; default and migrated limits 3,000/hour so one sync reads every due device.
 - [x] **DSF-02** Fixed daily sync times (default 06:00, 13:00, 19:00 portal time) plus Sync now.
 - [x] **DSF-03** Data-coverage API per detail kind (read, carried forward, failed, never read).
-- [ ] **DSF-04** Coverage note on pages and Administration → Data coverage (numbers check).
+- [x] **DSF-04** Coverage note on pages and Administration → Data coverage (numbers check).
 - [ ] **DSF-05** SMTP settings: encrypted password, TLS required, audited test send.
 - [ ] **DSF-06** Administration → Email (SMTP) tab.
 

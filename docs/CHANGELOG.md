@@ -1,5 +1,11 @@
 # Changelog
 
+## DSF-04 - 2026-12-03 - Coverage shown on pages and in Administration
+
+- **Patch policies** (all tabs) and **Group moves → by custom fields** show one amber line when their data was not read for every device: *Patch policies read for 940 of 961 devices · 18 not read yet · 3 failed*, with **Sync now** for users who may sync. It disappears when the data is complete. It replaces the old custom-field banner, whose "about N more syncs" was no longer true.
+- **Administration → Connections & sync → Data coverage**: the numbers check per customer, with read, carried forward, failed and never-read counts, the oldest read, on/off, last and next sync, and Sync now.
+- Fix: the Sync schedules screen showed garbled characters (…, ·, ×) after DSF-02.
+
 ## DSF-03 - 2026-12-03 - Data coverage per detail kind
 
 - New read-only API `GET /api/v1/customers/{id}/data-coverage/` (customer read access, customer-scoped). For Windows update details, applied patch policies, notifications and custom fields it reports how many of the customer's current devices were **read**, **carried forward** from an earlier sync, **failed** or **never read**, the oldest read time, and whether the kind is switched on. It also gives the last sync (state, trigger, times) and the next scheduled sync.

@@ -42,6 +42,13 @@ function routes(ruleSet = true, planData = plan) {
     "GET /api/v1/auth/me/": { body: makeMe({ email: "admin@example.test" }) },
     "GET /api/v1/customers/": { body: page([admin]) },
     [`GET ${base}/group-moves/`]: { body: page([]) },
+    [`GET ${base}/data-coverage/`]: { body: {
+      devices: 40, last_sync: null, next_sync_at: null, complete: false,
+      kinds: Object.fromEntries(["installed_updates", "applied_policies", "notifications", "custom_fields"].map((k) => [k,
+        k === "custom_fields"
+          ? { enabled: true, read: 12, carried_forward: 0, failed: 0, never_read: 28, oldest_read_at: null, complete: false }
+          : { enabled: true, read: 40, carried_forward: 0, failed: 0, never_read: 0, oldest_read_at: null, complete: true }])),
+    } },
     [`GET ${base}/group-placement/rule/`]: { body: { site_field: ruleSet ? "Ministry" : "", group_field: ruleSet ? "Department" : "", updated_at: null, updated_by: "", approved_fields: ["Department", "Ministry"] } },
     [`POST ${base}/group-placement/rule/`]: { body: { site_field: "Ministry", group_field: "Department", updated_at: null, updated_by: "", approved_fields: ["Department", "Ministry"] } },
     [`GET ${base}/group-placement/plan/`]: { body: planData },
@@ -96,8 +103,8 @@ describe("group moves by custom fields (GMP-01)", () => {
   it("maps value combinations to agent groups, requiring explicit acceptance of suggestions, and says how many devices were read", async () => {
     const { calls } = routes();
     renderApp("/group-moves?tab=placement");
-    expect(await screen.findByText(/have been read for/)).toHaveTextContent("Custom fields have been read for 12 of 40 devices");
-    expect(screen.getByText(/have been read for/)).toHaveTextContent("about 3 more syncs");
+    const note = await screen.findByRole("status", { name: "Custom fields coverage" });
+    expect(note).toHaveTextContent("Custom fields read for 12 of 40 devices · 28 not read yet");
     const table = await screen.findByRole("table", { name: "Value combinations to map" });
     const mof = within(table).getByLabelText("Agent group for MoF / it") as HTMLSelectElement;
     expect(mof.value).toBe("");

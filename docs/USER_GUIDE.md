@@ -172,6 +172,11 @@ Report branding**; a customer administrator adds the customer's logo on the cust
 
 ## 8b. Patch policies
 
+**Are the numbers complete?** If patch policies were not read for every device yet, an amber line at the top says so,
+for example *Patch policies read for 940 of 961 devices · 18 not read yet · 3 failed*. Until the next sync finishes,
+the totals count only the devices that were read. With sync access you can press **Sync now** in that line. The line
+disappears when every device was read. The same line appears on Group moves for custom fields.
+
 **Patch policies** shows which VSA X Patch Management policy each device has. The page keeps these cases apart:
 
 * **assigned**: a policy is assigned to the device.

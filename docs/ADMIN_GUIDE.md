@@ -149,6 +149,7 @@ Weekly: failed sync review, quarantine mappings, stale dataset queue. Monthly: r
    *max requests per second* calls (default 5; VSA X documents about 3,000 per 5 minutes per token). Lower it if other
    tools share the token; a 429 from VSA X pauses the sync and it resumes later.
 8. **Scheduled syncs:** Administration → Sync schedules (approved mappings only). Requires the `beat` service in Compose.
+8a. **Data coverage (numbers check, DSF-04):** Administration → Connections & sync → *Data coverage* shows, for the selected customer, how many devices each kind of per-device data was read for (read, carried forward, failed, never read, oldest read) and whether reading is switched on. Use it when a total looks too low; *Sync now* is there too.
 9. **Report schedules:** Reports → Definitions & schedules. Delivery is in-portal only (DEC-09). Recipients must currently have
    export access. Anyone who loses access is removed at the next run, and this is audited.
 10. **Retention:** report files are deleted after `REPORT_ARTIFACT_TTL_HOURS` (hourly purge job). Dataset generations are kept

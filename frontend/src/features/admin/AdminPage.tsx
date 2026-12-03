@@ -17,6 +17,7 @@ import { CatalogPanel } from "./CatalogPanel";
 import { QuarantinePanel } from "./QuarantinePanel";
 import { SyncSchedulesPanel } from "./SyncSchedulesPanel";
 import { ConnectorHostsPanel } from "./ConnectorHostsPanel";
+import { DataCoveragePanel } from "./DataCoveragePanel";
 import { CredentialForm, credentialLabel, useProviders } from "./CredentialForm";
 import { EditIntegrationForm } from "./EditIntegrationForm";
 import { LifecycleCatalogPanel } from "./LifecycleCatalogPanel";
@@ -406,6 +407,7 @@ export function AdminPage() {
       { id: "integrations", label: "Integrations", content: <IntegrationsPanel /> },
       { id: "mappings", label: "Approvals", content: <MappingReviewPanel /> },
       { id: "sync-schedules", label: "Sync schedules", content: <SyncSchedulesPanel /> },
+      { id: "data-coverage", label: "Data coverage", content: <DataCoveragePanel /> },
       { id: "quarantine", label: "Sync quarantine", content: <QuarantinePanel /> },
       { id: "scripts", label: "Script collectors", content: <ScriptCollectorsPanel /> },
     ] },

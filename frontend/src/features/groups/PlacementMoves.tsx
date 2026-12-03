@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { ApproveChoices } from "../../components/ApproveChoices";
+import { CoverageNote } from "../../components/CoverageNote";
 import { QueryBoundary } from "../../components/States";
 import { Badge, type Tone } from "../../components/ui";
 import { api, apiDownloadPost, describeError } from "../../lib/api";
@@ -253,21 +254,6 @@ function Mappings({ customer, plan, canEdit }: { customer: Customer; plan: Plan;
   );
 }
 
-function Coverage({ c }: { c: Plan["coverage"] }) {
-  if (!c || c.read >= c.devices) return null;
-  const left = c.devices - c.read;
-  const syncs = c.budget ? Math.ceil(left / c.budget) : 0;
-  return (
-    <p role="status" className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-inset ring-amber-200">
-      Custom fields have been read for <strong>{c.read}</strong> of <strong>{c.devices}</strong> devices, so only those are listed.{" "}
-      {c.budget
-        ? <>Each sync reads up to {c.budget} more (about {syncs} more sync{syncs === 1 ? "" : "s"} for the rest). </>
-        : <>Reading custom fields is switched off for this VSA X source. </>}
-      An administrator can raise <em>Custom fields per hour</em> under Administration → Integrations (VSA X allows 3,600 requests an hour).
-    </p>
-  );
-}
-
 export function PlacementMoves({ customer }: { customer: Customer }) {
   const qc = useQueryClient();
   const canEdit = customer.my_capabilities.includes("customer.group_move.approve");
@@ -333,7 +319,7 @@ export function PlacementMoves({ customer }: { customer: Customer }) {
         <QueryBoundary query={plan}>
           {(p) => (
             <div className="space-y-4">
-              <Coverage c={p.coverage} />
+              <CoverageNote customer={customer} kind="custom_fields" />
               {p.counts.stale_fields ? <p role="status" className="text-sm text-amber-900">{p.counts.stale_fields} device(s) have old or undated custom fields. Refresh their details before proposing placement changes.</p> : null}
               <Mappings customer={customer} plan={p} canEdit={canEdit} />
               <section aria-label="Proposed moves" className="list-workspace space-y-3">

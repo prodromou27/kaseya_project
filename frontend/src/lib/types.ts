@@ -1009,3 +1009,22 @@ export type LifecycleCatalogEntry = {
   reviewed_at: string | null;
   review_note: string;
 };
+
+/** DSF-03: how many devices each per-device detail was read for (GET /customers/{id}/data-coverage/). */
+export type CoverageKind = "installed_updates" | "applied_policies" | "notifications" | "custom_fields";
+export type KindCoverage = {
+  enabled: boolean;
+  read: number;
+  carried_forward: number;
+  failed: number;
+  never_read: number;
+  oldest_read_at: string | null;
+  complete: boolean;
+};
+export type DataCoverage = {
+  devices: number;
+  last_sync: { state: string; trigger: string; started_at: string | null; ended_at: string | null } | null;
+  next_sync_at: string | null;
+  kinds: Record<CoverageKind, KindCoverage>;
+  complete: boolean;
+};
