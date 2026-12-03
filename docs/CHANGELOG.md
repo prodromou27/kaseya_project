@@ -1,5 +1,11 @@
 # Changelog
 
+## OPS-01 - 2026-12-03 - Computed alerts with acknowledge and snooze (backend)
+
+- New `GET /api/v1/customers/{id}/issues/` (customer read): the customer's current alerts, computed from data the portal already holds: OS and third-party patch errors (last 7 days), low disk (below the warning threshold, default 15% free), devices not seen recently, devices with no agent group, devices in the wrong group (placement plan), devices on an unexpected subnet and devices stuck in an onboarding group (more than 14 days). Each has a device count, a *since* date (restarts when an alert clears and comes back), a link to the devices and one action. Pending reboot is not built: VSA X documents no such field that the portal collects.
+- `POST …/issues/acknowledge/`, `…/snooze/` (1–30 days) and `…/restore/`: per user and customer, audited. An acknowledged alert returns when its device count grows.
+- Database: migration `alerts 0003_issue_state_ack` (additive).
+
 ## FRM-05 - 2026-12-03 - Stage 2 review fixes
 
 - Header freshness no longer says the data is fresh after a failed sync: it shows *Last sync failed · 6 min ago* (red dot) or *Syncing now* while a sync runs.

@@ -239,6 +239,15 @@ Plan: [superpowers/plans/2026-12-03-redesign-stage2-frame.md](superpowers/plans/
 - [x] **FRM-02** New menu (Main / Operations / Administration) with old pages under it; Search everything.
 - [x] **FRM-03** Header: breadcrumb, freshness/coverage, Sync now, customer switch, theme toggle, bell, account menu.
 - [x] **FRM-04** Shared CommandBar, Widget, KpiTile, StatusIcon.
+- [x] **FRM-05** Stage 2 review fixes (freshness after a failed sync, collapsed menu, current page, theme retry).
+
+## Redesign stage 3 - operations dashboard and alerts (2026-12-03)
+
+Plan: [superpowers/plans/2026-12-03-redesign-stage3-operations.md](superpowers/plans/2026-12-03-redesign-stage3-operations.md); spec §8.1.
+
+- [x] **OPS-01** Computed issues (patch errors, low disk, not seen, no group, wrong group, unexpected subnet, stuck in onboarding) with since dates; acknowledge/snooze per user, audited.
+- [ ] **OPS-02** Operations summary API (KPIs, update status, compliance trend, top errors, sites needing attention) and portal settings (patch target, onboarding days).
+- [ ] **OPS-03** Operations dashboard: KPI tiles, Alerts widget, Update status, Top patch errors, Sites needing attention.
 
 ## REV-01 - current implementation review fixes (2026-12-03)
 

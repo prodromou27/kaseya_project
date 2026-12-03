@@ -3997,6 +3997,126 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/{customer_pk}/issues/:
+    get:
+      operationId: customers_issues_list
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      summary: Computed issues (dashboard alerts) for this customer
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IssueList'
+          description: ''
+  /api/v1/customers/{customer_pk}/issues/acknowledge/:
+    post:
+      operationId: customers_issues_acknowledge_create
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      summary: Acknowledge an issue (for you)
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueKey'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueActionResult'
+          description: ''
+  /api/v1/customers/{customer_pk}/issues/restore/:
+    post:
+      operationId: customers_issues_restore_create
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      summary: Show an acknowledged or snoozed issue again
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueKey'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueActionResult'
+          description: ''
+  /api/v1/customers/{customer_pk}/issues/snooze/:
+    post:
+      operationId: customers_issues_snooze_create
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      summary: Snooze an issue for 1-30 days (for you)
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueSnooze'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueActionResult'
+          description: ''
   /api/v1/customers/{customer_pk}/lifecycle/:
     get:
       operationId: customers_lifecycle_retrieve
@@ -8441,6 +8561,16 @@ components:
       - has_logo
       - updated_at
       - updated_by
+    CategoryEnum:
+      enum:
+      - patching
+      - health
+      - placement
+      type: string
+      description: |-
+        * `patching` - patching
+        * `health` - health
+        * `placement` - placement
     Collector:
       type: object
       properties:
@@ -9587,6 +9717,82 @@ components:
       - id
       - name
       - provider
+    Issue:
+      type: object
+      properties:
+        key:
+          type: string
+        category:
+          $ref: '#/components/schemas/CategoryEnum'
+        title:
+          type: string
+        devices:
+          type: integer
+        since:
+          type: string
+          format: date-time
+        link:
+          type: string
+        action_label:
+          type: string
+        acknowledged:
+          type: boolean
+        snoozed_until:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - acknowledged
+      - action_label
+      - category
+      - devices
+      - key
+      - link
+      - since
+      - snoozed_until
+      - title
+    IssueActionResult:
+      type: object
+      properties:
+        key:
+          type: string
+        state:
+          type: string
+      required:
+      - key
+      - state
+    IssueKey:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/KeyEnum'
+      required:
+      - key
+    IssueList:
+      type: object
+      properties:
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+        computed_at:
+          type: string
+          format: date-time
+      required:
+      - computed_at
+      - issues
+    IssueSnooze:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/KeyEnum'
+        days:
+          type: integer
+          maximum: 30
+          minimum: 1
+      required:
+      - days
+      - key
     Item:
       type: object
       properties:
@@ -9861,6 +10067,26 @@ components:
         * `cancelled` - Cancelled
         * `failed` - Failed
         * `rejected` - Approval rejected
+    KeyEnum:
+      enum:
+      - patch_errors:os
+      - patch_errors:third_party
+      - low_disk
+      - not_seen
+      - no_group
+      - wrong_group
+      - unexpected_subnet
+      - stuck_onboarding
+      type: string
+      description: |-
+        * `patch_errors:os` - patch_errors:os
+        * `patch_errors:third_party` - patch_errors:third_party
+        * `low_disk` - low_disk
+        * `not_seen` - not_seen
+        * `no_group` - no_group
+        * `wrong_group` - wrong_group
+        * `unexpected_subnet` - unexpected_subnet
+        * `stuck_onboarding` - stuck_onboarding
     LifecycleEntry:
       type: object
       properties:

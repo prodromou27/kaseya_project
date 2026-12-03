@@ -52,3 +52,44 @@ class Alert(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+
+class IssueState(models.Model):
+    """OPS-01: when a computed issue (dashboard alert) was first seen for a customer. Deleted when it disappears, so
+    a returning issue gets a new date."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer = models.ForeignKey("customers.Customer", on_delete=models.CASCADE, related_name="+")
+    key = models.CharField(max_length=64)
+    since = models.DateTimeField()
+    devices = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["customer", "key"], name="alerts_issue_state_unique")]
+
+    def __str__(self) -> str:
+        return f"{self.customer_id}:{self.key}"
+
+
+class IssueAck(models.Model):
+    """OPS-01: one user's acknowledgement or snooze of a computed issue for one customer."""
+
+    class State(models.TextChoices):
+        ACKNOWLEDGED = "acknowledged", "Acknowledged"
+        SNOOZED = "snoozed", "Snoozed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    customer = models.ForeignKey("customers.Customer", on_delete=models.CASCADE, related_name="+")
+    key = models.CharField(max_length=64)
+    state = models.CharField(max_length=16, choices=State.choices)
+    until = models.DateTimeField(null=True, blank=True)
+    devices_at_ack = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "customer", "key"], name="alerts_issue_ack_unique")]
+
+    def __str__(self) -> str:
+        return f"{self.user_id}:{self.customer_id}:{self.key}:{self.state}"
