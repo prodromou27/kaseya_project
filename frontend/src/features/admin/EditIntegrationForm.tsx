@@ -66,10 +66,10 @@ export function EditIntegrationForm({ integration, onClose }: { integration: Int
         <Field label="Max requests / second" hint="0.01–20">
           {(id, h) => <input id={id} aria-describedby={h} className="input w-24" type="number" min={0.01} max={20} step={0.01} value={maxRps} onChange={(e) => setMaxRps(e.target.value)} />}
         </Field>
-        {budget("installed_updates_budget", "InstalledUpdates budget / sync")}
-        {budget("applied_policies_budget", "Applied policies budget / sync")}
-        {budget("notifications_budget", "Notifications budget / sync")}
-        {budget("custom_fields_budget", "Custom fields budget / sync")}
+        {budget("installed_updates_budget", "Windows update details per hour")}
+        {budget("applied_policies_budget", "Applied policies per hour")}
+        {budget("notifications_budget", "Notifications per hour")}
+        {budget("custom_fields_budget", "Custom fields per hour")}
         <button type="submit" className="btn-primary" disabled={save.isPending}>Save</button>
         <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
       </div>

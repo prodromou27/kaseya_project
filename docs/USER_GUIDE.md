@@ -453,8 +453,8 @@ When each device carries custom fields that say where it belongs - for example *
    Receiver*), similar spelling, Greek compared in Latin letters, or *N of M of these devices are in it now*. Check
    the suggestions, then **Save N chosen mappings** saves them all. Saving a mapping moves nothing. **Remember** in a
    device row saves the same mapping. Saved mappings are listed (and deleted) under **Mappings**.
-   If the page says custom fields were read for only some devices, the others are read over the next syncs (up to the
-   source's *Custom fields budget / sync*, which an administrator can raise).
+   If the page says custom fields were read for only some devices, the others are read by the next sync (each sync
+   now reads every due device, up to the source's *Custom fields per hour* limit; DSF-01).
 5. Administrators press **Approve**, then **Apply** (each device is moved with the normal one-device step, recorded and
    read back), **Download python script** (each device to its own group, run from a workstation the firewall allows;
    it asks for the API token) or **Discard**. Engineers suggest the moves with a reason instead.

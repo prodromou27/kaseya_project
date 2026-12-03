@@ -263,7 +263,7 @@ function Coverage({ c }: { c: Plan["coverage"] }) {
       {c.budget
         ? <>Each sync reads up to {c.budget} more (about {syncs} more sync{syncs === 1 ? "" : "s"} for the rest). </>
         : <>Reading custom fields is switched off for this VSA X source. </>}
-      An administrator can raise <em>Custom fields budget / sync</em> under Administration → Integrations (VSA X allows 3,600 requests an hour).
+      An administrator can raise <em>Custom fields per hour</em> under Administration → Integrations (VSA X allows 3,600 requests an hour).
     </p>
   );
 }

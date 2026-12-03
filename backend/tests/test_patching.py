@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,7 @@ from django.utils import timezone
 
 from apps.customers.models import CustomerSourceMapping
 from apps.integrations import sync
-from apps.integrations.models import DatasetGeneration, IntegrationInstance
+from apps.integrations.models import DatasetGeneration, IntegrationInstance, SyncRun
 from apps.integrations.vsa.adapter import ASSET_INCLUDE, VsaXAdapter
 from apps.integrations.vsa.fixtures import FakeResponse, FixtureVsaTransport
 from apps.integrations.vsa.schema import RecordInvalid, normalize_asset, normalize_installed_updates
@@ -191,6 +192,8 @@ def test_installed_updates_budget_rotation_and_carry_forward(world, vsa):
     )
     assert sorted(statuses.values()) == ["collected", "collected", "not_requested", "not_requested"]
 
+    # DSF-01: the budget is per hour, so the next rotation is a sync more than an hour later.
+    SyncRun.objects.filter(pk=r1.pk).update(started_at=timezone.now() - timedelta(hours=2))
     t2 = FixtureVsaTransport(data)
     r2 = run(mapping, world.engineer_a, t2)
     second = {p.split("/")[-1] for p, _ in t2.calls if p.startswith("/api/v3/assets/")}

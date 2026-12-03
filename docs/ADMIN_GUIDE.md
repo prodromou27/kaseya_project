@@ -5,7 +5,8 @@
 The internal group-move workflow adds `customer.group_move.propose` (engineer/admin/global admin) and `customer.group_move.approve` (customer/global admin). A reviewer must differ from the proposer even when legacy single-admin catalog approval is enabled. Proposed content and final decisions are database-immutable and audited. There is no execute action or vendor write credential in this implementation.
 
 GMP-01 adds the additive migration `inventory 0020_placement_rules` (placement rule and mapping tables); run `migrate` with the release. Rolling back the application leaves the tables unused.
-GMP-02 adds `inventory 0021_placement_pairs` (adds a text column that is blank by default; additive). Proposals only cover devices whose custom fields were read: raise the integration's **Custom fields budget / sync** (up to 3,000; VSA X allows 3,600 requests an hour across all calls) so every device is read within a few syncs.
+GMP-02 adds `inventory 0021_placement_pairs` (adds a text column that is blank by default; additive). Proposals only cover devices whose custom fields were read.
+DSF-01 adds `integrations 0019_hourly_detail_allowance`: the four per-device limits on an integration are now **per hour per VSA X endpoint**, shared by all syncs (scheduled and Sync now). The migration raises every existing limit between 1 and 2,999 to 3,000, so the next sync reads every due device; 0 stays off. Lower a limit only if other tools share the API token. Rollback: the old code reads the same columns as per-sync caps of 3,000, which is still within VSA X's documented 3,600/hour.
 
 Apply additive inventory migrations `0009_group_move_proposals` and `0010_guard_group_moves` with the API/worker release. The preferred application rollback retains these tables to preserve proposal/audit history. Review [deployment and rollback](CODEX_DEPLOYMENT_AND_ROLLBACK.md), [security gates](CODEX_SECURITY_REVIEW.md) and [actual verification](CODEX_VERIFICATION.md) before an approved staging rollout.
 
@@ -134,14 +135,14 @@ Weekly: failed sync review, quarantine mappings, stale dataset queue. Monthly: r
 
 ### Added in P2
 
-7. **Installed updates:** set "InstalledUpdates budget / sync" on an integration (per-device calls per sync). Leave it at 0 until
+7. **Installed updates:** set "Windows update details per hour" on an integration (per-device calls per hour, shared by all syncs; DSF-01). Leave it at 0 until
    the API budget has been measured in a pilot. Devices outside the budget show *carried forward* or *not requested*.
 7a. **Details only when needed (PERF-01):** every sync reads the whole device list (100 devices per VSA X call), but
    the per-device detail calls are made only for devices that need them: new devices; devices where someone pressed
    **Refresh details now**; and devices seen online since their last fetch once it is older than 24 hours (installed
    updates, notifications) or 7 days (applied policies, custom fields). Offline devices wait, but never more than 7 days.
    Skipped devices keep their last values (updates, policies, notifications, approved custom fields).
-   The budgets above remain a per-sync ceiling. Change the intervals in `.env.prod` with
+   The limits above remain an hourly ceiling per endpoint. Change the intervals in `.env.prod` with
    `DETAIL_REFRESH_HOURS_INSTALLED_UPDATES`, `DETAIL_REFRESH_HOURS_NOTIFICATIONS`, `DETAIL_REFRESH_HOURS_APPLIED_POLICIES`,
    `DETAIL_REFRESH_HOURS_CUSTOM_FIELDS` and `DETAIL_REFRESH_MAX_HOURS` (hours). **Pace:** an integration makes at most
    *max requests per second* calls (default 5; VSA X documents about 3,000 per 5 minutes per token). Lower it if other
@@ -162,7 +163,7 @@ Weekly: failed sync review, quarantine mappings, stale dataset queue. Monthly: r
 12. **Snapshot requirement:** a comparison needs a current sync with a complete site/group crawl. If the hierarchy step
     failed, re-run the sync. The previous good generation stays current meanwhile, but it cannot be compared until the
     hierarchy is complete.
-13. **Applied policies budget:** Administration → Integrations, "Applied policies budget / sync". Each unit is one
+13. **Applied policies budget:** Administration → Integrations, "Applied policies per hour". Each unit is one
     `GET /devices/:id/appliedpolicies` call (documented limit 3600 per hour). Start at 0 until the pilot has measured
     the API budget. Devices outside the budget carry forward their last response, or stay *unknown*. **With the
     budget at 0 no device's patch policy is ever read**: Device scopes, the patch report and Policy status then show
@@ -188,7 +189,7 @@ Weekly: failed sync review, quarantine mappings, stale dataset queue. Monthly: r
 17. **Expected subnets:** Groups & network → a group → *Network review*. A customer administrator proposes a subnet for
     the group or its site, and a **different** administrator approves it. Addresses outside approved subnets are
     review flags, not proof of misconfiguration. Addresses of an IP version with no expectation are *not evaluated*.
-18. **Notifications and custom fields:** set "Notifications budget / sync" (and "Custom fields budget / sync") on the
+18. **Notifications and custom fields:** set "Notifications per hour" (and "Custom fields per hour") on the
     integration. Notifications older than `NOTIFICATION_WINDOW_DAYS` (14) are not stored, and message text is redacted
     before storage. Custom fields are read **only** for names approved on Customer → *Custom fields* (customer admin
     proposes, a different admin approves). Names that look like credentials are refused and never stored.

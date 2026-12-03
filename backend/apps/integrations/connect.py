@@ -27,7 +27,7 @@ from .providers import validate_fields
 from .secrets import CredentialStorageUnavailable, encrypt_fields
 from .urlpolicy import normalize_api_hostname
 
-DEFAULT_BUDGET = 100
+DEFAULT_BUDGET = 3000  # DSF-01: per hour per endpoint; reads every due device of ~961 in one sync
 
 
 def _host_from(url: str) -> str:

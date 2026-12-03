@@ -6,12 +6,14 @@ GET /patchmanagement/policies/:id. Fixture-based only — NOT live validation.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from apps.audit.models import AuditEvent
+from apps.integrations.models import SyncRun
 from apps.integrations.vsa.adapter import ALLOWED_PATHS
 from apps.integrations.vsa.fixtures import FakeResponse, FixtureVsaTransport
 from apps.integrations.vsa.schema import RecordInvalid, normalize_applied_policies, normalize_patch_policy
@@ -161,6 +163,8 @@ def test_rotation_and_carry_forward(world, env, settings):  # noqa: F811
     )
     assert sorted(first.values()) == ["collected", "collected", "collected", "not_requested"]
     never = next(k for k, v in first.items() if v == "not_requested")
+    # DSF-01: the budget is per hour, so the next rotation is a sync more than an hour later.
+    SyncRun.objects.filter(pk=r1.pk).update(started_at=timezone.now() - timedelta(hours=2))
     t2 = FixtureVsaTransport(_assets(), patch_policies=POLICIES)
     r2 = run(env["ma"], world.engineer_a, t2)
     second = {

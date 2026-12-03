@@ -36,6 +36,7 @@ from apps.patching.ingest import (
     record_list_sections,
 )
 
+from . import allowance
 from .http import ConnectorError, VendorAuthError, VendorBadResponse, VendorRateLimited, VendorUnavailable
 from .models import DatasetGeneration, IntegrationInstance, SyncQuarantine, SyncRun
 from .secrets import CredentialUnavailable
@@ -474,8 +475,7 @@ def _collect_installed_updates(run: SyncRun, generation: DatasetGeneration, adap
     """
     from .http import VendorClientError
 
-    budget = run.integration_instance.installed_updates_budget
-    remaining = max(0, budget - run.installed_updates_requested)
+    remaining = allowance.remaining(run, "installed_updates")
     guard = _DetailGuard("installed_updates")
     try:
         for po in pending_installed(generation, remaining):
@@ -507,7 +507,7 @@ def _collect_applied_policies(run: SyncRun, generation: DatasetGeneration, adapt
     from .vsa.schema import normalize_applied_policies, normalize_patch_policy
 
     policies.ensure_observations(generation)
-    remaining = max(0, run.integration_instance.applied_policies_budget - run.applied_policies_requested)
+    remaining = allowance.remaining(run, "applied_policies")
     guard = _DetailGuard("applied_policies")
     abandoned: DetailsAbandoned | None = None
     try:
@@ -563,9 +563,8 @@ def _collect_device_details(run: SyncRun, generation: DatasetGeneration, adapter
     from .http import VendorClientError
     from .vsa.schema import normalize_custom_fields, normalize_notifications
 
-    inst = run.integration_instance
     details.ensure_fetches(generation, "notifications")
-    remaining = max(0, inst.notifications_budget - run.notifications_requested)
+    remaining = allowance.remaining(run, "notifications")
     guard = _DetailGuard("notifications")
     try:
         for fetch in details.pending(generation, "notifications", remaining):
@@ -588,7 +587,7 @@ def _collect_device_details(run: SyncRun, generation: DatasetGeneration, adapter
     details.ensure_fetches(generation, "custom_fields")
     approved = details.approved_field_keys(run.customer_id)
     if approved:  # data minimisation: nothing is requested unless the customer approved specific field names
-        remaining = max(0, inst.custom_fields_budget - run.custom_fields_requested)
+        remaining = allowance.remaining(run, "custom_fields")
         guard = _DetailGuard("custom_fields")
         try:
             for fetch in details.pending(generation, "custom_fields", remaining):

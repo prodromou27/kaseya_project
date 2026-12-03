@@ -54,7 +54,7 @@ def test_connect_sets_up_host_integration_credentials_and_lists_orgs(world, stub
     assert SECRET not in resp.content.decode()
     assert ConnectorHost.objects.get().hostname == "tenant.vsax.example.com"
     inst = IntegrationInstance.objects.get(pk=body["integration_id"])
-    assert inst.base_url == "https://tenant.vsax.example.com" and not inst.enabled and inst.notifications_budget == 100
+    assert inst.base_url == "https://tenant.vsax.example.com" and not inst.enabled and inst.notifications_budget == 3000
     assert resolve_instance_basic(inst).password == SECRET and inst.last_test_outcome == "ok"
     actions = set(AuditEvent.objects.values_list("action", flat=True))
     assert {

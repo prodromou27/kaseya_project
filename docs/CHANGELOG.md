@@ -1,5 +1,12 @@
 # Changelog
 
+## DSF-01 - 2026-12-03 - Every sync reads all due devices (hourly allowance per VSA X endpoint)
+
+- The per-device detail limits (Windows update details, applied policies, notifications, custom fields) are now **per hour per VSA X endpoint**, shared by every sync of the integration, instead of per sync. A sync followed by **Sync now** within the hour shares one allowance.
+- New integrations start at **3,000 per hour** for each kind (VSA X documents 3,600 an hour per token and endpoint), so an estate of ~961 devices is read in full by one sync. Before, each sync read only 100 devices per kind, which left patch policy and custom field totals incomplete for many syncs.
+- Database: migration `integrations 0019_hourly_detail_allowance` raises existing limits between 1 and 2,999 to 3,000; 0 (off) stays 0. Help texts and the Administration labels now say *per hour*.
+- Fixture-tested only (no live VSA X calls).
+
 ## REV-01 - 2026-12-03 - Move safety, durable bulk jobs and list correctness
 
 - Check the current VSA source group before a portal move; prevent overlapping unresolved sends for a device. Reject stale or undated custom-field evidence and report source-specific write availability.

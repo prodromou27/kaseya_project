@@ -62,7 +62,7 @@ describe("API settings managed in the portal", () => {
     const url = within(form).getByLabelText("Base URL");
     await userEvent.clear(url);
     await userEvent.type(url, "https://vsa2.example.com");
-    const budget = within(form).getByLabelText("Notifications budget / sync");
+    const budget = within(form).getByLabelText("Notifications per hour");
     await userEvent.clear(budget);
     await userEvent.type(budget, "25");
     let asked = "";

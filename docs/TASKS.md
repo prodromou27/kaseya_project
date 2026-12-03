@@ -220,6 +220,17 @@ Still open from earlier phases (unchanged, external): VSA0-02/P0-02 host boot ev
 
 
 
+## Redesign stage 1 - data & sync foundation (2026-12-03)
+
+Plan: [superpowers/plans/2026-12-03-redesign-stage1-data-sync.md](superpowers/plans/2026-12-03-redesign-stage1-data-sync.md); spec §7, §11.
+
+- [x] **DSF-01** Per-device detail limits are an hourly allowance per VSA X endpoint shared by all syncs; default and migrated limits 3,000/hour so one sync reads every due device.
+- [ ] **DSF-02** Fixed daily sync times (default 06:00, 13:00, 19:00 portal time) plus Sync now.
+- [ ] **DSF-03** Data-coverage API per detail kind (read, carried forward, failed, never read).
+- [ ] **DSF-04** Coverage note on pages and Administration → Data coverage (numbers check).
+- [ ] **DSF-05** SMTP settings: encrypted password, TLS required, audited test send.
+- [ ] **DSF-06** Administration → Email (SMTP) tab.
+
 ## REV-01 - current implementation review fixes (2026-12-03)
 
 - [x] **REV-01** Resolve the seven source-review findings: live move preflight and per-device exclusion; custom-field freshness; explicit bulk mapping acceptance; software tab/saved-view separation; durable cancellable group batches; export scope identity; source-specific placement availability. Additive migration 0022; 930 full backend tests, 16 permission/safety checks, 34 final retention/safety checks, 187 frontend tests, 52 functional browser scenarios plus two final all-page accessibility scenarios. Type/lint/format/schema/build gates pass. Fixture-only; real worker/live/deployment gates remain open. See [REVIEW_FIXES.md](REVIEW_FIXES.md) and its retained evidence.

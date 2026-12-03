@@ -77,10 +77,10 @@ function IntegrationsPanel() {
   const [provider, setProvider] = useState<Provider>("vsa_x");
   const [baseUrl, setBaseUrl] = useState("");
   const [isFixture, setIsFixture] = useState(false);
-  const [budget, setBudget] = useState("100");
-  const [policyBudget, setPolicyBudget] = useState("100");
-  const [notifBudget, setNotifBudget] = useState("100");
-  const [cfBudget, setCfBudget] = useState("100");
+  const [budget, setBudget] = useState("3000");
+  const [policyBudget, setPolicyBudget] = useState("3000");
+  const [notifBudget, setNotifBudget] = useState("3000");
+  const [cfBudget, setCfBudget] = useState("3000");
   const [discoverId, setDiscoverId] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{ name: string; result: ConnectionTestResult } | null>(null);
   const [tokenFor, setTokenFor] = useState<Integration | null>(null);
@@ -251,31 +251,31 @@ function IntegrationsPanel() {
               </button>
             </div>
             <details className="text-sm">
-              <summary className="cursor-pointer text-slate-700">Advanced: per-device API calls per sync</summary>
+              <summary className="cursor-pointer text-slate-700">Advanced: per-device API calls per hour</summary>
               <p className="mt-1 text-xs text-slate-500">
-                How many per-device detail calls each sync may make, per data type. VSA X documents a limit of 3,600 requests
-                per hour per endpoint; devices not reached this sync are collected next time. 0 switches that data type off.
+                How many per-device detail calls all syncs together may make in an hour, per data type. VSA X documents a limit of
+                3,600 requests per hour per endpoint, so 3,000 reads every due device of a typical estate in one sync. 0 switches that data type off.
               </p>
               <div className="mt-2 flex flex-wrap items-end gap-3">
-              <Field label="Windows update details / sync" hint="Per-device InstalledUpdates calls (0 = off)">
+              <Field label="Windows update details per hour" hint="Per-device InstalledUpdates calls (0 = off)">
                 {(id, hint) => (
                   <input id={id} aria-describedby={hint} className="input w-24" type="number" min={0} max={3000} value={budget}
                          onChange={(e) => setBudget(e.target.value)} />
                 )}
               </Field>
-              <Field label="Applied policies / sync" hint="Per-device policy calls (0 = off)">
+              <Field label="Applied policies per hour" hint="Per-device policy calls (0 = off)">
                 {(id, hint) => (
                   <input id={id} aria-describedby={hint} className="input w-24" type="number" min={0} max={3000} value={policyBudget}
                          onChange={(e) => setPolicyBudget(e.target.value)} />
                 )}
               </Field>
-              <Field label="Notifications / sync" hint="Per-device notification calls (0 = off)">
+              <Field label="Notifications per hour" hint="Per-device notification calls (0 = off)">
                 {(id, hint) => (
                   <input id={id} aria-describedby={hint} className="input w-24" type="number" min={0} max={3000} value={notifBudget}
                          onChange={(e) => setNotifBudget(e.target.value)} />
                 )}
               </Field>
-              <Field label="Custom fields / sync" hint="Only for customers with approved field names">
+              <Field label="Custom fields per hour" hint="Only for customers with approved field names">
                 {(id, hint) => (
                   <input id={id} aria-describedby={hint} className="input w-24" type="number" min={0} max={3000} value={cfBudget}
                          onChange={(e) => setCfBudget(e.target.value)} />

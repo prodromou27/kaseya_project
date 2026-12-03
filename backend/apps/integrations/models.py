@@ -81,25 +81,26 @@ class IntegrationInstance(models.Model):
     installed_updates_budget = models.PositiveIntegerField(
         default=0,
         validators=[MaxValueValidator(3000)],
-        help_text="Max per-device GET /api/v3/assets/:id calls per sync for InstalledUpdates (0 = disabled). "
-        "Documented limit is 3600 requests/hour per token+endpoint.",
+        help_text="Max per-device GET /api/v3/assets/:id calls per hour for InstalledUpdates, shared by all syncs "
+        "(0 = disabled). Documented limit 3,600/hour per token and endpoint; keep at or below 3,000.",
     )
     applied_policies_budget = models.PositiveIntegerField(
         default=0,
         validators=[MaxValueValidator(3000)],
-        help_text="Max per-device GET /api/v3/devices/:id/appliedpolicies calls per sync (0 = disabled). "
-        "Documented limit is 3600 requests/hour.",
+        help_text="Max per-device GET /api/v3/devices/:id/appliedpolicies calls per hour, shared by all syncs "
+        "(0 = disabled). Documented limit 3,600/hour per token and endpoint; keep at or below 3,000.",
     )
     notifications_budget = models.PositiveIntegerField(
         default=0,
         validators=[MaxValueValidator(3000)],
-        help_text="Max per-device GET /api/v3/devices/:id/notifications calls per sync (0 = disabled).",
+        help_text="Max per-device GET /api/v3/devices/:id/notifications calls per hour, shared by all syncs "
+        "(0 = disabled). Documented limit 3,600/hour per token and endpoint; keep at or below 3,000.",
     )
     custom_fields_budget = models.PositiveIntegerField(
         default=0,
         validators=[MaxValueValidator(3000)],
-        help_text="Max per-device GET /api/v3/devices/:id/customfields calls per sync (0 = disabled). Used only for "
-        "customers with approved custom field names.",
+        help_text="Max per-device GET /api/v3/devices/:id/customfields calls per hour, shared by all syncs "
+        "(0 = disabled). Used only for customers with approved custom field names. Keep at or below 3,000.",
     )
     # VSA1-01: result of the last administrator connection test (no credentials or raw bodies are stored).
     last_test_at = models.DateTimeField(null=True, blank=True)
