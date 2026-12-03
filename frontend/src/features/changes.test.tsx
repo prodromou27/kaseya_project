@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -30,6 +30,15 @@ function routes(singleSnapshot = false) {
 }
 
 describe("inventory changes", () => {
+  it("never offers a From snapshot that is not older than To", async () => {
+    routes();
+    renderApp("/changes");
+    const from = await screen.findByLabelText("From snapshot");
+    expect(within(from).getByRole("option", { name: /\(current\)/ })).toBeDisabled(); // To defaults to the current snapshot
+    expect(within(from).getByRole("option", { name: /12 Nov|2026-11-12/ })).toBeEnabled();
+    await userEvent.selectOptions(from, "g1");
+    expect(within(screen.getByLabelText("To snapshot")).getByRole("option", { name: /12 Nov|2026-11-12/ })).toBeDisabled();
+  });
   it("explains the missing comparison baseline without calling the comparison API", async () => {
     const { calls } = routes(true);
     renderApp("/changes");
