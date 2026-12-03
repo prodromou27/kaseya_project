@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { openNav, showNotes } from "./nav";
+import { openNav, showNotes, signOut } from "./nav";
 
 /**
  * VSA4-01/02 device health on the fixture demo stack (runs after p1.spec.ts synced DEMO-A). Fixture only.
@@ -46,7 +46,7 @@ test("minimum agent version takes effect only after a second administrator appro
   await expect(history).toContainText("proposed");
   await history.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByRole("alert")).toContainText("A different administrator must approve");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
 
   await login(page, "demo.superadmin@demo.invalid");
   const value = await page.locator("#customer-selector option", { hasText: "DEMO-A" }).getAttribute("value");

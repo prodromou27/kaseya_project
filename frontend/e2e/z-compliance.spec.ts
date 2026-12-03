@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { openNav } from "./nav";
+import { openNav, signOut } from "./nav";
 
 async function login(page: Page, email: string) {
   await page.goto("/login");
@@ -30,7 +30,7 @@ test("a customer admin defines a baseline and sees per-device findings; an engin
   await expect(table).toContainText("Not compliant");
   await page.getByRole("button", { name: /“Beta” is not installed/ }).click();
   await expect(table).toContainText("Installed: Google Chrome Beta");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
 
   await login(page, "demo.engineer.a@demo.invalid");
   await openNav(page, "Compliance");

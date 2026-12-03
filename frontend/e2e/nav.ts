@@ -21,3 +21,9 @@ export async function showNotes(page: Page): Promise<void> {
     if (await summary.isVisible()) await summary.click();
   }
 }
+
+/** FRM-03: Sign out lives in the Account menu in the header. */
+export async function signOut(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+}

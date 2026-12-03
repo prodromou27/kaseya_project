@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signOut } from "./nav";
 
 /**
  * VSA2-05 expected subnets on the fixture demo stack (runs after p1.spec.ts synced DEMO-A). Fixture only.
@@ -27,7 +28,7 @@ test("expected subnet needs a second administrator and then flags outside addres
   await expect(table).toContainText("proposed");
   await table.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByRole("alert")).toContainText("A different administrator must approve");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
 
   await login(page, "demo.superadmin@demo.invalid");
   const value = await page.locator("#customer-selector option", { hasText: "DEMO-A" }).getAttribute("value");

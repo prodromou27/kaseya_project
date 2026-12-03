@@ -42,10 +42,16 @@ earlier page is still there:
 **Search everything** at the top of the menu (Ctrl+K) finds pages by name and, from two characters, devices of every
 customer you may read. Choosing a device opens it and selects its customer.
 
-**The top bar** holds the customer selector, alerts, your name and the
-sign-out button (the arrow icon). Each page title shows its menu section above it. The data-source line under the
-title is one row while nothing needs action (an amber dot and *stale* when the data is past its freshness threshold);
-when a sync failed, paused, quarantined records or seems stuck, it opens into the full card with the reason.
+**The header** (FRM-03), left to right: where you are (*Main / Patching / Patch policies*; the middle part links to
+that menu item), how fresh the selected customer's data is (*All 961 devices read · 2 h ago*, or *812 of 961 read ·
+2 h ago* when some device details were not read yet, or *Never synced*; hover it for each kind; super administrators
+can click it to open Data & sync → Data coverage), **Sync now** (when you may sync this customer), the customer
+selector, the light/dark switch, alerts, and your initials. Click your initials for your name, role and **Sign out**.
+Without a selected customer the freshness and Sync now are not shown.
+
+The data-source line under the page title is one row while nothing needs action (an amber dot and *stale* when the
+data is past its freshness threshold); when a sync failed, paused, quarantined records or seems stuck, it opens into
+the full card with the reason.
 
 **Light or dark:** the moon/sun button at the top switches the portal between a light and a dark theme. Your choice
 is saved for your account, so it follows you to other browsers.

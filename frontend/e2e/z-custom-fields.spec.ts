@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { openNav } from "./nav";
+import { openNav, signOut } from "./nav";
 
 // Needs the E2E backend started with VSA_CUSTOM_FIELD_WRITES_ENABLED=true (fixture integration: writes go to an
 // in-process fake, never to a VSA X server). Runs after p1.spec.ts, which syncs the DEMO-A inventory.
@@ -38,7 +38,7 @@ test("a super admin enables PatchRing, an engineer prepares a pasted list and an
   if (!(await editable.isChecked())) await editable.click(); // saved first, then shown as checked
   await expect(ring.getByText("Editable", { exact: true })).toBeVisible();
   await expect(ring.getByLabel("Editable in the portal")).toBeChecked();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
 
   await login(page, "demo.engineer.a@demo.invalid");
   await selectDemoA(page);
@@ -60,7 +60,7 @@ test("a super admin enables PatchRing, an engineer prepares a pasted list and an
   // Engineers prepare and preview; only an administrator applies.
   await expect(job.getByText("Ready for an administrator")).toBeVisible();
   await expect(job.getByRole("button", { name: "Approve" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
 
   await login(page, "demo.admin.a@demo.invalid");
   await selectDemoA(page);

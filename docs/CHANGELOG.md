@@ -1,5 +1,11 @@
 # Changelog
 
+## FRM-03 - 2026-12-03 - Header with freshness, Sync now, theme and account menu
+
+- New header (spec §5): breadcrumb (*Main / Patching / Patch policies*), the selected customer's freshness (*All 961 devices read · 2 h ago*, *812 of 961 read · 2 h ago* or *Never synced*, from the data-coverage API), **Sync now** for users with `customer.sync`, customer selector, light/dark switch, alerts and an **Account** menu (name, role, **Sign out**).
+- Page titles no longer repeat the menu section above them; the breadcrumb shows it.
+- Frontend only; no API change.
+
 ## FRM-02 - 2026-12-03 - New menu and Search everything
 
 - The menu has three sections (spec §5): *Main* (Dashboards, Patching, Devices, Sites & groups, Reports), *Operations* (Group moves, Rings, Networks, Automation) and *Administration* (Customers; Users & permissions, Data & sync and Settings for administrators). Every earlier page sits under one of these items; an arrow beside an item shows or hides its pages, and the item of the current page is always open. The User guide has an old → new table.

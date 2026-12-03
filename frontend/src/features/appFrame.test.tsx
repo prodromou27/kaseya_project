@@ -26,16 +26,17 @@ function routes(datasets: DatasetStatus[]) {
 }
 
 describe("app frame (UX-11)", () => {
-  it("shows the page section above the title and a one-line source status, stale data marked", async () => {
+  it("shows the breadcrumb in the header and a one-line source status, stale data marked", async () => {
     routes([dataset()]);
     renderApp("/assets");
     const title = await screen.findByRole("heading", { level: 1, name: "Devices" });
-    expect(title.previousElementSibling).toHaveTextContent("Main");
+    expect(title).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Main/Devices/All devices");
     const sources = await screen.findByRole("region", { name: "Data sources" });
     expect(sources).toHaveTextContent("stale");
     expect(sources).toHaveTextContent("Demo data, not a live VSA X tenant");
     expect(within(sources).queryByRole("heading", { name: "Data sources" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
   });
 
   it("keeps the detailed source card when a sync needs attention", async () => {

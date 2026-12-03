@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { signOut } from "./nav";
 
 async function login(page: Page, email = "demo.engineer.a@demo.invalid") {
   await page.goto("/login");
@@ -83,7 +84,7 @@ test("an engineer's group move suggestion waits for an administrator and never e
   await page.getByLabel("Reason").fill("Correct placement after onboarding review");
   await page.getByRole("button", { name: "Suggest move" }).click();
   await expect(page.getByRole("status")).toContainText("Suggestion sent");
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page);
   await login(page, "demo.admin.a@demo.invalid");
   await page.goto("/group-moves");
   await page.getByRole("row").filter({ hasText: "DEMOA-WS001" }).getByRole("button", { name: "Review proposal" }).click();

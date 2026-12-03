@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { GroupNetwork } from "../src/lib/types";
+import { signOut } from "./nav";
 
 async function login(page: Page, email: string) {
   await page.goto("/login");
@@ -34,7 +35,7 @@ test("onboarding is temporary and reviewed CIDR rules suggest a manual destinati
   await page.getByLabel("Reason", { exact: true }).fill(reason);
   await page.getByRole("button", { name: "Propose subnet", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: reason })).toContainText("proposed");
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page);
   await login(page, "demo.superadmin@demo.invalid");
   await page.evaluate((id: string) => sessionStorage.setItem("okp.selectedCustomer", id), customer.id);
   await page.goto(targetUrl);

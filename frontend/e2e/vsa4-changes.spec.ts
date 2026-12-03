@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { openNav, showNotes } from "./nav";
+import { openNav, showNotes, signOut } from "./nav";
 
 /**
  * VSA4-04 inventory changes on the fixture demo stack. A second sync of the unchanged demo data must report zero
@@ -44,7 +44,7 @@ test("customer B viewer cannot read customer A changes", async ({ page }) => {
   await login(page, "demo.engineer.a@demo.invalid");
   const customers = await (await page.request.get("/api/v1/customers/")).json();
   const a = customers.results.find((c: { code: string }) => c.code === "DEMO-A");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await login(page, "demo.viewer.b@demo.invalid");
   expect((await page.request.get(`/api/v1/customers/${a.id}/changes/`)).status()).toBe(404);
 });

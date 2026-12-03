@@ -1,67 +1,13 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
 
 import { LoadingState } from "../components/States";
-import { api, describeError } from "../lib/api";
 import { useMe } from "../lib/auth";
-import { useCustomers } from "../lib/customerContext";
-import { ThemeToggle } from "../lib/theme";
-import { AlertBell } from "../features/alerts/AlertsPage";
+import { Header } from "./Header";
 import { isHere, NAV_GROUPS, type NavItem } from "./nav";
 import { SearchEverything } from "./SearchEverything";
 
 export { NAV_GROUPS, NAV_ITEMS } from "./nav";
-
-function CustomerSelector() {
-  const { customers, selected, select, isLoading, isError } = useCustomers();
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <label htmlFor="customer-selector" className="sr-only text-xs font-medium text-slate-500 sm:not-sr-only">Customer</label>
-      <select id="customer-selector" className="input max-w-full bg-slate-50 pr-8 font-medium text-slate-900 sm:w-80 lg:w-96"
-        value={selected?.id ?? ""} onChange={(e) => select(e.target.value || null)}
-        disabled={isLoading || isError || customers.length === 0}>
-        <option value="">{isLoading ? "Loading…" : customers.length === 0 ? "No assigned customers" : "Select a customer…"}</option>
-        {customers.map((c) => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
-      </select>
-    </div>
-  );
-}
-
-function initials(name: string) {
-  const parts = name.replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
-}
-
-function AccountStatus() {
-  const me = useMe();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const logout = useMutation({
-    mutationFn: () => api.post<undefined>("/auth/logout/"),
-    onSuccess: () => {
-      queryClient.clear();
-      navigate("/login", { replace: true });
-    },
-  });
-  return (
-    <div className="flex min-w-0 items-center gap-2 text-sm">
-      <ThemeToggle />
-      <AlertBell />
-      <span className="ml-1 hidden items-center gap-2 border-l border-slate-200 pl-3 lg:flex">
-        <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-100 text-xs font-semibold text-sky-800">{initials(me.display_name || me.email)}</span>
-        <span className="leading-tight">
-          <span className="block max-w-40 truncate text-[13px] font-medium text-slate-800">{me.display_name || me.email}</span>
-          <span className="text-[11px] text-slate-500">{me.is_super_admin ? "Super admin" : "Engineer"} · {me.auth_source === "oidc" ? "SSO" : "Local account"}</span>
-        </span>
-      </span>
-      <button type="button" aria-label="Sign out" title="Sign out" className="btn-secondary h-9 w-9 px-0" disabled={logout.isPending} onClick={() => logout.mutate()}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
-      </button>
-      {logout.isError ? <span role="alert" className="max-w-52 text-xs text-red-700">Sign out failed. {describeError(logout.error)}</span> : null}
-    </div>
-  );
-}
 
 // Main items someone opened or closed by hand (the current page's item is always open).
 const OPEN_KEY = "okp.navOpen";
@@ -201,11 +147,9 @@ export function AppShell() {
         <MainNav onNavigate={() => setMenuOpen(false)} railed={railed} onToggleRail={toggleRail} />
       </aside>
       <div className={`min-w-0 transition-[margin] duration-200 ${railed ? "md:ml-16" : "md:ml-60"}`}>
-        <header className="sticky top-0 z-20 flex min-h-14 flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-2 backdrop-blur lg:px-6">
+        <Header menuButton={
           <button ref={menuButton} type="button" className="btn-secondary z-40 md:hidden" aria-expanded={menuOpen} aria-controls="main-nav" onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? "Close menu" : "Menu"}</button>
-          <CustomerSelector />
-          <AccountStatus />
-        </header>
+        } />
         {menuOpen ? <button type="button" aria-label="Close navigation" className="fixed inset-0 z-20 bg-slate-900/40 md:hidden" onClick={() => { setMenuOpen(false); menuButton.current?.focus(); }} /> : null}
         <main id="main" tabIndex={-1} className="mx-auto min-w-0 max-w-[1600px] p-4 lg:px-6 lg:py-5"><Suspense fallback={<LoadingState label="Loading workspace..." />}><Outlet /></Suspense></main>
       </div>

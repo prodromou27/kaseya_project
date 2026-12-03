@@ -120,8 +120,3 @@ export function breadcrumbFor(pathname: string, search = ""): Crumb | undefined 
   }
   return best?.crumb;
 }
-
-/** The navigation section of a path ("Operations"). */
-export function sectionFor(pathname: string, search = ""): string | undefined {
-  return breadcrumbFor(pathname, search)?.section;
-}

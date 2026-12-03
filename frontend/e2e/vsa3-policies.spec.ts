@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { openNav } from "./nav";
+import { openNav, signOut } from "./nav";
 
 /**
  * VSA3-04 patch policies on the fixture demo stack (runs after p1.spec.ts synced DEMO-A). Fixture only.
@@ -53,7 +53,7 @@ test("expectation needs a second administrator, then drives drift", async ({ pag
   await expect(table).toContainText("proposed");
   await table.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByRole("alert")).toContainText("A different administrator must approve");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
 
   await login(page, "demo.superadmin@demo.invalid");
   await selectDemoA(page);
