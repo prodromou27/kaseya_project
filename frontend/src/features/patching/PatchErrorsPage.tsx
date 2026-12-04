@@ -1,14 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link } from "react-router";
 
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { QueryBoundary } from "../../components/States";
-import { PageHeader } from "../../components/ui";
+import { StatusIcon } from "../../components/frame";
+import { Field, PageHeader } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
-import type { Customer, PatchErrorGroups } from "../../lib/types";
+import { useMe } from "../../lib/auth";
+import { formatUtc } from "../../lib/format";
+import type { Customer, Paginated, PatchErrorGroup, PatchErrorGroups } from "../../lib/types";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { DeviceFilterBar, useDeviceFilters } from "../inventory/DeviceFilterBar";
-import { PatchFailures } from "../policies/PatchFailures";
+import { KIND_LABEL, PatchFailures, type FailureRow } from "../policies/PatchFailures";
 import { PatchingNav } from "./PatchingNav";
 
 export const ERROR_FILTERS = { kind: "", days: "", kb: "", code: "", q: "", asset: "" };
@@ -36,10 +42,106 @@ function ErrorsArea({ customer }: { customer: Customer }) {
   );
 }
 
+const day = (iso: string | null) => (iso ? iso.slice(0, 10) : "—");
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const DAY_OPTIONS = [1, 7, 14, 30];
+
+/** A small bar per day (one axis from 0); the table-like text is in its accessible name and tooltips. */
+function Sparkline({ trend }: { trend: PatchErrorGroup["trend"] }) {
+  const max = Math.max(1, ...trend.map((t) => t.failures));
+  const w = Math.max(trend.length * 6, 30);
+  const label = `Failures per day: ${trend.filter((t) => t.failures).map((t) => `${t.day} ${t.failures}`).join(", ") || "none"}`;
+  return (
+    <svg viewBox={`0 0 ${w} 24`} className="h-6 w-32" role="img" aria-label={label}>
+      <line x1="0" x2={w} y1="23.5" y2="23.5" stroke="currentColor" strokeOpacity="0.2" className="text-slate-500" />
+      {trend.map((t, i) => (
+        <rect key={t.day} x={i * 6 + 1} width="4" y={24 - (t.failures / max) * 22} height={(t.failures / max) * 22} rx="1" fill="var(--color-action)">
+          <title>{`${t.day}: ${t.failures}`}</title>
+        </rect>
+      ))}
+    </svg>
+  );
+}
+
+function GroupFailures({ customer, group, days }: { customer: Customer; group: PatchErrorGroup; days: string }) {
+  const params = { fingerprint: group.fingerprint, ...(days ? { days } : {}) };
+  const query = useQuery({
+    queryKey: ["patch-failures", customer.id, "group", params],
+    queryFn: ({ signal }) => api.get<Paginated<FailureRow>>(`/customers/${customer.id}/patch-failures/`, params, signal),
+  });
+  return (
+    <QueryBoundary query={query}>
+      {(data) => (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-sm" aria-label="Failures of this error">
+            <thead className="text-left text-xs text-slate-500"><tr><th scope="col" className="py-1">Device</th><th scope="col" className="py-1">When</th><th scope="col" className="py-1">Message</th></tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {data.results.map((f) => (
+                <tr key={f.id}>
+                  <td className="py-1 pr-3"><Link to={`/patching/errors?asset=${encodeURIComponent(f.asset)}`} className="text-sky-800 hover:underline">{f.hostname}</Link></td>
+                  <td className="whitespace-nowrap py-1 pr-3 tabular-nums">{f.occurred_at ? formatUtc(f.occurred_at) : f.occurred_raw || "—"}</td>
+                  <td className="py-1 break-words text-slate-700">{f.message}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {data.count > data.results.length ? <p className="mt-1 text-xs text-slate-500">Showing {data.results.length} of {data.count}. <Link className="text-sky-800 underline" to="/patching/errors?view=list">All failures</Link></p> : null}
+        </div>
+      )}
+    </QueryBoundary>
+  );
+}
+
+function GroupCard({ customer, group, days, superAdmin }: { customer: Customer; group: PatchErrorGroup; days: string; superAdmin: boolean }) {
+  const [open, setOpen] = useState(false);
+  const title = group.code ? `${group.code}${group.cause ? ` · ${group.cause.meaning}` : ""}` : group.sample_message;
+  const titleId = `err-${group.fingerprint.replace(/[^a-z0-9]/gi, "-")}`;
+  const list = <T,>(items: T[], text: (x: T) => string) => items.slice(0, 5).map(text).join(", ") + (items.length > 5 ? ` and ${items.length - 5} more` : "");
+  return (
+    <article aria-labelledby={titleId} className="rounded-[var(--radius-card)] border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 id={titleId} className="break-words text-sm font-semibold text-slate-900">
+            <StatusIcon status="fail" label="Patch error" /> <span className="ml-1">{title}</span>
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">{KIND_LABEL[group.kind]} · {plural(group.devices, "device")} · {plural(group.failures, "failure")} · first {day(group.first_seen)} · last {day(group.last_seen)}</p>
+        </div>
+        <Sparkline trend={group.trend} />
+      </div>
+      <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
+        {group.cause ? (
+          <>
+            <div><dt className="text-xs font-medium text-slate-500">Likely cause</dt><dd className="text-slate-800">{group.cause.likely_cause || "—"}</dd></div>
+            <div><dt className="text-xs font-medium text-slate-500">Fix</dt><dd className="text-slate-800">{group.cause.fix || "—"}</dd></div>
+          </>
+        ) : (
+          <div className="md:col-span-2 text-slate-600">
+            {group.code ? <>No cause recorded for this code.{superAdmin ? <> <Link className="font-medium text-sky-800 underline" to={`/admin?tab=patch-causes&code=${group.code}`}>Add a cause</Link></> : null}</>
+              : <>No error code in the message; grouped by the message text. <span className="text-xs text-slate-500">Example: {group.sample_message}</span></>}
+          </div>
+        )}
+        <div><dt className="text-xs font-medium text-slate-500">Sites</dt><dd>{list(group.sites, (s) => `${s.site_name || s.site_external_id || "(no site)"} (${s.devices})`) || "—"}</dd></div>
+        <div><dt className="text-xs font-medium text-slate-500">Groups</dt><dd>{list(group.groups, (g) => `${g.group_name || g.group_external_id || "(no group)"} (${g.devices})`) || "—"}</dd></div>
+        <div><dt className="text-xs font-medium text-slate-500">KBs named</dt><dd>{group.kbs.join(", ") || "—"}</dd></div>
+      </dl>
+      <div className="mt-3 flex flex-wrap items-center gap-4 text-xs">
+        <button type="button" className="font-medium text-sky-800 hover:underline" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? "Hide failures" : "Show failures"}</button>
+        {group.cause?.reference_url ? <a className="font-medium text-sky-800 hover:underline" href={group.cause.reference_url} target="_blank" rel="noreferrer noopener">Microsoft reference (opens a new tab)</a> : null}
+      </div>
+      {open ? <GroupFailures customer={customer} group={group} days={days} /> : null}
+    </article>
+  );
+}
+
 function Errors({ customer }: { customer: Customer }) {
-  const { filters } = useUrlFilters(ERROR_FILTERS);
+  const me = useMe();
+  const { filters, update } = useUrlFilters(ERROR_FILTERS);
   const devices = useDeviceFilters();
-  const params = { ...devices.params, ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)) };
+  const kb = useDebouncedValue(filters.kb);
+  const code = useDebouncedValue(filters.code);
+  const q = useDebouncedValue(filters.q);
+  const sent = { kind: filters.kind, days: filters.days, asset: filters.asset, kb: /^kb\d{6,8}$/i.test(kb) ? kb : "", code: /^(0x)?[0-9a-f]{8}$/i.test(code) ? code : "", q };
+  const params = { ...devices.params, ...Object.fromEntries(Object.entries(sent).filter(([, v]) => v)) };
   const query = useQuery({
     queryKey: ["patch-error-groups", customer.id, params],
     queryFn: ({ signal }) => api.get<PatchErrorGroups>(`/customers/${customer.id}/patch-failures/groups/`, params, signal),
@@ -48,7 +150,40 @@ function Errors({ customer }: { customer: Customer }) {
   return (
     <div className="space-y-4">
       <DeviceFilterBar customer={customer} state={devices} />
-      <QueryBoundary query={query}>{(data) => <p className="text-sm text-slate-600">{data.groups.length} error groups.</p>}</QueryBoundary>
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Type">
+          {(id, d) => (
+            <select id={id} aria-describedby={d} className="input w-40" value={filters.kind} onChange={(e) => update({ kind: e.target.value })}>
+              <option value="">OS and third-party</option><option value="os">OS</option><option value="third_party">Third-party</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Period">
+          {(id, d) => (
+            <select id={id} aria-describedby={d} className="input w-36" value={filters.days || "14"} onChange={(e) => update({ days: e.target.value === "14" ? "" : e.target.value })}>
+              {DAY_OPTIONS.map((n) => <option key={n} value={String(n)}>{n === 1 ? "Last day" : `Last ${n} days`}</option>)}
+            </select>
+          )}
+        </Field>
+        <Field label="KB">{(id, d) => <input id={id} aria-describedby={d} className="input w-36" placeholder="KB5034441" value={filters.kb} onChange={(e) => update({ kb: e.target.value.trim() })} />}</Field>
+        <Field label="Error code">{(id, d) => <input id={id} aria-describedby={d} className="input w-36" placeholder="0x80070643" value={filters.code} onChange={(e) => update({ code: e.target.value.trim() })} />}</Field>
+        <Field label="Message contains">{(id, d) => <input id={id} aria-describedby={d} className="input w-48" value={filters.q} onChange={(e) => update({ q: e.target.value })} />}</Field>
+        {filters.asset ? <button type="button" className="btn-secondary" onClick={() => update({ asset: "" })}>Show all devices (one device selected)</button> : null}
+      </div>
+      <QueryBoundary query={query}>
+        {(data) => (
+          <>
+            <p className="text-xs text-slate-500">
+              Last {plural(data.days, "day")}. Notifications read for {data.coverage.notifications_collected} of {data.coverage.devices} devices; devices not read are not counted. Grouped by the Windows error code in the message, otherwise by the message with names, dates and numbers removed.
+            </p>
+            {data.groups.length ? (
+              <div className="space-y-3">
+                {data.groups.map((g) => <GroupCard key={g.fingerprint} customer={customer} group={g} days={String(data.days)} superAdmin={me.is_super_admin} />)}
+              </div>
+            ) : <p className="flex items-center gap-2 rounded border border-slate-200 bg-white p-4 text-sm text-slate-600"><StatusIcon status="ok" label="No errors" />No patch errors match.</p>}
+          </>
+        )}
+      </QueryBoundary>
     </div>
   );
 }

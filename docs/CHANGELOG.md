@@ -1,5 +1,11 @@
 # Changelog
 
+## PAT-06 - 2026-12-04 - Patching → Errors by cause and the cause library editor
+
+- **Patching → Errors** groups patch failures by cause: each group shows the error code and its meaning, the likely cause and fix (with the Microsoft reference link), devices, failures, sites, groups, KBs named, first and last seen and a per-day bar chart. Filters: type (OS/third-party), period (1, 7, 14 or 30 days), KB, error code, message text and the device filters. **Show failures** lists the group's failures; a device name shows that device's own errors. **All failures** keeps the previous failure list, charts, saved views and export.
+- A code without a cause says so; super administrators get **Add a cause**, which opens the new **Settings → Catalogs → Patch error causes** with the code filled in. There they add, edit and delete causes (audited).
+- Fixture-based tests only.
+
 ## PAT-05 - 2026-12-04 - Patching area: Overview and Pending
 
 - **Patching** in the menu now opens the new Patching area, with a page row: Overview · Errors · Pending · Policies · Windows updates · Third-party (the last three are the existing screens).

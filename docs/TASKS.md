@@ -255,6 +255,7 @@ Plan: [superpowers/plans/2026-12-03-redesign-stage3-operations.md](superpowers/p
 Plan: [superpowers/plans/2026-12-04-redesign-stage4-patching.md](superpowers/plans/2026-12-04-redesign-stage4-patching.md); spec §8.2.
 
 - [x] **PAT-01** Patch error cause library (30 seeded Windows Update / system codes with documented meanings; super administrators edit, audited).
+- [x] **PAT-06** Patching → Errors by cause (cause, fix, devices, sites, groups, KBs, first/last seen, trend; filters; failures per group; device history) and the cause library editor under Settings → Catalogs.
 - [x] **PAT-05** Patching area pages: Overview (key figures, breakdown by site/group/ring/policy, trend) and Pending; Patching menu; old patch failures tab redirects to Patching → Errors; ring field in Settings.
 - [x] **PAT-04** Pending updates per device API (counts by severity, oldest release and age, KBs; severity and device filters).
 - [x] **PAT-03** Patching overview API: up to date / pending / failed / not reporting, compliance against target, 30-day trend, breakdown by site, group, policy and ring (ring custom field set in Settings).

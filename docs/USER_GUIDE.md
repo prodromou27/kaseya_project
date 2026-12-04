@@ -164,6 +164,10 @@ Open **Patch Management → Missing Updates** (or Windows Updates). Filter by KB
 - **Compliance by** site, group, ring or policy, lowest compliance first. Site and group rows open their pending devices. *Ring* needs a ring custom field, chosen by a super administrator under Settings → Portal → *Dashboard & alerts*.
 - **Compliance trend** over 30 days, with *Show trend as table*. It is shown without device filters only.
 
+**Errors** groups patch failures (VSA X notifications) by cause: by the Windows error code in the message (such as 0x80070643), otherwise by the message with device names, dates and numbers removed. Each group shows the code and its documented meaning, the likely cause and a fix from the portal's cause library, how many devices and failures, which sites and groups, the KBs named, first and last seen and a small per-day chart. Filter by type, period, KB, error code or message text. **Show failures** lists the failures behind a group; click a device to see only its errors. **All failures** shows the previous list with charts, saved views and export. Only devices whose notifications were read are counted (shown above the groups).
+
+Super administrators maintain the cause library under **Settings → Catalogs → Patch error causes**: a group whose code has no cause offers **Add a cause**.
+
 **Pending** lists every device with available OS updates: counts by severity, the age of the oldest update (from its release date) and up to 5 KBs, most critical and oldest first. Filter by severity.
 
 ## 6. IT Glue reconciliation

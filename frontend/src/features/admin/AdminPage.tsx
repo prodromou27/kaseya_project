@@ -24,6 +24,7 @@ import { LifecycleCatalogPanel } from "./LifecycleCatalogPanel";
 import { SystemStatusPanel } from "./SystemStatusPanel";
 import { RetentionPanel } from "./RetentionPanel";
 import { ScriptCollectorsPanel } from "./ScriptCollectorsPanel";
+import { PatchCausesPanel } from "./PatchCausesPanel";
 import { PortalSettingsPanel } from "./PortalSettingsPanel";
 import { SmtpPanel } from "./SmtpPanel";
 import { mappingColumns } from "../customers/MappingsPanel";
@@ -413,9 +414,10 @@ export function AdminPage() {
       { id: "quarantine", label: "Sync quarantine", content: <QuarantinePanel /> },
       { id: "scripts", label: "Script collectors", content: <ScriptCollectorsPanel /> },
     ] },
-    { id: "catalogs", label: "Catalogs", hint: "Reference data for software versions and hardware lifecycle.", tabs: [
+    { id: "catalogs", label: "Catalogs", hint: "Reference data for software versions, hardware lifecycle and patch error causes.", tabs: [
       { id: "catalog", label: "Software catalog", content: <CatalogPanel /> },
       { id: "lifecycle", label: "Lifecycle catalog", content: <LifecycleCatalogPanel /> },
+      { id: "patch-causes", label: "Patch error causes", content: <PatchCausesPanel /> },
     ] },
     { id: "people", label: "People & access", hint: "Portal users and their roles.", tabs: [
       { id: "users", label: "Users", content: <UsersPanel /> },

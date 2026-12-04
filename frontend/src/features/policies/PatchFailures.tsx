@@ -15,7 +15,7 @@ import { ExportButton } from "../reports/ExportButton";
 import { DeviceFilterBar, useDeviceFilters } from "../inventory/DeviceFilterBar";
 
 type Kind = "os" | "third_party";
-type FailureRow = {
+export type FailureRow = {
   id: string; asset: string; hostname: string; kind: Kind; priority: string;
   occurred_at: string | null; occurred_raw: string; message: string; patch_policy: string;
 };
