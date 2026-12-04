@@ -135,6 +135,7 @@ modules below are read-only toward VSA X, customer-scoped, audited where they ch
 fixture-verified only (no live VSA X validation).
 
 - [x] **OPS-01** `vsa_probe` read-only command: which VSA X sections return data (field names/counts only). Commit d8a955e.
+- [x] **NTF-02** Daily email digest (`test_notification_digest.py`).
 - [x] **NTF-01** Status updates from audit events and new issues, follow preferences API (`test_notifications.py`).
 - [x] **DSH-02** Custom dashboards UI: list, grid, edit mode, widget catalogue, filters, pin (`customDashboards.test.tsx`). Stage 7 complete.
 - [x] **DSH-01** Custom dashboards API, widget validation, pinning, Dashboards permission feature (`test_dashboards.py`).

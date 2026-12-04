@@ -439,3 +439,9 @@ Expected subnets are reviewed on Networks → Expected subnets by users with the
   a sync. Only users with read access to the customer receive them; approvals only users who may approve, never the
   requester. A failure while creating updates is logged (`notification_failed`) and never stops the audited action.
   Saving preferences is audited (`notification.preferences_saved`). Rollback: `manage.py migrate alerts 0003`.
+- **Email digest (NTF-02):** Celery beat task `send-notification-digests` (hourly, queue `maintenance`) emails each
+  user who chose the digest at most once a day: their unread updates not emailed before, for customers they can still
+  read, as titles and links (never report data). Needs SMTP (Settings → Email); while it is off nothing is sent or
+  marked. Links start with `PORTAL_PUBLIC_URL` (environment; default the first `DJANGO_CSRF_TRUSTED_ORIGINS` entry).
+  A send error is logged as `notification_digest_failed` (no message body) and retried next hour. Each digest is
+  audited as `notification.digest_sent` (count only). No migration.

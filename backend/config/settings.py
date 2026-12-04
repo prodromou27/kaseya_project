@@ -357,3 +357,11 @@ LOGGING = {
         "django.request": {"level": "WARNING"},
     },
 }
+# NTF-02: daily email digest of status updates (needs SMTP under Settings -> Email). Checked hourly; each user at most
+# once a day. Links in the email start with PORTAL_PUBLIC_URL (default: the first trusted origin).
+PORTAL_PUBLIC_URL = env_str("PORTAL_PUBLIC_URL", CSRF_TRUSTED_ORIGINS[0] if CSRF_TRUSTED_ORIGINS else "")
+CELERY_BEAT_SCHEDULE["send-notification-digests"] = {
+    "task": "apps.alerts.tasks.send_notification_digests",
+    "schedule": 3600.0,
+}
+CELERY_TASK_ROUTES["apps.alerts.tasks.*"] = {"queue": "maintenance"}

@@ -1,5 +1,9 @@
 # Changelog
 
+## NTF-02 - 2026-12-04 - Daily email digest of status updates
+
+- Users who choose the **daily email digest** get one email a day listing their new, unread status updates (customer code, title and a link), when email is set up under Settings → Email. No report data is ever emailed.
+
 ## NTF-01 - 2026-12-04 - Status updates from syncs, jobs and approvals
 
 - The bell's list now also receives **status updates**: new dashboard alerts, finished syncs, failed syncs (once until a sync succeeds again), your finished jobs (reports, group moves, custom field changes, onboarding checks), approvals waiting for you, and scheduled reports you receive.
