@@ -15,6 +15,7 @@ import { AppShell } from "./AppShell";
 
 const AdminPage = lazy(() => import("../features/admin/AdminPage").then((module) => ({ default: module.AdminPage })));
 const AssetDetailPage = lazy(() => import("../features/inventory/AssetDetailPage").then((module) => ({ default: module.AssetDetailPage })));
+const DeviceIssuesPage = lazy(() => import("../features/devices/DeviceIssuesPage").then((module) => ({ default: module.DeviceIssuesPage })));
 const AssetsPage = lazy(() => import("../features/inventory/AssetsPage").then((module) => ({ default: module.AssetsPage })));
 const GroupNetworkPage = lazy(() => import("../features/groups/GroupNetworkPage").then((module) => ({ default: module.GroupNetworkPage })));
 const GroupMovesPage = lazy(() => import("../features/groups/GroupMovesPage").then((module) => ({ default: module.GroupMovesPage })));
@@ -77,6 +78,7 @@ export function AppRoutes() {
         <Route path="admin" element={<AdminPage />} />
         <Route path="assets" element={<AssetsPage />} />
         <Route path="assets/:assetId" element={<AssetDetailPage />} />
+        <Route path="devices/issues" element={<DeviceIssuesPage />} />
         <Route path="software" element={<SoftwarePage />} />
         <Route path="groups" element={<GroupsPage />} />
         <Route path="group-moves" element={<GroupMovesPage />} />

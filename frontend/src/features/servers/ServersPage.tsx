@@ -13,6 +13,7 @@ import { useCustomers } from "../../lib/customerContext";
 import type { Customer, Paginated, ReportDefinitionRow, ReportRun, ReportScheduleRow } from "../../lib/types";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { DeviceFilterBar, useDeviceFilters } from "../inventory/DeviceFilterBar";
+import { DevicesNav } from "../devices/DevicesNav";
 
 export type ServerRow = {
   asset_id: string; hostname: string; os_name: string; os_version: string; site: string; vsa_group: string;
@@ -341,6 +342,7 @@ export function ServersPage() {
   return (
     <>
       <PageHeader title="Servers & owners" subtitle="Which servers need patching or an upgrade, and who owns them. Owners and markings are kept in this portal." />
+      <DevicesNav />
       {!selected ? <SelectCustomer /> : <Servers key={selected.id} customer={selected} />}
     </>
   );

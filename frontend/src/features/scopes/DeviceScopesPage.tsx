@@ -13,6 +13,7 @@ import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { CustomFieldCondition, NO_CONDITION } from "../customfields/CustomFieldCondition";
 import { EMPTY_CRITERIA, SYSTEM_TYPES, useDeviceScopes, type DeviceScope, type ScopeCriteria, type ScopePatchStatus, type VsaRule } from "./scopes";
+import { DevicesNav } from "../devices/DevicesNav";
 
 type SiteFacet = { generation__integration_instance_id: string; site_external_id: string; site_name: string };
 type GroupFacet = { generation__integration_instance_id: string; group_external_id: string; group_name: string; site_name: string };
@@ -360,6 +361,7 @@ export function DeviceScopesPage() {
   return (
     <>
       <PageHeader title="Device scopes" subtitle="Your VSA X device scopes (e.g. _Ring0) and portal-defined device sets - with the patch status of each." />
+      <DevicesNav />
       {!selected ? <SelectCustomer /> : <Workspace key={selected.id} customer={selected} />}
     </>
   );

@@ -10,7 +10,8 @@ import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { api } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
 import { formatUtc } from "../../lib/format";
-import type { AssetRow, Customer, ListLayout, Paginated } from "../../lib/types";
+import { ISSUE_LABELS, type AssetRow, type Customer, type DeviceIssueKey, type ListLayout, type Paginated } from "../../lib/types";
+import { DevicesNav } from "../devices/DevicesNav";
 import { ExportButton } from "../reports/ExportButton";
 import { DataSources } from "./DataSources";
 import { SavedViews, SavedViewChips } from "./SavedViews";
@@ -37,7 +38,7 @@ const columns: ColumnDef<AssetRow, unknown>[] = [
 const DEFAULT_COLUMNS = ["hostname", "site_name", "group_name", "os", "last_seen", "software"];
 const DEFAULT_FILTERS = {
   search: "", group: "", os: "", offline: "", ordering: "hostname", group_id: "",
-  site: "", device_type: "", organization: "", instance: "", software_status: "", offline_days: "7",
+  site: "", device_type: "", organization: "", instance: "", software_status: "", offline_days: "7", issue: "",
   ...EMPTY_ADVANCED,
   page_size: "50", view: "", columns: DEFAULT_COLUMNS.join(","), density: "compact",
 };
@@ -80,8 +81,8 @@ function AssetTable({ customer }: { customer: Customer }) {
   const group = facets.data?.groups?.find((g) => g.group_external_id === filters.group_id && (!filters.instance || g.generation__integration_instance_id === filters.instance));
   const site = facets.data?.sites?.find((s) => s.site_external_id === filters.site && (!filters.instance || s.generation__integration_instance_id === filters.instance));
   const source = [...(facets.data?.sites ?? []), ...(facets.data?.groups ?? [])].find((row) => row.generation__integration_instance_id === filters.instance);
-  const labels: Record<string, string> = { ...FILTER_LABELS, search: "Search", group: "Group", os: "OS", offline: "Last seen", site: "Site", device_type: "Type", group_id: "Group", instance: "Source", organization: "Organization", software_status: "Software" };
-  const describeBase = (key: string, value: string) => key === "device_scope" ? scopeName || "deleted scope" : key === "group_id" ? group?.group_name || value : key === "site" ? site?.site_name || value : key === "instance" ? source?.generation__integration_instance__name || value : key === "offline" ? value === "true" ? `Over ${filters.offline_days} days / never` : `Within ${filters.offline_days} days` : describeFilter(key, value);
+  const labels: Record<string, string> = { ...FILTER_LABELS, search: "Search", group: "Group", os: "OS", offline: "Last seen", site: "Site", device_type: "Type", group_id: "Group", instance: "Source", organization: "Organization", software_status: "Software", issue: "Issue" };
+  const describeBase = (key: string, value: string) => key === "device_scope" ? scopeName || "deleted scope" : key === "group_id" ? group?.group_name || value : key === "site" ? site?.site_name || value : key === "instance" ? source?.generation__integration_instance__name || value : key === "issue" ? ISSUE_LABELS[value as DeviceIssueKey] ?? value : key === "offline" ? value === "true" ? `Over ${filters.offline_days} days / never` : `Within ${filters.offline_days} days` : describeFilter(key, value);
   const describe = (key: string, value: string) => {
     const sfx = key.match(/^custom_field(_\d)?$/)?.[1];
     if (sfx !== undefined || key === "custom_field") {
@@ -154,5 +155,5 @@ function AssetTable({ customer }: { customer: Customer }) {
 
 export function AssetsPage() {
   const { selected } = useCustomers();
-  return <><PageHeader title="Devices" subtitle={selected ? `${selected.code} / ${selected.name}` : undefined} />{!selected ? <SelectCustomer>Inventory is always shown for exactly one customer.</SelectCustomer> : <><DataSources customer={selected} compact /><AssetTable key={selected.id} customer={selected} /></>}</>;
+  return <><PageHeader title="Devices" subtitle={selected ? `${selected.code} / ${selected.name}` : undefined} /><DevicesNav />{!selected ? <SelectCustomer>Inventory is always shown for exactly one customer.</SelectCustomer> : <><DataSources customer={selected} compact /><AssetTable key={selected.id} customer={selected} /></>}</>;
 }

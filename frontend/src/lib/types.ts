@@ -181,6 +181,18 @@ export const LEVELS: { key: FeatureLevel; label: string }[] = [
   { key: "approve", label: "Approve" },
 ];
 
+/** DEV-01: GET /customers/{id}/assets/issues/ */
+export type DeviceIssueKey = "low_disk" | "offline" | "no_agent" | "no_group" | "missing_data";
+export type DeviceIssues = {
+  issues: { key: DeviceIssueKey; label: string; count: number }[];
+  pending_reboot: null;
+  note: string;
+  offline_days: number;
+};
+export const ISSUE_LABELS: Record<DeviceIssueKey, string> = {
+  low_disk: "Low disk space", offline: "Offline or never seen", no_agent: "Agent not installed", no_group: "No agent group", missing_data: "Missing data",
+};
+
 export type PermissionSet = {
   id: string;
   name: string;

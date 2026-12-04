@@ -1,5 +1,10 @@
 # Changelog
 
+## DEV-02 - 2026-12-04 - Devices area and Issues
+
+- Every device page (All devices, Issues, Health, Servers, Changes, Cleanup, Notifications, Scopes) has the same row of area links under its title.
+- New **Devices → Issues**: one tile per issue (low disk, offline, no agent, no group, missing data) with its count; each opens the device list with that filter, shown as a removable *Issue* chip. Pending reboot is shown as not collected.
+
 ## DEV-01 - 2026-12-04 - Device issue filters and counts
 
 - The device list accepts `issue=low_disk|offline|no_agent|no_group|missing_data`, and `GET /customers/{id}/assets/issues/` counts each one with the same rules. Low disk uses the approved health thresholds (system disks, or all disks when none is flagged); a device with no disk data is never counted as low disk. Pending reboot is not collected from VSA X and is reported as not available.

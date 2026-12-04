@@ -285,3 +285,4 @@ Plan: [superpowers/plans/2026-12-04-redesign-stage5-users.md](superpowers/plans/
 Plan: [superpowers/plans/2026-12-04-redesign-stage6-areas.md](superpowers/plans/2026-12-04-redesign-stage6-areas.md)
 
 - [x] **DEV-01** Device issue filters and counts (low disk, offline, no agent, no group, missing data; pending reboot not collected).
+- [x] **DEV-02** Devices area nav on every device page; Issues page with counts linking to the filtered device list; issue chip.

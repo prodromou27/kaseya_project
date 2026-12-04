@@ -12,6 +12,7 @@ import { formatUtc } from "../../lib/format";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import type { Customer } from "../../lib/types";
 import { DataSources } from "../inventory/DataSources";
+import { DevicesNav } from "../devices/DevicesNav";
 
 type Finding = {
   category: string; asset_id: string; hostname: string; site: string; group: string; group_external_id: string;
@@ -88,6 +89,7 @@ export function CleanupPage() {
   return (
     <>
       <PageHeader title="Cleanup" subtitle="Duplicates, forgotten agents and placement gaps to tidy up in VSA X." />
+      <DevicesNav />
       {!selected ? <SelectCustomer /> : <><DataSources customer={selected} compact /><Workspace key={selected.id} customer={selected} /></>}
     </>
   );

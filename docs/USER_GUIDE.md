@@ -745,3 +745,13 @@ progress bar shows the delete running in the background; when it finishes the cu
 All of the customer's data (devices and history, patch and policy data, reports and downloads, schedules, settings,
 source mappings and members) is removed and cannot be restored. The audit trail is kept. If the delete stops with
 an error, the data already removed stays removed and the customer stays archived; run the delete again.
+
+## Devices area (stage 6)
+
+The Devices pages share one row of links under the title: **All devices**, **Issues**, **Health**, **Servers**,
+**Changes**, **Cleanup**, **Notifications** and **Scopes**.
+
+**Issues** counts the devices that need attention: low disk space (below the approved disk warning level),
+offline or never seen (choose the number of days), agent not installed, no agent group, and missing data (software
+or OS updates not collected). Select a tile to open the device list with that filter; remove the *Issue* chip to
+go back to all devices. Pending reboot is not collected from VSA X, so it is shown as not available.

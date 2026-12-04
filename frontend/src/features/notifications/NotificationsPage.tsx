@@ -10,6 +10,7 @@ import { useCustomers } from "../../lib/customerContext";
 import { formatUtc } from "../../lib/format";
 import type { Customer, NotificationRow, NotificationSummary, Paginated } from "../../lib/types";
 import { SelectCustomer } from "../../components/SelectCustomer";
+import { DevicesNav } from "../devices/DevicesNav";
 
 export const PRIORITY_TONE: Record<string, Tone> = { critical: "bad", high: "bad", elevated: "warn", normal: "neutral", low: "neutral" };
 
@@ -91,6 +92,7 @@ export function NotificationsPage() {
   return (
     <>
       <PageHeader title="Notifications" subtitle="Recent VSA X device notifications and recurring patterns." />
+      <DevicesNav />
       {!selected ? <SelectCustomer /> : <View customer={selected} />}
     </>
   );

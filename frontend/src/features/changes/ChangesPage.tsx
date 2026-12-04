@@ -10,6 +10,7 @@ import { useCustomers } from "../../lib/customerContext";
 import { formatUtc } from "../../lib/format";
 import type { ChangeDevice, ChangeItem, ChangeKind, ChangeSummary, ComparableSnapshot, Customer, Paginated } from "../../lib/types";
 import { SelectCustomer } from "../../components/SelectCustomer";
+import { DevicesNav } from "../devices/DevicesNav";
 
 export const CHANGE_LABEL: Record<ChangeKind, string> = {
   device_added: "Newly observed devices",
@@ -134,6 +135,7 @@ export function ChangesPage() {
   return (
     <>
       <PageHeader title="Inventory changes" subtitle="What differs between two complete VSA X snapshots: devices, placement, OS, agent, IP addresses and software." />
+      <DevicesNav />
       {!selected ? <SelectCustomer /> : <View key={selected.id} customer={selected} />}
     </>
   );

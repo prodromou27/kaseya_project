@@ -23,6 +23,7 @@ import {
 } from "../../lib/types";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { useOneStep } from "../../lib/auth";
+import { DevicesNav } from "../devices/DevicesNav";
 
 const DIMENSION_TITLE: Record<HealthDimension, string> = {
   connectivity: "Connectivity (last seen)",
@@ -294,6 +295,7 @@ export function DeviceHealthPage() {
   return (
     <>
       <PageHeader title="Device health" subtitle="Agent connectivity and version, disk space and security state from the latest VSA X snapshot." />
+      <DevicesNav />
       {!selected ? <SelectCustomer /> : <View key={selected.id} customer={selected} />}
     </>
   );
