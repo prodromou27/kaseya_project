@@ -1,5 +1,11 @@
 # Changelog
 
+## USR-03 - 2026-12-04 - Users & permissions API and user delete
+
+- New `/api/v1/permission-sets/` (super administrators): create, edit and delete sets; built-in sets and sets in use cannot be deleted. All changes audited.
+- Users now carry a permission set, per-feature overrides, their effective levels and the customers they belong to.
+- Deleting a user removes the account, or anonymises it when the audit trail or other records refer to it. You cannot delete yourself or the last active super administrator.
+
 ## USR-02 - 2026-12-04 - Feature permission sets
 
 - Permissions are now feature levels (View, Act, Approve) for Patching, Devices, Sites & groups, Networks, Reports, Group moves, Rings, Data & sync and Customer settings, saved as permission sets. Built-in sets: Read only, Technician, Senior technician and Customer administrator.

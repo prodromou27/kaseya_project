@@ -3,10 +3,11 @@ from __future__ import annotations
 from typing import Any
 
 from django.contrib.auth.password_validation import validate_password
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from . import roles
-from .models import Role, User
+from . import features, roles
+from .models import PermissionSet, Role, User
 
 
 class LoginSerializer(serializers.Serializer):
@@ -25,6 +26,43 @@ class RoleSerializer(serializers.ModelSerializer):
         return sorted(obj.capabilities)
 
 
+def _levels(value: Any) -> dict[str, str]:
+    try:
+        return features.validate_levels(value)
+    except ValueError as exc:
+        raise serializers.ValidationError(str(exc)) from exc
+
+
+class PermissionSetSerializer(serializers.ModelSerializer):
+    """USR-03: a saved set of feature levels ({feature: view|act|approve}; missing features are View)."""
+
+    users = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PermissionSet
+        fields = ["id", "name", "description", "levels", "builtin", "users", "updated_at"]
+        read_only_fields = ["id", "builtin", "users", "updated_at"]
+
+    def get_users(self, obj: PermissionSet) -> int:
+        return obj.users.filter(deleted_at__isnull=True).count()
+
+    def validate_name(self, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("A name is required.")
+        return value
+
+    def validate_levels(self, value: Any) -> dict[str, str]:
+        return _levels(value)
+
+
+class MembershipSummarySerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    code = serializers.CharField()
+    name = serializers.CharField()
+    role = serializers.CharField()
+
+
 class UserSerializer(serializers.ModelSerializer):
     """Super-admin user management. No password hash, OIDC subject or session data is ever returned."""
 
@@ -33,6 +71,12 @@ class UserSerializer(serializers.ModelSerializer):
     )
     password = serializers.CharField(write_only=True, required=False, trim_whitespace=False, max_length=256)
     oidc_linked = serializers.SerializerMethodField()
+    permission_set = serializers.PrimaryKeyRelatedField(
+        queryset=PermissionSet.objects.all(), allow_null=True, required=False
+    )
+    permission_overrides = serializers.JSONField(required=False)
+    effective_levels = serializers.SerializerMethodField()
+    customers = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -47,11 +91,30 @@ class UserSerializer(serializers.ModelSerializer):
             "last_login",
             "date_joined",
             "password",
+            "permission_set",
+            "permission_overrides",
+            "effective_levels",
+            "customers",
         ]
         read_only_fields = ["id", "auth_source", "oidc_linked", "last_login", "date_joined"]
 
     def get_oidc_linked(self, obj: User) -> bool:
         return bool(obj.oidc_subject)
+
+    def get_effective_levels(self, obj: User) -> dict[str, str] | None:
+        return features.effective_levels(obj)
+
+    @extend_schema_field(MembershipSummarySerializer(many=True))
+    def get_customers(self, obj: User) -> list[dict[str, Any]]:
+        """Active memberships (customer and the membership's own role, used while the user has no set)."""
+        return [
+            {"id": m.customer_id, "code": m.customer.code, "name": m.customer.name, "role": m.role.key}
+            for m in obj.memberships.all()
+            if m.is_active and m.customer.status != "deleted"
+        ]
+
+    def validate_permission_overrides(self, value: Any) -> dict[str, str]:
+        return _levels(value)
 
     def validate_email(self, value: str) -> str:
         value = value.strip().lower()

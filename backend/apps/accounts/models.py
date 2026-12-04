@@ -98,6 +98,8 @@ class User(AbstractBaseUser):
         PermissionSet, null=True, blank=True, on_delete=models.PROTECT, related_name="users"
     )
     permission_overrides = models.JSONField(default=dict, blank=True)
+    # USR-03: set when an account is deleted but kept (anonymised) because history refers to it.
+    deleted_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     USERNAME_FIELD = "email"

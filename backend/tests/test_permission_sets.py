@@ -14,7 +14,6 @@ from apps.customers.models import CustomerMembership
 from .factories import CustomerFactory, MembershipFactory, UserFactory, role
 
 BEFORE = ("accounts", "0003_user_preferences")
-AFTER = ("accounts", "0004_permission_sets")
 
 
 def test_builtin_sets_equal_roles():
@@ -117,7 +116,7 @@ def test_migration_preserves_capabilities():
     before = {name: _caps(old, uid) for name, uid in users.items()}
 
     executor = MigrationExecutor(connection)
-    executor.migrate([AFTER])
+    executor.migrate(executor.loader.graph.leaf_nodes())  # through AFTER and any later migration
     from apps.accounts.models import User
 
     expected_set = {

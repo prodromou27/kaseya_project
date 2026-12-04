@@ -274,3 +274,4 @@ Plan: [superpowers/plans/2026-12-04-redesign-stage5-users.md](superpowers/plans/
 
 - [x] **USR-01** Per-area settings capabilities: `customer.manage_exceptions` split into patching, devices, sites and networks `*.manage` (same holders as before).
 - [x] **USR-02** Feature levels and permission sets (built-in sets equal today's roles; per-user overrides; migration preserves every user's capabilities).
+- [x] **USR-03** Users & permissions API: permission-set CRUD (audited, in-use/built-in delete refused), user set/overrides/effective levels/customers, user delete or anonymise (self and last super admin refused).

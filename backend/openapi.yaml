@@ -7556,6 +7556,116 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/permission-sets/:
+    get:
+      operationId: permission_sets_list
+      description: 'USR-03: saved permission sets (super administrators). Built-in
+        sets can be edited, not deleted.'
+      tags:
+      - permission-sets
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PermissionSet'
+          description: ''
+    post:
+      operationId: permission_sets_create
+      description: 'USR-03: saved permission sets (super administrators). Built-in
+        sets can be edited, not deleted.'
+      tags:
+      - permission-sets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PermissionSet'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PermissionSet'
+          description: ''
+  /api/v1/permission-sets/{id}/:
+    get:
+      operationId: permission_sets_retrieve
+      description: 'USR-03: saved permission sets (super administrators). Built-in
+        sets can be edited, not deleted.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this permission set.
+        required: true
+      tags:
+      - permission-sets
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PermissionSet'
+          description: ''
+    patch:
+      operationId: permission_sets_partial_update
+      description: 'USR-03: saved permission sets (super administrators). Built-in
+        sets can be edited, not deleted.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this permission set.
+        required: true
+      tags:
+      - permission-sets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPermissionSet'
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PermissionSet'
+          description: ''
+    delete:
+      operationId: permission_sets_destroy
+      description: 'USR-03: saved permission sets (super administrators). Built-in
+        sets can be edited, not deleted.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this permission set.
+        required: true
+      tags:
+      - permission-sets
+      security:
+      - sessionAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/report-branding/:
     get:
       operationId: report_branding_retrieve
@@ -8303,6 +8413,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
+          description: ''
+  /api/v1/users/{id}/delete/:
+    post:
+      operationId: users_delete_create
+      description: 'USR-03: remove the account, or anonymise it when history (audit,
+        approvals) refers to it.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - users
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDeleted'
           description: ''
 components:
   schemas:
@@ -10617,6 +10751,23 @@ components:
       - role
       - updated_at
       - user
+    MembershipSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+      required:
+      - code
+      - id
+      - name
+      - role
     ModeEnum:
       enum:
       - move
@@ -12390,6 +12541,32 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedPermissionSet:
+      type: object
+      description: 'USR-03: a saved set of feature levels ({feature: view|act|approve};
+        missing features are View).'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 300
+        levels: {}
+        builtin:
+          type: boolean
+          readOnly: true
+        users:
+          type: integer
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedPortalSettings:
       type: object
       properties:
@@ -12728,6 +12905,22 @@ components:
           type: string
           writeOnly: true
           maxLength: 256
+        permission_set:
+          type: string
+          format: uuid
+          nullable: true
+        permission_overrides: {}
+        effective_levels:
+          type: object
+          additionalProperties:
+            type: string
+          nullable: true
+          readOnly: true
+        customers:
+          type: array
+          items:
+            $ref: '#/components/schemas/MembershipSummary'
+          readOnly: true
     PatchingOverview:
       type: object
       properties:
@@ -12789,6 +12982,38 @@ components:
       - kbs
       - oldest_release
       - site_name
+    PermissionSet:
+      type: object
+      description: 'USR-03: a saved set of feature levels ({feature: view|act|approve};
+        missing features are View).'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 300
+        levels: {}
+        builtin:
+          type: boolean
+          readOnly: true
+        users:
+          type: integer
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - builtin
+      - id
+      - name
+      - updated_at
+      - users
     PlacementAliasKindEnum:
       enum:
       - site
@@ -14254,13 +14479,39 @@ components:
           type: string
           writeOnly: true
           maxLength: 256
+        permission_set:
+          type: string
+          format: uuid
+          nullable: true
+        permission_overrides: {}
+        effective_levels:
+          type: object
+          additionalProperties:
+            type: string
+          nullable: true
+          readOnly: true
+        customers:
+          type: array
+          items:
+            $ref: '#/components/schemas/MembershipSummary'
+          readOnly: true
       required:
       - auth_source
+      - customers
       - date_joined
+      - effective_levels
       - email
       - id
       - last_login
       - oidc_linked
+    UserDeleted:
+      type: object
+      properties:
+        mode:
+          type: string
+          description: removed or anonymised
+      required:
+      - mode
     UserRef:
       type: object
       properties:

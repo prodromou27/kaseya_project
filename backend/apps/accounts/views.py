@@ -6,11 +6,15 @@ from typing import Any
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
+from django.db import IntegrityError, transaction
+from django.db.models import Prefetch, ProtectedError, RestrictedError
 from django.http import HttpResponseRedirect
 from django.middleware.csrf import get_token
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import mixins, serializers, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
@@ -20,14 +24,16 @@ from rest_framework.views import APIView
 
 from apps.audit.services import record_event
 from apps.core.errors import error_body
+from apps.customers.models import CustomerMembership
 
 from . import scope
 from .authentication import SessionAuthentication401
 from .middleware import AUTH_AT_SESSION_KEY
-from .models import Role, User
+from .models import PermissionSet, Role, User
 from .oidc import OIDCClient, OIDCError, provision_user
 from .permissions import IsSystemAdmin
-from .serializers import LoginSerializer, RoleSerializer, UserSerializer, me_payload
+from .roles import SUPER_ADMIN
+from .serializers import LoginSerializer, PermissionSetSerializer, RoleSerializer, UserSerializer, me_payload
 
 logger = logging.getLogger("portal.auth")
 
@@ -202,7 +208,13 @@ class UserViewSet(
 
     permission_classes = [IsSystemAdmin]
     serializer_class = UserSerializer
-    queryset = User.objects.select_related("global_role").all()
+    queryset = (
+        User.objects.filter(deleted_at__isnull=True)
+        .select_related("global_role", "permission_set")
+        .prefetch_related(
+            Prefetch("memberships", queryset=CustomerMembership.objects.select_related("customer", "role"))
+        )
+    )
     http_method_names = ["get", "post", "patch", "head", "options"]
 
     def get_queryset(self) -> Any:
@@ -248,3 +260,112 @@ class UserViewSet(
                 "global_role": user.global_role.key if user.global_role_id else None,
             },
         )
+
+    @extend_schema(
+        request=None,
+        responses={
+            200: inline_serializer("UserDeleted", {"mode": serializers.CharField(help_text="removed or anonymised")})
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="delete")
+    def delete_user(self, request: Request, pk: str | None = None) -> Response:
+        """USR-03: remove the account, or anonymise it when history (audit, approvals) refers to it."""
+        target: User = self.get_object()
+        if target.pk == request.user.pk:
+            raise ValidationError({"detail": "You cannot delete your own account."})
+        if is_last_active_super_admin(target):
+            raise ValidationError({"detail": "This is the last active super administrator; it cannot be deleted."})
+        target_id = str(target.pk)
+        mode = "removed"
+        try:
+            with transaction.atomic():
+                target.delete()
+        except (ProtectedError, RestrictedError, IntegrityError):
+            mode = "anonymised"
+            anonymise_user(target)
+        record_event(
+            action="user.deleted",
+            outcome="success",
+            actor=request.user,
+            target_type="user",
+            target_id=target_id,
+            request=request,
+            metadata={"mode": mode},
+        )
+        return Response({"mode": mode})
+
+
+def is_last_active_super_admin(user: User) -> bool:
+    if not user.is_super_admin:
+        return False
+    return not (
+        User.objects.filter(global_role__key=SUPER_ADMIN, is_active=True, deleted_at__isnull=True)
+        .exclude(pk=user.pk)
+        .exists()
+    )
+
+
+def anonymise_user(user: User) -> None:
+    """Strip personal data but keep the row so audit events and approvals keep their actor link."""
+    with transaction.atomic():
+        user.email = f"deleted-{user.pk}@deleted.invalid"
+        user.display_name = f"Deleted user #{str(user.pk)[:8]}"
+        user.is_active = False
+        user.set_unusable_password()
+        user.oidc_issuer = None
+        user.oidc_subject = None
+        user.auth_source = User.AuthSource.LOCAL
+        user.preferences = {}
+        user.permission_set = None
+        user.permission_overrides = {}
+        user.global_role = None
+        user.deleted_at = timezone.now()
+        user.save()
+        CustomerMembership.objects.filter(user=user, is_active=True).update(is_active=False, revoked_at=timezone.now())
+    scope.invalidate_cache(user)
+
+
+class PermissionSetViewSet(viewsets.ModelViewSet):
+    """USR-03: saved permission sets (super administrators). Built-in sets can be edited, not deleted."""
+
+    permission_classes = [IsSystemAdmin]
+    serializer_class = PermissionSetSerializer
+    queryset = PermissionSet.objects.all()
+    pagination_class = None
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def _audit(self, action_name: str, obj: PermissionSet, **extra: Any) -> None:
+        record_event(
+            action=f"permission_set.{action_name}",
+            outcome="success",
+            actor=self.request.user,
+            target_type="permission_set",
+            target_id=str(obj.pk),
+            request=self.request,
+            metadata={"name": obj.name, **extra},
+        )
+
+    def perform_create(self, serializer: PermissionSetSerializer) -> None:
+        obj = serializer.save(updated_by=self.request.user)
+        self._audit("created", obj, levels=obj.levels)
+
+    def perform_update(self, serializer: PermissionSetSerializer) -> None:
+        before = dict(serializer.instance.levels or {})
+        obj = serializer.save(updated_by=self.request.user)
+        after = obj.levels or {}
+        changed = sorted(k for k in set(before) | set(after) if before.get(k, "view") != after.get(k, "view"))
+        self._audit("updated", obj, changed_features=changed)
+
+    def perform_destroy(self, instance: PermissionSet) -> None:
+        if instance.builtin:
+            raise ValidationError({"detail": "Built-in permission sets cannot be deleted."})
+        in_use = instance.users.count()
+        if in_use:
+            raise ValidationError(
+                {
+                    "detail": f"{in_use} user{'s use' if in_use != 1 else ' uses'} this set; "
+                    "move them to another set first."
+                }
+            )
+        self._audit("deleted", instance)
+        instance.delete()

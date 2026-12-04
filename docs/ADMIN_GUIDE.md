@@ -331,3 +331,17 @@ Migration `accounts 0004_permission_sets` seeds the built-in sets and gives a se
 all carry one role (viewers also need the same export flag everywhere; a viewer who may export gets Read only plus
 Reports = Act). Everyone else stays on per-membership roles, so nobody's capabilities change. Rollback:
 `manage.py migrate accounts 0003` removes the sets and the two user columns; users go back to their membership roles.
+
+### Users & permissions API and deleting users (USR-03)
+
+Super administrators manage sets at `/api/v1/permission-sets/` (built-in sets can be edited, not deleted; a set
+in use cannot be deleted) and give a user a set and per-feature overrides with `PATCH /api/v1/users/{id}/`
+(`permission_set`, `permission_overrides`). Clearing the set puts the user back on their per-customer roles.
+
+`POST /api/v1/users/{id}/delete/` removes an account that nothing refers to. When history refers to it (audit
+events, approvals, memberships), the account is **anonymised** instead: email `deleted-<id>@deleted.invalid`,
+name `Deleted user #<id>`, no password, no SSO link, no role or set, memberships revoked; it disappears from the
+user list. Audit events keep the email that was recorded at the time (the audit trail is append-only). You cannot
+delete yourself or the last active super administrator. Every change is audited (`permission_set.*`,
+`user.updated`, `user.deleted`). Migration `accounts 0005_user_deleted_at` adds one nullable column; rollback
+`manage.py migrate accounts 0004`.
