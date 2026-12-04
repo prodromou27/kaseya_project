@@ -44,7 +44,7 @@ def recipients(
     from django.contrib.auth import get_user_model
     from django.db.models import Q
 
-    from apps.accounts.scope import capabilities_for_customer
+    from apps.accounts.scope import customer_capabilities_for_users
 
     User = get_user_model()
     if only is not None:
@@ -57,15 +57,13 @@ def recipients(
     skip = [getattr(u, "pk", u) for u in exclude or [] if u is not None]
     if skip:
         users = users.exclude(pk__in=skip)
-    prefs = {p.user_id: set(p.follows) for p in NotificationPreference.objects.filter(user__in=users)}
-    out = []
-    for user in users.select_related("global_role"):
-        if kind not in prefs.get(user.pk, DEFAULT_FOLLOWS):
-            continue
-        caps = capabilities_for_customer(user, customer.pk)
-        if Cap.CUSTOMER_READ in caps and cap in caps:
-            out.append(user)
-    return out
+    candidates = list(users.select_related("global_role", "permission_set"))
+    prefs = {
+        p.user_id: set(p.follows) for p in NotificationPreference.objects.filter(user__in=[u.pk for u in candidates])
+    }
+    followers = [u for u in candidates if kind in prefs.get(u.pk, DEFAULT_FOLLOWS)]
+    caps = customer_capabilities_for_users(followers, customer.pk)  # one query, not one per user
+    return [u for u in followers if Cap.CUSTOMER_READ in caps.get(u.pk, ()) and cap in caps.get(u.pk, ())]
 
 
 def send(kind: str, customer: Any, users: list[Any], title: str, body: str = "", link: str = "") -> int:

@@ -1,5 +1,9 @@
 # Changelog
 
+## NTF-05 - 2026-12-04 - Status updates scale with large tenants
+
+- Working out who receives a status update now takes a fixed number of database queries, however many users a customer has (it was one query per user). Who receives what is unchanged.
+
 ## NTF-04 - 2026-12-04 - Status updates: review fixes
 
 - *Move now* (and batches in move mode) no longer tell approvers that a move waits for approval.

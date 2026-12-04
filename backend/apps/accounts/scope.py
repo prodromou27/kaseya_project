@@ -65,6 +65,30 @@ def capabilities_for_customer(user: Any, customer_id: uuid.UUID) -> frozenset[st
     return frozenset(caps)
 
 
+def customer_capabilities_for_users(users: list[Any], customer_id: uuid.UUID) -> dict[Any, frozenset[str]]:
+    """``capabilities_for_customer`` for many users on one customer in a fixed number of queries (one for the
+    memberships). Same rules: active users, active memberships on a member-visible customer, plus global customer
+    capabilities. Pass users loaded with ``select_related("global_role", "permission_set")``."""
+    from apps.customers.models import Customer, CustomerMembership
+
+    ok = {u.pk: u for u in users if _user_ok(u)}
+    memberships = CustomerMembership.objects.filter(
+        customer_id=customer_id,
+        user_id__in=list(ok),
+        is_active=True,
+        customer__status__in=Customer.MEMBER_VISIBLE_STATUSES,
+    ).select_related("role")
+    out: dict[Any, frozenset[str]] = {}
+    for m in memberships:
+        m.user = ok[m.user_id]  # the caller's object: its permission set is already loaded
+        out[m.user_id] = frozenset(m.capabilities)
+    for pk, user in ok.items():
+        extra = {c for c in user.global_capabilities if c.startswith("customer.")}
+        if extra or pk in out:
+            out[pk] = frozenset(out.get(pk, frozenset()) | extra)
+    return out
+
+
 def has_customer_capability(user: Any, customer_id: uuid.UUID, capability: str) -> bool:
     return capability in capabilities_for_customer(user, customer_id)
 

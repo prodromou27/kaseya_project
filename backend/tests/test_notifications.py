@@ -266,3 +266,40 @@ def test_cf_approval_not_sent_to_job_creator(world, monkeypatch):
         metadata={"approval_required": True, "self_approved": False},
     )
     assert not titles(world.admin_a, "approval_waiting")
+
+
+# --- recipients in a fixed number of queries ------------------------------------------------------------------------
+
+
+def test_bulk_capabilities_match_single_user_check(world):
+    from django.contrib.auth import get_user_model
+
+    from apps.accounts.scope import capabilities_for_customer, customer_capabilities_for_users
+
+    users = list(get_user_model().objects.all())
+    for customer in (world.customer_a, world.customer_b):
+        bulk = customer_capabilities_for_users(users, customer.pk)
+        for u in users:
+            fresh = get_user_model().objects.get(pk=u.pk)
+            assert bulk.get(u.pk, frozenset()) == capabilities_for_customer(fresh, customer.pk), (u.email, customer)
+
+
+def test_recipients_query_count_does_not_grow_with_members(world):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from .factories import MembershipFactory, UserFactory, role
+
+    def count():
+        with CaptureQueriesContext(connection) as ctx:
+            notify.recipients(world.customer_a, "sync_failed")
+        return len(ctx.captured_queries)
+
+    before = count()
+    for i in range(15):
+        MembershipFactory(
+            customer=world.customer_a, user=UserFactory(email=f"extra{i}@example.test"), role=role("viewer")
+        )
+    after = count()
+    assert after == before, (before, after)
+    assert len(notify.recipients(world.customer_a, "sync_failed")) >= 15
