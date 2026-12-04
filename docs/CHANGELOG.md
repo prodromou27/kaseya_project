@@ -1,5 +1,10 @@
 # Changelog
 
+## RET-01 - 2026-12-04 - Stage 6 menu and old URLs
+
+- Menu: Devices gains **Issues**; Group moves lists **Group moves**, **Placement** and **Onboarding check**; **Rings** opens the ring tools with **Custom fields** as its second page; **Networks** opens `/networks`. Every menu URL from before this stage still opens a page under the right menu item.
+- Fixed: on a page below another menu page's path (for example Patching → Errors), the menu marked the parent page (Overview) as current instead of the page you are on.
+
 ## OPS-01 - 2026-12-04 - Group moves and Rings areas
 
 - Group moves, Placement and Onboarding check share one row of links: **By list**, **By name**, **By custom fields** (with the propose permission), **Onboarding destinations**, **Placement**, **History & jobs** and **Onboarding check**. The Group moves tabs became these links (`/group-moves?tab=list|prefix|placement|results`), so each can be bookmarked.

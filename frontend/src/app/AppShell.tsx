@@ -4,7 +4,7 @@ import { NavLink, Outlet, useLocation } from "react-router";
 import { LoadingState } from "../components/States";
 import { useMe } from "../lib/auth";
 import { Header } from "./Header";
-import { isHere, NAV_GROUPS, type NavItem } from "./nav";
+import { currentChild, isHere, NAV_GROUPS, type NavItem } from "./nav";
 import { SearchEverything } from "./SearchEverything";
 
 export { NAV_GROUPS, NAV_ITEMS } from "./nav";
@@ -30,7 +30,7 @@ function NavEntry({ item, railed, onNavigate, open, onToggle }: {
 }) {
   const { pathname, search } = useLocation();
   const kids = (item.children ?? []);
-  const currentKid = kids.find((c) => isHere(c, pathname, search));
+  const currentKid = currentChild(item, pathname, search);
   const active = !currentKid && isHere(item, pathname, search) || (railed && Boolean(currentKid));
   return (
     <li>

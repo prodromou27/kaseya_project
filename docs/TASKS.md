@@ -135,6 +135,7 @@ modules below are read-only toward VSA X, customer-scoped, audited where they ch
 fixture-verified only (no live VSA X validation).
 
 - [x] **OPS-01** `vsa_probe` read-only command: which VSA X sections return data (field names/counts only). Commit d8a955e.
+- [x] **RET-01** Stage 6 menu consolidation; every pre-stage menu URL lands on a page in the right area (oldUrls test); menu marks the exact page as current.
 - [x] **OPS-02** System status page/API for super admins (worker, queue lag, sync failures, stale data, exports, failed sign-ins); dashboard banner. Commit aa47613. *Open: external alert delivery and audit forwarding (needs a target).*
 - [x] **CMP-01** Compliance baselines (11 rule kinds, pass/fail/unknown with reasons, score, rule and group breakdowns, admin editor). Commit 459e7a9.
 - [x] **TPP-01** Third-party patch exposure: catalog version state x patch-policy rule coverage; never shown as deployed. Commit 11dd83d.

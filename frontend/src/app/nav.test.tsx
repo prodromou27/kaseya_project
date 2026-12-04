@@ -95,6 +95,16 @@ describe("main menu", () => {
     expect(current.map((a) => a.textContent)).toEqual(["Data & sync"]);
   });
 
+  it("marks the exact page, not its parent path, as current (RET-01)", async () => {
+    routes();
+    renderApp("/patching/errors");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    await waitFor(() => {
+      const current = within(nav).getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");
+      expect(current.map((a) => a.textContent)).toEqual(["Errors"]);
+    });
+  });
+
   it("the current page's item stays open even if it was closed before", async () => {
     window.localStorage.setItem("okp.navOpen", JSON.stringify({ Patching: false }));
     routes();

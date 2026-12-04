@@ -393,3 +393,13 @@ View of any feature grants `customer.read`. Users & permissions and customer del
 - Only one worker can run a delete job. A job that never started (10 minutes) or stopped making progress (1 hour)
   can be requested again from the same screen; it continues where it left off. Migration
   `customers 0003_deletion_updated_at` adds the progress timestamp (rollback: `manage.py migrate customers 0002`).
+
+## Stage 6 areas (DEV, SIT, NET, PLC, OPS, RET)
+
+No migrations. New read-only endpoints: `GET /customers/{id}/assets/issues/`, the `issue` device filter, health counts in
+`GET /customers/{id}/hierarchy/`, `ring` in `GET /assets/{id}/`, and `GET /customers/{id}/group-placement/compare/`
+(device filters, paginated; customer-read permission). New pages: `/devices/issues`, `/networks`, `/placement`, `/rings`.
+Old URLs keep working: `/groups?view=subnets` redirects to `/networks`, `/custom-fields` stays (menu: Rings → Custom
+fields), the Group moves tabs are `?tab=list|prefix|placement|results` links. Hierarchy *wrong placement* runs the
+placement plan for the customer when a placement rule is saved, so a large customer's hierarchy load includes that cost.
+Expected subnets are reviewed on Networks → Expected subnets by users with the networks permission.

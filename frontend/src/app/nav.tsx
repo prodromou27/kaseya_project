@@ -63,7 +63,8 @@ export const NAV_GROUPS: NavSection[] = [
       { to: "/lifecycle", label: "Lifecycle", icon: I.lifecycle },
     ] },
     { to: "/assets", label: "Devices", icon: I.devices, children: [
-      { to: "/assets", label: "All devices", icon: I.devices }, { to: "/device-health", label: "Device health", icon: I.health },
+      { to: "/assets", label: "All devices", icon: I.devices }, { to: "/devices/issues", label: "Issues", icon: I.bell },
+      { to: "/device-health", label: "Device health", icon: I.health },
       { to: "/servers", label: "Servers & owners", icon: I.server }, { to: "/device-scopes", label: "Device scopes", icon: I.devices },
       { to: "/notifications", label: "Notifications", icon: I.bell }, { to: "/changes", label: "Inventory changes", icon: I.changes },
       { to: "/cleanup", label: "Cleanup", icon: I.cleanup },
@@ -73,9 +74,12 @@ export const NAV_GROUPS: NavSection[] = [
   ] },
   { label: "Operations", items: [
     { to: "/group-moves", label: "Group moves", icon: I.move, children: [
-      { to: "/group-moves", label: "Group moves", icon: I.move }, { to: "/onboarding", label: "Onboarding check", icon: I.onboarding },
+      { to: "/group-moves", label: "Group moves", icon: I.move }, { to: "/placement", label: "Placement", icon: I.move },
+      { to: "/onboarding", label: "Onboarding check", icon: I.onboarding },
     ] },
-    { to: "/custom-fields", label: "Rings", icon: I.fields },
+    { to: "/rings", label: "Rings", icon: I.fields, children: [
+      { to: "/rings", label: "Ring assignments", icon: I.fields }, { to: "/custom-fields", label: "Custom fields", icon: I.fields },
+    ] },
     { to: "/networks", label: "Networks", icon: I.network },
     { to: "/automation", label: "Automation", icon: I.automation },
   ] },
@@ -104,6 +108,17 @@ function score(item: NavItem, pathname: string, params: URLSearchParams): number
 }
 
 export const isHere = (item: NavItem, pathname: string, search = "") => score(item, pathname, new URLSearchParams(search)) > 0;
+
+/** The child that best matches the location (an exact page beats a parent path), or undefined. */
+export function currentChild(item: NavItem, pathname: string, search = ""): NavItem | undefined {
+  const params = new URLSearchParams(search);
+  let best: { s: number; kid: NavItem } | undefined;
+  for (const kid of item.children ?? []) {
+    const s = score(kid, pathname, params);
+    if (s && (!best || s > best.s)) best = { s, kid };
+  }
+  return best?.kid;
+}
 
 export type Crumb = { section: string; item?: string; page?: string; itemTo?: string };
 

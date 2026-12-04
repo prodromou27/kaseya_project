@@ -801,3 +801,6 @@ propose moves), **Onboarding destinations** (the onboarding groups, whose pages 
 **Rings** puts devices in patch rings by setting the ring custom field in VSA X, with the same preview, confirmation
 and verification as other custom fields: **Rings by name**, **Device assignments**, **Import list** and **History**.
 Other custom fields stay on the **Custom fields** page.
+
+In the menu, **Rings** has two pages: **Ring assignments** (the ring tools) and **Custom fields** (every other
+editable custom field). Old bookmarks keep working; the old subnets view of Groups opens **Networks**.

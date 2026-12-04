@@ -28,7 +28,7 @@ test("a super admin enables PatchRing, an engineer prepares a pasted list and an
   await page.getByRole("row", { name: /fixture/i }).getByRole("button", { name: "Edit" }).first().click();
   await page.getByLabel("Allow confirmed custom field assignments for this integration").check();
   await page.getByRole("button", { name: "Save" }).click();
-  await openNav(page, "Rings");
+  await openNav(page, "Custom fields");
   await page.getByRole("tab", { name: "Field overview" }).click();
   await page.getByRole("button", { name: "Read fields from VSA X" }).click();
   const fields = page.getByRole("table", { name: "Custom fields in VSA X" });
