@@ -57,7 +57,7 @@ function View({ customer }: { customer: Customer }) {
       {(d) => (
         <div className="space-y-3">
           <p className="text-xs text-slate-500">{d.note} {d.rule ? `Custom fields: site ${d.rule.site_field}${d.rule.group_field ? `, group ${d.rule.group_field}` : ""}.` : "No placement rule is saved, so custom fields give no evidence."}</p>
-          {Object.keys(filters).length ? <p className="text-sm">Showing the devices matching the filters from the link. <Link className="text-sky-800 underline" to="/placement">Show all devices</Link></p> : null}
+          {Object.keys(filters).length ? <p className="text-sm">{filters.placement === "wrong" ? "Showing only the devices whose custom fields point to another group (the Wrong placement count). " : "Showing the devices matching the filters from the link. "}<Link className="text-sky-800 underline" to="/placement">Show all devices</Link></p> : null}
           <DataTable caption="Placement evidence" rows={d.results} total={d.count} page={page} onPageChange={setPage} getRowId={(r) => r.asset_id}
             emptyTitle="No current devices match."
             columns={[

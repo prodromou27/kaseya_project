@@ -39,7 +39,7 @@ function columns(staleDays: number): Column[] {
     { key: "agent_not_installed", label: "No agent", hint: "The VSA X agent is not installed", cell: count("agent_not_installed", "No agent", { issue: "no_agent" }) },
     { key: "wrong_placement", label: "Wrong placement", hint: "Devices whose custom fields point to another group (placement rule)", cell: (r, link) => r.counts.wrong_placement === null
       ? <span className="text-xs text-slate-500" title="No placement rule is saved (Group moves → By custom fields)">Not set up</span>
-      : <Num value={r.counts.wrong_placement} warn label={`${r.name} Wrong placement`} to={link({}, "/placement")} /> },
+      : <Num value={r.counts.wrong_placement} warn label={`${r.name} Wrong placement`} to={link({ placement: "wrong" }, "/placement")} /> },
   ];
 }
 

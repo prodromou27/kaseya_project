@@ -401,5 +401,5 @@ No migrations. New read-only endpoints: `GET /customers/{id}/assets/issues/`, th
 (device filters, paginated; customer-read permission). New pages: `/devices/issues`, `/networks`, `/placement`, `/rings`.
 Old URLs keep working: `/groups?view=subnets` redirects to `/networks`, `/custom-fields` stays (menu: Rings → Custom
 fields), the Group moves tabs are `?tab=list|prefix|placement|results` links. Hierarchy *wrong placement* runs the
-placement plan for the customer when a placement rule is saved, so a large customer's hierarchy load includes that cost.
+placement plan for the customer when a placement rule is saved; the result is cached for 5 minutes per customer (keyed on the current snapshot, rule, mappings and latest custom-field collection), so the first load after a change pays that cost.
 Expected subnets are reviewed on Networks → Expected subnets by users with the networks permission.

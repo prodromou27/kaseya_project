@@ -82,7 +82,11 @@ class PlacementViewSet(CustomerScopedMixin, viewsets.ViewSet):
         return Response(placement.plan(self.get_customer(), request.user))
 
     @extend_schema(
-        parameters=[OpenApiParameter("page", int), OpenApiParameter("page_size", int)],
+        parameters=[
+            OpenApiParameter("page", int),
+            OpenApiParameter("page_size", int),
+            OpenApiParameter("placement", str, description="'wrong': only devices the custom-field rule would move"),
+        ],
         responses={200: OpenApiTypes.OBJECT},
     )
     @action(detail=False, methods=["get"])
@@ -98,6 +102,13 @@ class PlacementViewSet(CustomerScopedMixin, viewsets.ViewSet):
         qs = narrow(customer, current_observations(customer.id), request.query_params).select_related(
             "generation", "asset"
         )
+        if wanted := request.query_params.get("placement", ""):
+            if wanted != "wrong":
+                raise ValidationError({"placement": "Only 'wrong' (custom fields point to another group)."})
+            moving = placement_compare.moving_assets(customer)
+            if moving is None:
+                raise ValidationError({"placement": "No placement rule is saved."})
+            qs = qs.filter(asset_id__in=moving)
         paginator = api_settings.DEFAULT_PAGINATION_CLASS()
         page = paginator.paginate_queryset(qs.order_by("hostname", "asset_id"), request, view=self)
         response = paginator.get_paginated_response(placement_compare.compare(customer, list(page or [])))

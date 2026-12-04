@@ -72,7 +72,7 @@ function GroupPatchStatus({ customer, groupId, instance }: { customer: Customer;
       <p>
         <span className="text-lg font-semibold">{o.kpis.compliance_pct === null ? "Not reported" : `${o.kpis.compliance_pct}%`}</span>{" "}
         <span className="text-slate-600">compliant (target {o.kpis.target_pct}%) · {o.kpis.up_to_date} up to date · {o.kpis.pending} pending ·{" "}
-          <Link className="text-sky-800 underline" to={`/assets?${new URLSearchParams({ ...params, patch_failure: "any" })}`}>{o.kpis.failed} failed</Link> · {o.kpis.not_reporting} not reporting</span>
+          {o.kpis.failed} failed in the last 7 days · {o.kpis.not_reporting} not reporting</span>
       </p>
       {o.ring_field ? <DataTable caption={`By ring (${o.ring_field})`} rows={o.breakdown.ring} getRowId={(r) => r.key || "none"}
         emptyTitle="No ring values reported for this group's devices."

@@ -67,21 +67,19 @@ def _group_counts(customer_id: Any, gen_ids: list[Any], stale_days: int) -> dict
 
 
 def _wrong_placement(customer_id: Any) -> Counter[tuple[Any, str]] | None:
-    """Devices the placement plan would move, per (generation, current group); ``None`` without a saved rule."""
+    """Devices the placement plan would move, per (generation, current group); ``None`` without a saved rule.
+    The plan itself is cached (``placement_compare.moving_assets``), so changing stale days does not re-run it."""
     from apps.customers.models import Customer
 
-    from . import placement
-    from .models import PlacementRule
+    from .placement_compare import moving_assets
     from .queries import current_observations
 
-    if not PlacementRule.objects.filter(customer_id=customer_id).exists():
+    moving = moving_assets(Customer.objects.get(pk=customer_id))
+    if moving is None:
         return None
-    rows = placement.plan(Customer.objects.get(pk=customer_id), suggestions=False)["rows"]
-    moving = {r["asset_id"] for r in rows if r["status"] == placement.MOVE}
-    out: Counter[tuple[Any, str]] = Counter(
+    return Counter(
         current_observations(customer_id).filter(asset_id__in=moving).values_list("generation_id", "group_external_id")
     )
-    return out
 
 
 def hierarchy(customer_id: Any, stale_days: int = 7) -> dict[str, Any]:

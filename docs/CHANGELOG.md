@@ -1,5 +1,12 @@
 # Changelog
 
+## STG6-FIX - 2026-12-04 - Stage 6 review fixes
+
+- Sites & groups *Wrong placement* now opens Placement with only the devices it counted (`placement=wrong` filter on `GET /customers/{id}/group-placement/compare/`; 400 without a placement rule).
+- The placement plan behind *Wrong placement* is cached for a few minutes per customer (keyed on the current snapshot, the rule, the mappings and the latest custom-field collection), so changing the offline days or reloading Sites & groups no longer re-runs it.
+- Placement's ring hint no longer depends on which devices are on the page.
+- A group's patch status says "N failed in the last 7 days" without linking to the any-time failure list it did not match.
+
 ## RET-01 - 2026-12-04 - Stage 6 menu and old URLs
 
 - Menu: Devices gains **Issues**; Group moves lists **Group moves**, **Placement** and **Onboarding check**; **Rings** opens the ring tools with **Custom fields** as its second page; **Networks** opens `/networks`. Every menu URL from before this stage still opens a page under the right menu item.

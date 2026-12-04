@@ -8,6 +8,7 @@ points to the same group; conflicting evidence is shown and never auto-picked. E
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 from collections import Counter, defaultdict
 from typing import Any
@@ -17,6 +18,40 @@ from .models import AssetObservation, ExpectedSubnet, GroupNode, IpAddressObserv
 from .network import is_review_relevant
 
 KINDS = ("subnet", "custom_field", "name")
+MOVING_CACHE_SECONDS = 300
+
+
+def moving_assets(customer: Any) -> set[str] | None:
+    """Asset IDs the custom-field placement plan would move (``None`` without a saved rule).
+
+    The plan reads every current device, so the result is cached per customer for a few minutes and keyed on what it
+    depends on: current generations, the rule, the mappings (aliases) and the latest custom-field collection."""
+    from django.core.cache import cache
+    from django.db.models import Count, Max
+
+    from . import placement
+    from .models import DeviceDetailFetch, PlacementAlias
+    from .queries import current_generations
+
+    rule = PlacementRule.objects.filter(customer=customer).first()
+    if rule is None:
+        return None
+    gens = sorted(str(g) for g in current_generations(customer.id).values_list("id", flat=True))
+    aliases = sorted(
+        (str(a), t) for a, t in PlacementAlias.objects.filter(customer=customer).values_list("id", "target_external_id")
+    )
+    fields = DeviceDetailFetch.objects.filter(customer=customer, kind="custom_fields").aggregate(
+        n=Count("id"), last=Max("collected_at")
+    )
+    parts = (str(customer.id), gens, rule.site_field, rule.group_field, str(rule.updated_at), aliases, fields)
+    key = "okp:placement-moving:" + hashlib.sha256(repr(parts).encode()).hexdigest()
+    cached = cache.get(key)
+    if cached is not None:
+        return set(cached)
+    rows = placement.plan(customer, suggestions=False)["rows"]
+    moving = sorted(r["asset_id"] for r in rows if r["status"] == placement.MOVE)
+    cache.set(key, moving, MOVING_CACHE_SECONDS)
+    return set(moving)
 
 
 def _ref(external_id: str, name: str) -> dict[str, str]:
@@ -214,6 +249,7 @@ def compare(customer: Any, observations: list[AssetObservation]) -> list[dict[st
     ring_field = PortalSettings.load().ring_field_name
     rings = _ring_values(customer.id, ring_field) if ring_field else {}
     contexts: dict[tuple[Any, str, str], SuggestionContext] = {}
+    wanted_rings: list[tuple[dict[str, str], Any, dict[str, str]]] = []
     out = []
     for o in observations:
         key = (o.generation_id, o.organization_external_id, o.group_external_id)
@@ -243,15 +279,7 @@ def compare(customer: Any, observations: list[AssetObservation]) -> list[dict[st
         if ring_field:
             ring = {"field": ring_field, "current": rings.get(str(o.asset_id), ""), "suggested": "", "reason": ""}
             if status == "move" and suggested:
-                values = Counter(
-                    rings.get(str(a), "") for a, _ in members.get((o.generation_id, suggested["external_id"]), [])
-                )
-                total = sum(values.values())
-                if total:
-                    value, n = values.most_common(1)[0]
-                    if value and n * 2 > total:
-                        ring["suggested"] = value
-                        ring["reason"] = f"{n} of {total} devices in {suggested['name']} are in {value}."
+                wanted_rings.append((ring, o.generation_id, suggested))
         out.append(
             {
                 "asset_id": str(o.asset_id),
@@ -265,7 +293,29 @@ def compare(customer: Any, observations: list[AssetObservation]) -> list[dict[st
                 "ring": ring,
             }
         )
+    _suggest_rings(customer.id, wanted_rings, rings)
     return out
+
+
+def _suggest_rings(customer_id: Any, wanted: list[tuple[dict[str, str], Any, dict[str, str]]], rings: dict) -> None:
+    """The ring most (> half) devices of each suggested group use, whatever page those devices are on."""
+    if not wanted:
+        return
+    members: dict[tuple[Any, str], list[str]] = defaultdict(list)
+    for gen, group, asset_id in AssetObservation.objects.filter(
+        customer_id=customer_id,
+        generation_id__in={g for _, g, _ in wanted},
+        group_external_id__in={s["external_id"] for _, _, s in wanted},
+    ).values_list("generation_id", "group_external_id", "asset_id"):
+        members[(gen, group)].append(str(asset_id))
+    for ring, gen, suggested in wanted:
+        values = Counter(rings.get(a, "") for a in members[(gen, suggested["external_id"])])
+        total = sum(values.values())
+        if total:
+            value, n = values.most_common(1)[0]
+            if value and n * 2 > total:
+                ring["suggested"] = value
+                ring["reason"] = f"{n} of {total} devices in {suggested['name']} are in {value}."
 
 
 __all__ = ["KINDS", "NOTE", "compare"]

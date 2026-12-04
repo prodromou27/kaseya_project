@@ -3587,6 +3587,11 @@ paths:
         name: page_size
         schema:
           type: integer
+      - in: query
+        name: placement
+        schema:
+          type: string
+        description: '''wrong'': only devices the custom-field rule would move'
       tags:
       - customers
       security:

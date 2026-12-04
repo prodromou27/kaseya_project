@@ -61,7 +61,7 @@ describe("sites & groups area (SIT-02)", () => {
     expect(within(t).getByRole("link", { name: "Workstations Failed: 1, open devices" })).toHaveAttribute("href", `/assets?${q}&patch_failure=any`);
     expect(within(t).getByRole("link", { name: "Workstations Low disk: 3, open devices" })).toHaveAttribute("href", `/assets?${q}&issue=low_disk`);
     expect(within(t).getByRole("link", { name: "Workstations Offline: 2, open devices" })).toHaveAttribute("href", `/assets?${q}&offline=true&offline_days=7`);
-    expect(within(t).getByRole("link", { name: "Workstations Wrong placement: 2, open devices" })).toHaveAttribute("href", `/placement?${q}`);
+    expect(within(t).getByRole("link", { name: "Workstations Wrong placement: 2, open devices" })).toHaveAttribute("href", `/placement?${q}&placement=wrong`);
     expect(screen.getByRole("tab", { name: "Hierarchy" })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("tab", { name: "Subnets" })).not.toBeInTheDocument();
   });
@@ -85,6 +85,9 @@ describe("sites & groups area (SIT-02)", () => {
     expect(within(status).getByRole("row", { name: /Ring 1/ })).toHaveTextContent("66.7%");
     expect(calls.some((c) => c.url.startsWith(`${base}/patching-overview/?`) && c.url.includes("group_id=20011") && c.url.includes("instance=i1"))).toBe(true);
     expect(screen.getByText("Onboarding group")).toBeInTheDocument();
+    // The overview's "failed" is failures in the last 7 days: not linked to the any-time patch_failure device list.
+    expect(within(status).getByText(/1 failed in the last 7 days/)).toBeInTheDocument();
+    expect(within(status).queryByRole("link", { name: /failed/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open devices" })).toHaveAttribute("href", "/assets?group_id=20011&instance=i1");
   });
 });

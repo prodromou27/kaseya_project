@@ -29,13 +29,14 @@ function routes(capabilities = ["customer.read", "customer.group_move.propose"])
 describe("placement evidence (PLC-01)", () => {
   it("shows each device's evidence, the suggestion and its reason, and passes the device filters", async () => {
     const { calls } = routes();
-    renderApp("/placement?group_id=51");
+    renderApp("/placement?group_id=51&placement=wrong");
     const table = await screen.findByRole("table", { name: "Placement evidence" });
     const pc5 = within(table).getByRole("row", { name: /BRPC5/ });
     expect(pc5).toHaveTextContent("10.0.2.0/24");
     expect(pc5).toHaveTextContent("Move to Branch");
     expect(pc5).toHaveTextContent("Ring 1");
-    expect(calls.some((c) => c.url.startsWith(`${base}/group-placement/compare/?`) && c.url.includes("group_id=51"))).toBe(true);
+    expect(calls.some((c) => c.url.startsWith(`${base}/group-placement/compare/?`) && c.url.includes("group_id=51") && c.url.includes("placement=wrong"))).toBe(true);
+    expect(screen.getByText(/whose custom fields point to another group/)).toBeInTheDocument();
   });
 
   it("shows conflicting evidence without picking a group", async () => {
