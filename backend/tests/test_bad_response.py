@@ -49,7 +49,7 @@ def test_core_call_with_non_json_fails_and_names_the_endpoint(world, env, caplog
         r = run(env["ma"], world.engineer_a, t)
     assert (r.state, r.error_code) == ("failed", "bad_response")
     event = AuditEvent.objects.get(action="sync.failed", target_id=str(r.id))
-    assert event.metadata == {"error_code": "bad_response", "endpoint": "/api/v3/groups"}
+    assert event.metadata == {"error_code": "bad_response", "endpoint": "/api/v3/groups", "mapping": str(r.mapping_id)}
     record = next(x for x in caplog.records if x.getMessage() == "vendor_bad_response")
     assert (record.endpoint, record.status, record.content_type) == ("/api/v3/groups", 200, "text/html")
 

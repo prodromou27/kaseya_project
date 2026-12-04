@@ -675,6 +675,7 @@ def _finalize(run: SyncRun, generation: DatasetGeneration) -> None:
         target_type="sync_run",
         target_id=str(run.id),
         metadata={
+            "mapping": str(run.mapping_id),
             "generation": str(generation.id),
             "assets": generation.row_count,
             "quarantined": run.quarantined_count,
@@ -767,6 +768,6 @@ def _fail(
         customer=run.customer,
         target_type="sync_run",
         target_id=str(run.id),
-        metadata={"error_code": code, **(details or {})},
+        metadata={"error_code": code, "mapping": str(run.mapping_id), **(details or {})},
     )
     return run

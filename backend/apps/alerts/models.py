@@ -65,6 +65,8 @@ class IssueState(models.Model):
     key = models.CharField(max_length=64)
     since = models.DateTimeField()
     devices = models.PositiveIntegerField(default=0)
+    # NTF-01: when followers were told about it (None = not yet), so a dashboard view cannot swallow the update.
+    notified_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -114,8 +116,12 @@ class SyncFailureLatch(models.Model):
     """NTF-01: a failed-sync update was sent for this customer; cleared by the next successful sync, so a sync that
     keeps failing is announced once."""
 
-    customer = models.OneToOneField("customers.Customer", on_delete=models.CASCADE, related_name="+")
+    customer = models.ForeignKey("customers.Customer", on_delete=models.CASCADE, related_name="+")
+    source = models.CharField(max_length=64, blank=True, help_text="Source mapping ID: each VSA X source on its own.")
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["customer", "source"], name="alerts_sync_latch_unique")]
 
     def __str__(self) -> str:
         return f"sync failure notified: {self.customer_id}"

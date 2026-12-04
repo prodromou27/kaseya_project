@@ -436,7 +436,8 @@ Escape or a click elsewhere closes it.
 - **Updates**: everything you were told about, newest first, with *Unread only* and *Mark all as read*.
 - **What I follow**, for every customer you can see:
   - *New alerts*: a dashboard alert appears for a customer (for example low disk space), after a sync;
-  - *Finished syncs* and *Failed syncs* (a failed or paused sync is announced once, until a sync succeeds again);
+  - *Finished syncs* and *Failed syncs* (a failing source is announced once, until it succeeds again; a sync paused
+    by a rate limit resumes by itself and is not announced);
   - *My finished jobs*: a report, group move, custom field change or onboarding check you started;
   - *Approvals waiting*: a group move or custom field change waits for you (only if you may approve, and never for
     your own request);

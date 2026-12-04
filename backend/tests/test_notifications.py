@@ -199,3 +199,70 @@ def test_preferences_api(world):
     from rest_framework.test import APIClient
 
     assert APIClient().get(PREFS).status_code in (401, 403)
+
+
+# --- final review fixes ---------------------------------------------------------------------------------------------
+
+
+def test_direct_move_is_not_an_approval(world):
+    record_event(
+        action="group_move.proposed",
+        outcome="success",
+        actor=world.engineer_a,
+        customer=world.customer_a,
+        target_type="group_move_request",
+        target_id="p1",
+        metadata={"direct": True},
+    )
+    assert not titles(world.admin_a, "approval_waiting")
+
+
+def test_failure_latch_is_per_source(world):
+    follow(world.viewer_a, "sync_failed")
+
+    def ev(action, mapping):
+        record_event(
+            action=action,
+            outcome="failure",
+            customer=world.customer_a,
+            target_type="sync_run",
+            target_id="r",
+            metadata={"mapping": mapping},
+        )
+
+    ev("sync.failed", "m1")
+    ev("sync.completed", "m2")  # another source of the same customer succeeds
+    ev("sync.failed", "m1")
+    assert len(titles(world.viewer_a, "sync_failed")) == 1
+    ev("sync.failed", "m2")  # a different source failing is news
+    assert len(titles(world.viewer_a, "sync_failed")) == 2
+
+
+def test_pause_is_not_announced(world):
+    follow(world.viewer_a, "sync_failed")
+    sync_event(world, "sync.paused")
+    assert not titles(world.viewer_a)
+
+
+def test_new_issue_announced_even_after_dashboard_view(world, monkeypatch):
+    from apps.alerts import issues
+
+    follow(world.viewer_a, "new_issues")
+    monkeypatch.setattr(issues, "cached_counts", lambda customer: {"low_disk": 3})
+    issues.compute(world.customer_a, world.viewer_a)  # someone opens the dashboard first
+    assert notify.new_issues(world.customer_a) == 1
+    assert notify.new_issues(world.customer_a) == 0
+
+
+def test_cf_approval_not_sent_to_job_creator(world, monkeypatch):
+    monkeypatch.setattr(notify, "_job_creator", lambda target_id: world.admin_a.pk)
+    record_event(
+        action="custom_field.confirmed",
+        outcome="success",
+        actor=world.engineer_a,
+        customer=world.customer_a,
+        target_type="custom_field_job",
+        target_id="j1",
+        metadata={"approval_required": True, "self_approved": False},
+    )
+    assert not titles(world.admin_a, "approval_waiting")

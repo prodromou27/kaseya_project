@@ -1,5 +1,12 @@
 # Changelog
 
+## NTF-04 - 2026-12-04 - Status updates: review fixes
+
+- *Move now* (and batches in move mode) no longer tell approvers that a move waits for approval.
+- A failing VSA X source is announced once even when another source of the same customer succeeds; a paused sync (rate limit) is not announced as failed.
+- A new dashboard alert is announced even if someone opened the dashboard right after the sync. Existing alerts are not announced when this release is installed.
+- A custom field change is never sent for approval to the person who created it.
+
 ## NTF-03 - 2026-12-04 - Status updates bell and follow settings
 
 - The **bell** opens a panel with the latest updates (open one, mark all as read, see all, what I follow).

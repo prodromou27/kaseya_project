@@ -33,7 +33,12 @@ def follows(user: Any) -> set[str]:
 
 
 def recipients(
-    customer: Any, kind: str, *, cap: str = Cap.CUSTOMER_READ, only: list[Any] | None = None, exclude: Any = None
+    customer: Any,
+    kind: str,
+    *,
+    cap: str = Cap.CUSTOMER_READ,
+    only: list[Any] | None = None,
+    exclude: list[Any] | None = None,
 ) -> list[Any]:
     """Users who follow ``kind`` and hold ``cap`` (and read access) on the customer."""
     from django.contrib.auth import get_user_model
@@ -49,8 +54,9 @@ def recipients(
             Q(memberships__customer=customer, memberships__is_active=True) | Q(global_role__isnull=False),
             is_active=True,
         ).distinct()
-    if exclude is not None:
-        users = users.exclude(pk=getattr(exclude, "pk", exclude))
+    skip = [getattr(u, "pk", u) for u in exclude or [] if u is not None]
+    if skip:
+        users = users.exclude(pk__in=skip)
     prefs = {p.user_id: set(p.follows) for p in NotificationPreference.objects.filter(user__in=users)}
     out = []
     for user in users.select_related("global_role"):
@@ -77,7 +83,6 @@ _ACTIONS = frozenset(
     {
         "sync.completed",
         "sync.failed",
-        "sync.paused",
         "report.generated",
         "custom_field.execution_finished",
         "onboarding.run_completed",
@@ -96,6 +101,13 @@ def _uuid(value: Any) -> Any:
         return None
 
 
+def _job_creator(target_id: Any) -> Any:
+    from apps.customfields.models import AssignmentJob
+
+    job_id = _uuid(target_id)
+    return AssignmentJob.objects.filter(pk=job_id).values_list("created_by_id", flat=True).first() if job_id else None
+
+
 def on_event(event: Any) -> int:
     """Turn one audit event into status updates (0 when it is not one)."""
     action = event.action
@@ -107,13 +119,14 @@ def on_event(event: Any) -> int:
     customer = event.customer
     code = customer.code
     meta = event.metadata or {}
+    source = str(meta.get("mapping") or "")  # one customer can have several VSA X sources
     if action == "sync.completed":
-        SyncFailureLatch.objects.filter(customer=customer).delete()
+        SyncFailureLatch.objects.filter(customer=customer, source=source).delete()
         return send(
             "sync_completed", customer, recipients(customer, "sync_completed"), f"Sync finished for {code}", link="/"
         )
-    if action in ("sync.failed", "sync.paused"):
-        _latch, created = SyncFailureLatch.objects.get_or_create(customer=customer)
+    if action == "sync.failed":  # a pause (rate limit) resumes by itself and is not announced
+        _latch, created = SyncFailureLatch.objects.get_or_create(customer=customer, source=source)
         if not created:
             return 0
         return send(
@@ -127,12 +140,7 @@ def on_event(event: Any) -> int:
     if action == "report.generated":
         return _report_generated(event, customer)
     if action == "custom_field.execution_finished":
-        from apps.customfields.models import AssignmentJob
-
-        job_id = _uuid(event.target_id)
-        creator = (
-            AssignmentJob.objects.filter(pk=job_id).values_list("created_by_id", flat=True).first() if job_id else None
-        )
+        creator = _job_creator(event.target_id)
         if creator is None:
             return 0
         failed = meta.get("state") != "completed"
@@ -155,12 +163,16 @@ def on_event(event: Any) -> int:
             link=f"/onboarding/{event.target_id}",
         )
     if action == "group_move.proposed":
-        users = recipients(customer, "approval_waiting", cap=Cap.CUSTOMER_APPROVE_MOVE, exclude=event.actor_id)
+        if meta.get("direct"):  # "Move now": approved and sent in the same step, nothing waits
+            return 0
+        users = recipients(customer, "approval_waiting", cap=Cap.CUSTOMER_APPROVE_MOVE, exclude=[event.actor_id])
         return send(
             "approval_waiting", customer, users, f"A group move waits for approval ({code})", link="/group-moves"
         )
     if action == "custom_field.confirmed" and meta.get("approval_required") and not meta.get("self_approved"):
-        users = recipients(customer, "approval_waiting", cap=Cap.CUSTOMER_CF_APPROVE, exclude=event.actor_id)
+        # Neither the person who confirmed nor the job's creator may approve it.
+        exclude = [event.actor_id, _job_creator(event.target_id)]
+        users = recipients(customer, "approval_waiting", cap=Cap.CUSTOMER_CF_APPROVE, exclude=exclude)
         return send(
             "approval_waiting",
             customer,
@@ -201,22 +213,29 @@ def _report_generated(event: Any, customer: Any) -> int:
 
 
 def new_issues(customer: Any) -> int:
-    """After a sync: one update per dashboard alert that appeared, for followers who can read the customer."""
-    from .issues import DEFINITIONS, sync_states
+    """After a sync: one update per dashboard alert not announced yet, for followers who can read the customer."""
+    from django.db import transaction
+    from django.utils import timezone
 
-    counts, _states, new = sync_states(customer)
-    users = recipients(customer, "new_issues") if new else []
-    sent = 0
-    for key in new:
-        if key in DEFINITIONS:
-            _cat, title, link, _action = DEFINITIONS[key]
-            n = counts[key]
-            sent += 1
+    from .issues import DEFINITIONS, sync_states
+    from .models import IssueState
+
+    counts, _states, _new = sync_states(customer)
+    with transaction.atomic():
+        fresh = list(
+            IssueState.objects.select_for_update()
+            .filter(customer=customer, notified_at__isnull=True, key__in=[k for k in counts if k in DEFINITIONS])
+            .order_by("key")
+        )
+        if not fresh:
+            return 0
+        IssueState.objects.filter(pk__in=[s.pk for s in fresh]).update(notified_at=timezone.now())
+        users = recipients(customer, "new_issues")
+        for state in fresh:
+            _cat, title, link, _action = DEFINITIONS[state.key]
+            n = counts[state.key]
+            plural = "s" if n != 1 else ""
             send(
-                "new_issues",
-                customer,
-                users,
-                f"New alert for {customer.code}: {title} ({n} device{'s' if n != 1 else ''})",
-                link=link,
+                "new_issues", customer, users, f"New alert for {customer.code}: {title} ({n} device{plural})", link=link
             )
-    return sent
+    return len(fresh)

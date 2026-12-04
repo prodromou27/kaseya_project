@@ -438,7 +438,11 @@ Expected subnets are reviewed on Networks → Expected subnets by users with the
   `group_move.proposed`, `group_move.execute_*`, `onboarding.run_completed`) and from dashboard alerts that appear after
   a sync. Only users with read access to the customer receive them; approvals only users who may approve, never the
   requester. A failure while creating updates is logged (`notification_failed`) and never stops the audited action.
-  Saving preferences is audited (`notification.preferences_saved`). Rollback: `manage.py migrate alerts 0003`.
+  Saving preferences is audited (`notification.preferences_saved`). Migration `alerts 0005_notification_review_fixes`
+  keys the failed-sync latch per source mapping (a customer with several VSA X sources is told about each failing
+  source once) and adds `IssueState.notified_at` (existing alerts are marked as already announced, so the release does
+  not announce them all). A paused sync (rate limit, resumes by itself) is not announced; *Move now* does not ask
+  anyone to approve. Rollback: `manage.py migrate alerts 0003`.
 - **Email digest (NTF-02):** Celery beat task `send-notification-digests` (hourly, queue `maintenance`) emails each
   user who chose the digest at most once a day: their unread updates not emailed before, for customers they can still
   read, as titles and links (never report data). Needs SMTP (Settings → Email); while it is off nothing is sent or

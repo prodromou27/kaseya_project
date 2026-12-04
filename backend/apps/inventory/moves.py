@@ -44,7 +44,9 @@ def options(customer_id: Any, asset_id: Any) -> tuple[Any, Any]:
 
 
 @transaction.atomic
-def propose(customer: Any, user: Any, asset_id: Any, target_id: Any, reason: str, request: Any) -> GroupMoveRequest:
+def propose(
+    customer: Any, user: Any, asset_id: Any, target_id: Any, reason: str, request: Any, *, direct: bool = False
+) -> GroupMoveRequest:
     # Serialize concurrent proposals for this customer's device; a client cannot lock another customer's asset.
     if not Asset.objects.select_for_update().filter(customer=customer, pk=asset_id).exists():
         raise NotFound()
@@ -79,7 +81,12 @@ def propose(customer: Any, user: Any, asset_id: Any, target_id: Any, reason: str
         target_type="group_move_request",
         target_id=str(proposal.id),
         request=request,
-        metadata={"asset_id": str(asset_id), "target_group_id": target.external_id, "execution_enabled": False},
+        metadata={
+            "asset_id": str(asset_id),
+            "target_group_id": target.external_id,
+            "execution_enabled": False,
+            "direct": direct,  # NTF-01: a direct move is approved in the same step; nobody is asked to approve
+        },
     )
     return proposal
 
@@ -167,7 +174,7 @@ def move_now(customer: Any, user: Any, asset_id: Any, target_id: Any, reason: st
     )
     for stale in open_ones.filter(state="pending", expires_at__gt=now).exclude(pk=getattr(reusable, "pk", None)):
         review(customer, user, stale.id, "rejected", "Superseded by a direct move by an administrator.", request)
-    proposal = reusable or propose(customer, user, asset_id, target_id, reason, request)
+    proposal = reusable or propose(customer, user, asset_id, target_id, reason, request, direct=True)
     if proposal.state == "pending":
         proposal = review(customer, user, proposal.id, "approved", reason, request)
     elif (
