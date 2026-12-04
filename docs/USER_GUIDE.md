@@ -102,7 +102,8 @@ Administrators change the patch compliance target and the onboarding days under 
 - A **Saved report** widget shows the report's chart (with *Show as table*) or its first 10 rows. A shared dashboard
   can only show shared reports; share the report under Reports → Saved reports first.
 - **Dashboard filters** (site, group, time range) apply to report widgets only; the key figures, alerts and other
-  Operations widgets always show the whole customer. When a report has no devices or no dates, the widget says that
+  Operations widgets always show the whole customer. They narrow a report further and never widen it: a report saved
+  for one site shows nothing on a dashboard filtered to another, and the shorter time range wins. When a report has no devices or no dates, the widget says that
   the filter was not applied. Filter changes are saved with the dashboard when you save it in edit mode.
 - **Pin for everyone** / **Unpin** (needs *Dashboards* at *Approve*) puts a shared dashboard at the top of everyone's
   list. Making a pinned dashboard private unpins it.

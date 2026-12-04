@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+from datetime import UTC
 
 import pytest
 
@@ -106,3 +107,18 @@ def test_preview_scoped(world, synced):  # noqa: F811
     assert preview(world, {"source": "devices"}, user=world.engineer_b).status_code == 404
     rows = preview(world, {"source": "devices", "device_filters": {"group_id": "99"}}).json()
     assert rows["count"] == 0  # customer B's group id never matches A's devices
+
+
+def test_line_keeps_newest_days():
+    """Final review: a line chart past MAX_GROUPS days keeps the newest days and never adds an "Other" point."""
+    from datetime import datetime, timedelta
+
+    from apps.reporting import custom
+
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    rows = [{"occurred_at": start + timedelta(days=i)} for i in range(custom.MAX_GROUPS + 20)]
+    groups, truncated = custom.grouped({"source": "patch_errors", "group_by": "occurred_at", "chart": "line"}, rows)
+    values = [g["value"] for g in groups]
+    assert truncated and "Other" not in values and len(values) == custom.MAX_GROUPS
+    assert values[-1] == (start + timedelta(days=custom.MAX_GROUPS + 19)).date().isoformat()
+    assert values == sorted(values)

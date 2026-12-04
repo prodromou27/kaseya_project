@@ -581,7 +581,8 @@ class CustomerReportDefinitionViewSet(_OwnedCustomerViewSet):
         """Widget data of a saved custom report: the first rows, the total and the groups (nothing stored).
 
         Dashboard filters in the query string (device filters, ``days``) narrow it further where the data set has
-        devices or a date; ``filters_applied`` says which ones were used."""
+        devices or a date: they apply after the report's own filters, and the shorter time range wins.
+        ``filters_applied`` says which ones were used."""
         from apps.inventory.population import device_params
 
         from . import custom
@@ -593,20 +594,22 @@ class CustomerReportDefinitionViewSet(_OwnedCustomerViewSet):
         source = custom.SOURCES[spec["source"]]
         extra = device_params(request.query_params)
         applied = {"devices": bool(extra) and source.device_based, "days": False}
-        if applied["devices"]:
-            spec["device_filters"] = {**(spec.get("device_filters") or {}), **extra}
         days = request.query_params.get("days", "")
         if days and source.time_field:
             if not days.isdigit():
                 raise ValidationError({"days": "Use a number of days from 1 to 365."})
-            spec["days"] = int(days)
+            # The shorter range wins: the dashboard narrows a saved report, it never widens it.
+            spec["days"] = min(int(days), spec.get("days") or int(days))
             applied["days"] = True
         serializer = CustomReportFilters(data=spec)
         serializer.is_valid(raise_exception=True)
         spec = serializer.validated_data
         serializer.validate_for_customer(customer, spec)
+        narrow = extra if applied["devices"] else None
+        if narrow:
+            serializer.validate_for_customer(customer, {"device_filters": narrow})
         pins = _pin_generations(customer, None)
-        payload = custom.preview_payload(customer, spec, pins, self.WIDGET_ROWS)
+        payload = custom.preview_payload(customer, spec, pins, self.WIDGET_ROWS, narrow)
         return Response(
             {
                 **payload,

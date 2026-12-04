@@ -5,6 +5,7 @@
 - **Dashboards → Custom dashboards**: pinned, own and shared dashboards; **New dashboard** starts from the Operations widgets or empty.
 - A dashboard shows its widgets in a grid (a third, half or full width). Its owner edits the name, who can see it, and the widgets (add from the catalogue, resize, move, remove). Saved custom reports can be widgets, with their chart and a table view.
 - Dashboard filters (site, group, time range) narrow report widgets. **Pin for everyone** with the *Dashboards* permission at *Approve*.
+- Dashboard filters narrow a saved-report widget further (after the report's own filters; the shorter time range wins); they never replace them. Line charts over more than 50 days show the latest 50 days.
 - The menu marks the current page also on sub-pages (for example a dashboard or a site's network page).
 
 ## DSH-01 - 2026-12-04 - Custom dashboards (API) and the Dashboards permission

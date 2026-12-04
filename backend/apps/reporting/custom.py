@@ -1063,14 +1063,19 @@ def _test(f: F, op: str, actual: Any, value: Any, now: datetime) -> bool:
     }[op]
 
 
-def execute(customer: Any, spec: dict[str, Any], pins: dict[str, Any]) -> tuple[list[str], list[dict[str, Any]]]:
+def execute(
+    customer: Any, spec: dict[str, Any], pins: dict[str, Any], narrow: dict[str, Any] | None = None
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Rows of a specification. ``narrow`` (dashboard device filters) is applied after the specification's own device
+    filters, so it can only narrow the result further."""
     from apps.inventory.population import narrow_rows
 
     source = SOURCES[spec["source"]]
     rows = source.load(customer, pins)
     now = timezone.now()
-    if spec.get("device_filters"):
-        rows = narrow_rows(customer, spec["device_filters"], rows)
+    for filters in (spec.get("device_filters"), narrow):
+        if filters:
+            rows = narrow_rows(customer, filters, rows)
     if spec.get("days") and source.time_field:
         since = now - timedelta(days=spec["days"])
         rows = [r for r in rows if (d := _as_dt(r.get(source.time_field))) is not None and d >= since]
@@ -1109,9 +1114,13 @@ def grouped(spec: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[list[dict
         key = _group_value(f, r.get(spec["group_by"]))
         counts[key] = counts.get(key, 0) + 1
     if spec.get("chart") == "line":
-        items = sorted(counts.items(), key=lambda kv: (kv[0] == EMPTY_GROUP, kv[0]))
-    else:
-        items = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].casefold()))
+        # Days ascending; past MAX_GROUPS days only the newest are kept (an "Other" point has no place on a timeline).
+        days = sorted((kv for kv in counts.items() if kv[0] != EMPTY_GROUP), key=lambda kv: kv[0])
+        empty = [(EMPTY_GROUP, counts[EMPTY_GROUP])] if EMPTY_GROUP in counts else []
+        truncated = len(days) + len(empty) > MAX_GROUPS
+        kept = days[-(MAX_GROUPS - len(empty)) :] if truncated else days
+        return [{"value": k, "count": n} for k, n in [*kept, *empty]], truncated
+    items = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].casefold()))
     truncated = len(items) > MAX_GROUPS
     if truncated:
         items = [*items[: MAX_GROUPS - 1], ("Other", sum(n for _, n in items[MAX_GROUPS - 1 :]))]
@@ -1135,9 +1144,11 @@ def labels(spec: dict[str, Any]) -> tuple[str, ...]:
     return tuple(source.fields[c].label for c in spec["columns"])
 
 
-def preview_payload(customer: Any, spec: dict[str, Any], pins: dict[str, Any], limit: int) -> dict[str, Any]:
+def preview_payload(
+    customer: Any, spec: dict[str, Any], pins: dict[str, Any], limit: int, narrow: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Preview / dashboard widget data: the first ``limit`` rows, the total, and the groups when grouped."""
-    columns, rows = execute(customer, spec, pins)
+    columns, rows = execute(customer, spec, pins, narrow)
     source = SOURCES[spec["source"]]
     groups, truncated = grouped(spec, rows) if spec.get("group_by") else (None, False)
     return {

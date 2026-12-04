@@ -114,7 +114,7 @@ export function ReportChart({ groups, chart, label, truncated = false }: { group
       ) : chart === "bar" ? <Bars groups={groups} name={name} />
         : chart === "line" ? <Line groups={groups} name={name} />
         : <Donut groups={groups} name={name} />}
-      {truncated ? <p className="text-xs text-slate-500">Only the 50 largest groups are listed; the rest are counted as Other.</p> : null}
+      {truncated ? <p className="text-xs text-slate-500">{chart === "line" ? "Only the latest 50 days are shown." : "Only the 50 largest groups are listed; the rest are counted as Other."}</p> : null}
       {chart === "bar" && groups.length > 20 && !asTable ? <p className="text-xs text-slate-500">The chart shows the 20 largest groups; the table lists all.</p> : null}
     </figure>
   );

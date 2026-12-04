@@ -6014,7 +6014,8 @@ paths:
         Widget data of a saved custom report: the first rows, the total and the groups (nothing stored).
 
         Dashboard filters in the query string (device filters, ``days``) narrow it further where the data set has
-        devices or a date; ``filters_applied`` says which ones were used.
+        devices or a date: they apply after the report's own filters, and the shorter time range wins.
+        ``filters_applied`` says which ones were used.
       parameters:
       - in: path
         name: customer_pk

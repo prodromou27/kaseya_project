@@ -121,3 +121,16 @@ def test_builder_presets_are_valid_specs(world):
         assert key in REPORT_TYPES
         assert custom.clean_spec(spec)["source"] == spec["source"]
     assert presets["patch_policy_coverage"]["chart"] == "donut"
+
+
+def test_data_dashboard_filters_narrow_saved_filters(world, synced):  # noqa: F811
+    """Final review: dashboard filters narrow a saved report further; they never replace its own filters."""
+    spec = {"source": "devices", "columns": ["hostname"], "device_filters": {"group_id": "61"}, "days": None}
+    d = save(world, world.engineer_a, True, spec=spec, name="Group 61")
+    viewer = world.client(world.viewer_a)
+    assert viewer.get(f"{base(world)}{d['id']}/data/").json()["count"] == 2
+    # Group 51 on the dashboard and group 61 in the report: no device is in both.
+    assert viewer.get(f"{base(world)}{d['id']}/data/", {"group_id": "51"}).json()["count"] == 0
+    errs = save(world, world.engineer_a, True, spec={"source": "patch_errors", "days": 7}, name="E7")
+    body = viewer.get(f"{base(world)}{errs['id']}/data/", {"days": "90"}).json()
+    assert body["spec"]["days"] == 7  # the shorter range wins
