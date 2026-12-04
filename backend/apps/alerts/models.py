@@ -45,6 +45,8 @@ class Alert(models.Model):
     link = models.CharField(max_length=300, blank=True, help_text="Portal path, e.g. /device-health?disk=critical")
     created_at = models.DateTimeField(auto_now_add=True)
     read_at = models.DateTimeField(null=True, blank=True)
+    # NTF-02: when this update went out in an email digest (None = not yet).
+    emailed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -93,3 +95,27 @@ class IssueAck(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user_id}:{self.customer_id}:{self.key}:{self.state}"
+
+
+class NotificationPreference(models.Model):
+    """NTF-01: which status updates a user follows (for every customer they can read) and the email digest choice."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notification_pref")
+    follows = models.JSONField(default=list, blank=True)
+    email_digest = models.BooleanField(default=False)
+    last_digest_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f"{self.user_id}: {', '.join(self.follows)}"
+
+
+class SyncFailureLatch(models.Model):
+    """NTF-01: a failed-sync update was sent for this customer; cleared by the next successful sync, so a sync that
+    keeps failing is announced once."""
+
+    customer = models.OneToOneField("customers.Customer", on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"sync failure notified: {self.customer_id}"

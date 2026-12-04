@@ -693,6 +693,12 @@ def _finalize(run: SyncRun, generation: DatasetGeneration) -> None:
         evaluate_customer(run.customer_id)
     except Exception:  # alerts are best-effort; the published inventory is unaffected
         logger.exception("alert_evaluation_failed", extra={"generation_id": str(generation.id)})
+    from apps.alerts.notify import new_issues
+
+    try:
+        new_issues(run.customer)  # NTF-01: dashboard alerts that appeared with this sync
+    except Exception:  # status updates are best-effort too
+        logger.exception("issue_notification_failed", extra={"generation_id": str(generation.id)})
 
 
 def _details_incomplete(run: SyncRun, kind: str) -> None:

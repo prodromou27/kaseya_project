@@ -162,12 +162,13 @@ def _locked_states(customer: Any) -> dict[str, IssueState]:
     return {s.key: s for s in IssueState.objects.select_for_update().filter(customer=customer)}
 
 
-def compute(customer: Any, user: Any) -> list[Issue]:
-    """The customer's current issues, with since dates and this user's acknowledgement state."""
+def sync_states(customer: Any) -> tuple[dict[str, int], dict[str, IssueState], list[str]]:
+    """Bring the first-seen rows in line with the current counts: ``(counts, states, new keys)``."""
     from apps.customers.models import Customer
 
     counts = {k: n for k, n in cached_counts(customer).items() if n > 0}
     now = timezone.now()
+    new: list[str] = []
     with transaction.atomic():
         # One request per customer at a time (the customer row is the lock), so first-seen rows are not raced or
         # deadlocked; the insert also tolerates a row another request created anyway.
@@ -180,11 +181,20 @@ def compute(customer: Any, user: Any) -> list[Issue]:
         if missing:
             IssueState.objects.bulk_create(missing, ignore_conflicts=True)
             states = {s.key: s for s in IssueState.objects.filter(customer=customer)}
+            # A row another request created at the same time is not new to us: its since date is not ours.
+            new = [m.key for m in missing if states[m.key].since == now]
         for key, n in counts.items():
             state = states[key]
             if state.devices != n:
                 state.devices = n
                 state.save(update_fields=["devices", "updated_at"])
+    return counts, states, new
+
+
+def compute(customer: Any, user: Any) -> list[Issue]:
+    """The customer's current issues, with since dates and this user's acknowledgement state."""
+    counts, states, _new = sync_states(customer)
+    now = timezone.now()
     acks = {a.key: a for a in IssueAck.objects.filter(user=user, customer=customer)}
     out: list[Issue] = []
     for key in DEFINITIONS:

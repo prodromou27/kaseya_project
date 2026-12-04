@@ -1,0 +1,201 @@
+"""NTF-01: status updates (bell) from syncs, jobs, approvals and new issues. Fixture-based - NOT live."""
+
+from __future__ import annotations
+
+import pytest
+
+from apps.alerts import notify
+from apps.alerts.models import Alert, NotificationPreference
+from apps.audit.services import record_event
+
+pytestmark = pytest.mark.django_db
+PREFS = "/api/v1/notification-preferences/"
+
+
+def follow(user, *kinds):
+    NotificationPreference.objects.update_or_create(user=user, defaults={"follows": list(kinds)})
+
+
+def titles(user, kind=None):
+    qs = Alert.objects.filter(user=user)
+    if kind:
+        qs = qs.filter(kind=kind)
+    return list(qs.values_list("title", flat=True))
+
+
+def sync_event(world, action, customer=None):
+    record_event(
+        action=action,
+        outcome="failure" if action != "sync.completed" else "success",
+        actor_label="system:sync",
+        customer=customer or world.customer_a,
+        target_type="sync_run",
+        target_id="r1",
+        metadata={"error_code": "vendor_unavailable"},
+    )
+
+
+def test_sync_failure_notifies_followers_with_access(world):
+    follow(world.viewer_a, "sync_failed")
+    sync_event(world, "sync.failed")
+    assert titles(world.viewer_a, "sync_failed") == ["Sync failed for ACME"]
+    # Defaults include sync_failed: the engineer of A is told too; B's engineer and the outsider are not.
+    assert titles(world.engineer_a, "sync_failed")
+    assert not titles(world.engineer_b) and not titles(world.outsider)
+    alert = Alert.objects.get(user=world.viewer_a)
+    assert alert.customer_id == world.customer_a.id and alert.link == "/"
+
+
+def test_repeated_sync_failure_notified_once(world):
+    follow(world.viewer_a, "sync_failed")
+    sync_event(world, "sync.failed")
+    sync_event(world, "sync.paused")
+    assert len(titles(world.viewer_a)) == 1
+    sync_event(world, "sync.completed")  # not followed, but it re-arms the failure notice
+    sync_event(world, "sync.failed")
+    assert len(titles(world.viewer_a, "sync_failed")) == 2
+
+
+def test_sync_completed_only_for_followers(world):
+    follow(world.viewer_a, "sync_completed")
+    sync_event(world, "sync.completed")
+    assert titles(world.viewer_a) == ["Sync finished for ACME"]
+    assert not titles(world.engineer_a)  # not followed by default
+
+
+def test_no_notification_without_access(world):
+    from apps.customers.models import CustomerMembership
+
+    follow(world.viewer_a, "sync_failed")
+    CustomerMembership.objects.filter(user=world.viewer_a).update(is_active=False)
+    sync_event(world, "sync.failed")
+    assert not titles(world.viewer_a)
+
+
+def test_old_notifications_hidden_after_access_removed(world):
+    from apps.customers.models import CustomerMembership
+
+    follow(world.viewer_a, "sync_failed")
+    sync_event(world, "sync.failed")
+    client = world.client(world.viewer_a)
+    assert client.get("/api/v1/alerts/").json()["count"] == 1
+    CustomerMembership.objects.filter(user=world.viewer_a).update(is_active=False)
+    assert world.client(world.viewer_a).get("/api/v1/alerts/").json()["count"] == 0
+
+
+def test_approval_recipients(world):
+    record_event(
+        action="group_move.proposed",
+        outcome="success",
+        actor=world.engineer_a,
+        customer=world.customer_a,
+        target_type="group_move_request",
+        target_id="p1",
+        metadata={},
+    )
+    assert titles(world.admin_a, "approval_waiting") == ["A group move waits for approval (ACME)"]
+    assert not titles(world.engineer_a)  # the requester, and engineers cannot approve
+    assert not titles(world.viewer_a)
+    record_event(
+        action="custom_field.confirmed",
+        outcome="success",
+        actor=world.engineer_a,
+        customer=world.customer_a,
+        target_type="custom_field_job",
+        target_id="j1",
+        metadata={"approval_required": True, "self_approved": False},
+    )
+    assert len(titles(world.admin_a, "approval_waiting")) == 2
+    record_event(
+        action="custom_field.confirmed",
+        outcome="success",
+        actor=world.admin_a,
+        customer=world.customer_a,
+        target_type="custom_field_job",
+        target_id="j2",
+        metadata={"approval_required": True, "self_approved": True},
+    )
+    assert len(titles(world.admin_a, "approval_waiting")) == 2  # nothing waits
+
+
+def test_job_finished_to_requester(world):
+    record_event(
+        action="report.generated",
+        outcome="success",
+        actor=world.engineer_a,
+        customer=world.customer_a,
+        target_type="report_run",
+        target_id="r9",
+        metadata={"rows": 3, "report_type": "stale_devices"},
+    )
+    assert titles(world.engineer_a, "job_finished") == ["Your report is ready (ACME)"]
+    assert not titles(world.admin_a)
+    record_event(
+        action="group_move.execute_failed",
+        outcome="failure",
+        actor=world.engineer_a,
+        customer=world.customer_a,
+        target_type="group_move_request",
+        target_id="p1",
+        metadata={},
+    )
+    assert "A group move did not complete (ACME)" in titles(world.engineer_a, "job_finished")
+    record_event(
+        action="group_move.execute_started",
+        outcome="success",
+        actor=world.engineer_a,
+        customer=world.customer_a,
+        target_type="group_move_request",
+        target_id="p1",
+        metadata={},
+    )
+    assert len(titles(world.engineer_a, "job_finished")) == 2
+
+
+def test_unfollowed_kind_not_created(world):
+    follow(world.engineer_a)  # follows nothing
+    record_event(
+        action="report.generated",
+        outcome="success",
+        actor=world.engineer_a,
+        customer=world.customer_a,
+        target_type="report_run",
+        target_id="r9",
+        metadata={},
+    )
+    assert not titles(world.engineer_a)
+
+
+def test_new_issues_after_sync(world, monkeypatch):
+    from apps.alerts import issues
+
+    follow(world.viewer_a, "new_issues")
+    monkeypatch.setattr(issues, "cached_counts", lambda customer: {"low_disk": 3, "no_group": 0})
+    assert notify.new_issues(world.customer_a) == 1
+    assert titles(world.viewer_a, "new_issues") == ["New alert for ACME: Low disk space (3 devices)"]
+    assert notify.new_issues(world.customer_a) == 0  # already known: no repeat
+    assert not titles(world.engineer_a)
+
+
+def test_notify_errors_do_not_break_audit(world, monkeypatch):
+    def boom(event):
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(notify, "on_event", boom)
+    event = record_event(action="sync.failed", outcome="failure", customer=world.customer_a)
+    assert event.pk
+
+
+def test_preferences_api(world):
+    client = world.client(world.viewer_a)
+    body = client.get(PREFS).json()
+    assert set(body["follows"]) == set(notify.DEFAULT_FOLLOWS)
+    assert body["email_digest"] is False and body["email_available"] is False
+    assert {k["key"] for k in body["kinds"]} == set(notify.KINDS)
+    resp = client.patch(PREFS, {"follows": ["sync_completed"], "email_digest": True}, format="json")
+    assert resp.status_code == 200 and resp.json()["follows"] == ["sync_completed"]
+    assert NotificationPreference.objects.get(user=world.viewer_a).email_digest is True
+    assert client.patch(PREFS, {"follows": ["nope"]}, format="json").status_code == 400
+    from rest_framework.test import APIClient
+
+    assert APIClient().get(PREFS).status_code in (401, 403)

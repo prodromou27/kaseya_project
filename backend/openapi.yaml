@@ -7815,6 +7815,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/SourceMapping'
           description: ''
+  /api/v1/notification-preferences/:
+    get:
+      operationId: notification_preferences_retrieve
+      tags:
+      - notification-preferences
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreference'
+          description: ''
+    patch:
+      operationId: notification_preferences_partial_update
+      tags:
+      - notification-preferences
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedNotificationPreference'
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreference'
+          description: ''
   /api/v1/patch-error-causes/:
     get:
       operationId: patch_error_causes_list
@@ -10205,6 +10237,22 @@ components:
       description: |-
         * `xlsx` - Excel workbook
         * `csv` - CSV
+    FollowsEnum:
+      enum:
+      - new_issues
+      - sync_completed
+      - sync_failed
+      - job_finished
+      - approval_waiting
+      - report_delivered
+      type: string
+      description: |-
+        * `new_issues` - new_issues
+        * `sync_completed` - sync_completed
+        * `sync_failed` - sync_failed
+        * `job_finished` - job_finished
+        * `approval_waiting` - approval_waiting
+        * `report_delivered` - report_delivered
     FormatEnum:
       enum:
       - csv
@@ -11437,6 +11485,29 @@ components:
       - priority
       - redactions
       - vendor_id
+    NotificationPreference:
+      type: object
+      properties:
+        follows:
+          type: array
+          items:
+            $ref: '#/components/schemas/FollowsEnum'
+          maxItems: 6
+        email_digest:
+          type: boolean
+        email_available:
+          type: boolean
+          readOnly: true
+        kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/_Kind'
+          readOnly: true
+      required:
+      - email_available
+      - email_digest
+      - follows
+      - kinds
     OnboardingPreviewRequest:
       type: object
       properties:
@@ -12969,6 +13040,24 @@ components:
         updated_at:
           type: string
           format: date-time
+          readOnly: true
+    PatchedNotificationPreference:
+      type: object
+      properties:
+        follows:
+          type: array
+          items:
+            $ref: '#/components/schemas/FollowsEnum'
+          maxItems: 6
+        email_digest:
+          type: boolean
+        email_available:
+          type: boolean
+          readOnly: true
+        kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/_Kind'
           readOnly: true
     PatchedOwnerGroup:
       type: object
@@ -15084,6 +15173,19 @@ components:
       required:
       - token_id
       - token_secret
+    _Kind:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+      required:
+      - description
+      - key
+      - label
     _Kpis:
       type: object
       properties:

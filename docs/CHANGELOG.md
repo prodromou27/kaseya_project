@@ -1,5 +1,10 @@
 # Changelog
 
+## NTF-01 - 2026-12-04 - Status updates from syncs, jobs and approvals
+
+- The bell's list now also receives **status updates**: new dashboard alerts, finished syncs, failed syncs (once until a sync succeeds again), your finished jobs (reports, group moves, custom field changes, onboarding checks), approvals waiting for you, and scheduled reports you receive.
+- New `GET/PATCH /api/v1/notification-preferences/`: what you follow (defaults: failed syncs, your finished jobs, approvals, scheduled reports) and the email digest choice. Updates are only created for people who may see the customer; approvals only for people who may approve, never the requester.
+
 ## DSH-02 - 2026-12-04 - Custom dashboards
 
 - **Dashboards → Custom dashboards**: pinned, own and shared dashboards; **New dashboard** starts from the Operations widgets or empty.

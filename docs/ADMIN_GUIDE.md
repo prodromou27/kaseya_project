@@ -428,3 +428,14 @@ Expected subnets are reviewed on Networks → Expected subnets by users with the
   owns or that is shared (a shared dashboard needs a shared report). Audit events: `dashboard.created`, `.updated`,
   `.deleted`, `.pinned`, `.unpinned`. Rollback: `manage.py migrate dashboards zero` and `manage.py migrate accounts
   0005`.
+
+## Stage 8 status updates (NTF)
+
+- **Status updates (NTF-01):** migration `alerts 0004_notifications` adds `Alert.emailed_at`, `NotificationPreference`
+  (per user: followed kinds, email digest) and `SyncFailureLatch` (one failed-sync update per customer until a sync
+  succeeds). Updates are created from audit events (`sync.completed`, `sync.failed`, `sync.paused`,
+  `report.generated`, `custom_field.execution_finished`, `custom_field.confirmed` waiting for approval,
+  `group_move.proposed`, `group_move.execute_*`, `onboarding.run_completed`) and from dashboard alerts that appear after
+  a sync. Only users with read access to the customer receive them; approvals only users who may approve, never the
+  requester. A failure while creating updates is logged (`notification_failed`) and never stops the audited action.
+  Saving preferences is audited (`notification.preferences_saved`). Rollback: `manage.py migrate alerts 0003`.

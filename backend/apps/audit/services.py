@@ -4,6 +4,7 @@ import logging
 from typing import Any
 
 from django.conf import settings
+from django.db import transaction
 
 from apps.core.redaction import redact
 from apps.core.request_context import get_request_id
@@ -50,6 +51,14 @@ def record_event(
         source_ip=_client_ip(request) if getattr(settings, "AUDIT_RECORD_SOURCE_IP", True) else None,
         metadata=redact(metadata or {}),
     )
+    # NTF-01: status updates for the bell. Best-effort: a failure here never breaks the action being audited.
+    try:
+        from apps.alerts import notify
+
+        with transaction.atomic():
+            notify.on_event(event)
+    except Exception:
+        logger.exception("notification_failed", extra={"action": event.action})
     logger.info(
         "audit_event",
         extra={
