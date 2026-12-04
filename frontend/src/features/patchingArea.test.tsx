@@ -120,8 +120,10 @@ describe("patching area (PAT-05)", () => {
     const { calls } = routes();
     renderApp("/patch-policies?tab=failures&kind=os&days=7");
     expect(await screen.findByRole("heading", { level: 1, name: "Patch errors" })).toBeInTheDocument();
-    await waitFor(() => expect(calls.some((c) => c.url.startsWith(`${base}/patch-failures/groups/`))).toBe(true));
-    const req = calls.find((c) => c.url.startsWith(`${base}/patch-failures/groups/`))?.url ?? "";
+    // The old tab was the failure list: it opens "All failures", so saved views and policy filters keep working.
+    expect(await screen.findByRole("button", { name: "All failures" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(calls.some((c) => c.url.startsWith(`${base}/patch-failures/?`))).toBe(true));
+    const req = calls.find((c) => c.url.startsWith(`${base}/patch-failures/?`))?.url ?? "";
     expect(req).toContain("kind=os");
     expect(req).toContain("days=7");
     expect(req).not.toContain("tab=");

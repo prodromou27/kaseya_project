@@ -24,15 +24,27 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 # PostgreSQL ARE and Python re both accept these (no \b, no lookarounds).
-FAILURE = (
-    r"(fail|error|unsuccessful|could not|couldn't|did not install|cannot install|rolled back|rollback|0x8[0-9a-f]{7})"
-)
+FAILURE_WORDS = r"(fail|error|unsuccessful|could not|couldn't|did not install|cannot install|rolled back|rollback)"
+ERROR_CODE = r"0x8[0-9a-f]{7}"
+# Codes that report success (ERROR_SUCCESS_REBOOT_REQUIRED: a restart is needed). Alone they are not a failure.
+SUCCESS_CODES = r"0x80070bc2"
+FAILURE = f"({FAILURE_WORDS}|{ERROR_CODE})"
 PATCH = r"(patch|update|hotfix|kb[0-9]{6,8}|service pack)"
 OS = (
     r"(kb[0-9]{6,8}|windows update|cumulative update|security update|feature update|quality update|servicing stack"
     r"|operating system|os patch|\.net framework|windows defender|definition update|monthly rollup)"
 )
-_FAILURE, _PATCH, _OS = (re.compile(p, re.IGNORECASE) for p in (FAILURE, PATCH, OS))
+_WORDS, _ANY_CODE, _SUCCESS, _PATCH, _OS = (
+    re.compile(p, re.IGNORECASE) for p in (FAILURE_WORDS, ERROR_CODE, SUCCESS_CODES, PATCH, OS)
+)
+
+
+def _is_failure(text: str) -> bool:
+    if _WORDS.search(text):
+        return True
+    return any(not _SUCCESS.fullmatch(c) for c in _ANY_CODE.findall(text))
+
+
 KINDS = ("os", "third_party")
 KIND_LABEL = {"os": "OS", "third_party": "Third-party"}
 
@@ -40,14 +52,16 @@ KIND_LABEL = {"os": "OS", "third_party": "Third-party"}
 def classify(message: str) -> str | None:
     """'os', 'third_party' or None (not a patch failure)."""
     text = message or ""
-    if not (_FAILURE.search(text) and _PATCH.search(text)):
+    if not (_is_failure(text) and _PATCH.search(text)):
         return None
     return "os" if _OS.search(text) else "third_party"
 
 
 def failure_q(kind: str = "") -> Q:
     """Database filter for patch-failure notifications, optionally only OS or only third-party."""
-    q = Q(message__iregex=FAILURE) & Q(message__iregex=PATCH)
+    # A success code alone (0x80070bc2) is not a failure; a message naming it and another code is rare and missed.
+    failed = Q(message__iregex=FAILURE_WORDS) | (Q(message__iregex=ERROR_CODE) & ~Q(message__iregex=SUCCESS_CODES))
+    q = failed & Q(message__iregex=PATCH)
     if kind == "os":
         q &= Q(message__iregex=OS)
     elif kind == "third_party":
@@ -142,24 +156,27 @@ _TIME = re.compile(r"[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?")
 _DIGITS = re.compile(r"[0-9]+")
 
 
-def normalized(message: str) -> str:
-    """PAT-02: the message with device/user names (quoted), KB numbers, dates, times and other numbers removed,
-    lowercased and with whitespace collapsed. Messages that differ only in those land in one group."""
-    text = _QUOTED.sub("'…'", message or "")
+def normalized(message: str, hostname: str = "") -> str:
+    """PAT-02: the message with the device's own name (quoted or not), KB numbers, dates, times and other numbers
+    removed, lowercased and with whitespace collapsed. Other quoted text (such as a product name) is kept, so
+    failures of different products stay apart; messages that differ only in the removed parts land in one group."""
+    text = message or ""
+    if len(hostname.strip()) >= 3:  # very short names would also remove ordinary words
+        text = re.sub(re.escape(hostname.strip()), "<device>", text, flags=re.IGNORECASE)
     text = _KB.sub("KB#", text)
     text = _TIME.sub("", _DATE.sub("", text))
     text = _DIGITS.sub("#", text)
     return _SPACE.sub(" ", text.lower()).strip()[:200]
 
 
-def fingerprint(message: str) -> tuple[str, str]:
+def fingerprint(message: str, hostname: str = "") -> tuple[str, str]:
     """PAT-02 (spec §8.2): ``("code:0x8…", code)`` when the message names a Windows error code (the first one),
     otherwise ``("msg:<16 hex>", "")`` from the normalized message."""
     m = _CODE.search(message or "")
     if m:
         code = f"0x{m.group(1).lower()}"
         return f"code:{code}", code
-    return "msg:" + hashlib.sha1(normalized(message).encode(), usedforsecurity=False).hexdigest()[:16], ""
+    return "msg:" + hashlib.sha1(normalized(message, hostname).encode(), usedforsecurity=False).hexdigest()[:16], ""
 
 
 def extract_kbs(message: str) -> list[str]:

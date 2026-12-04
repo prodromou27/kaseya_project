@@ -60,9 +60,32 @@ def test_fingerprint_normalizes_names_dates_numbers_and_case():
     assert code1 == "" and fp1.startswith("msg:")
     assert failures.fingerprint(TP_2)[0] == fp1
     assert failures.fingerprint("Patch for Adobe Reader failed")[0] != fp1
-    assert "google chrome" not in failures.normalized(TP_1)  # quoted names removed
     assert "2026" not in failures.normalized(TP_1)
+    # Review fix: the device's own name is removed (quoted or not); other quoted text such as the product stays.
+    assert failures.fingerprint(TP_1, "PC3")[0] == failures.fingerprint(TP_2, "pc4")[0]
+    assert "google chrome" in failures.normalized(TP_1, "PC3") and "pc3" not in failures.normalized(TP_1, "PC3")
+    zoom = TP_1.replace("Google Chrome", "Zoom")
+    assert failures.fingerprint(zoom, "PC3")[0] != failures.fingerprint(TP_1, "PC3")[0]
+    unquoted_a = "Patch for Adobe Reader failed on DESKTOP-7H3K2"
+    unquoted_b = "Patch for Adobe Reader failed on LAPTOP-QQ9"
+    assert failures.fingerprint(unquoted_a, "DESKTOP-7H3K2")[0] == failures.fingerprint(unquoted_b, "laptop-qq9")[0]
     assert failures.extract_kbs(CODE_A + " and kb5011111") == ["KB5099123", "KB5011111"]
+
+
+def test_success_code_is_not_a_failure():
+    """0x80070bc2 is ERROR_SUCCESS_REBOOT_REQUIRED: a restart is needed, nothing failed."""
+    assert failures.classify("Security Update for Windows (KB5099999) installed, result 0x80070BC2") is None
+    assert failures.classify("Security Update for Windows (KB5099999) failed, result 0x80070BC2") == "os"
+    assert failures.classify("Security Update for Windows (KB5099999) result 0x80070643") == "os"
+
+
+def test_failure_list_by_fingerprint_keeps_filters(world, synced):
+    c = world.client(world.viewer_a)
+    assert len(c.get(url(world.customer_a, ""), {"fingerprint": "code:0x80070643"}).json()["results"]) == 3
+    rows = c.get(url(world.customer_a, ""), {"fingerprint": "code:0x80070643", "site": "6"}).json()["results"]
+    assert sorted(r["hostname"] for r in rows) == ["PC2", "PC2"]
+    rows = c.get(url(world.customer_a, ""), {"fingerprint": "code:0x80070643", "days": 1}).json()["results"]
+    assert len(rows) == 2  # the failure 30 hours ago is outside the day
 
 
 def test_groups_by_code_with_cause(world, synced):
@@ -115,7 +138,7 @@ def test_groups_filters_kind_kb_code(world, synced):
 
 def test_failure_list_filters_by_fingerprint(world, synced):
     c = world.client(world.viewer_a)
-    fp = failures.fingerprint(TP_1)[0]
+    fp = failures.fingerprint(TP_1, "PC3")[0]
     rows = c.get(url(world.customer_a, ""), {"fingerprint": fp}).json()["results"]
     assert sorted(r["hostname"] for r in rows) == ["PC3", "PC4"]
     rows = c.get(url(world.customer_a, ""), {"fingerprint": "code:0x80070643"}).json()["results"]

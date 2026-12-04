@@ -38,7 +38,7 @@ function routes(opts: { superAdmin?: boolean } = {}) {
   return mockFetch({
     "GET /api/v1/auth/me/": { body: makeMe(opts.superAdmin ? { is_super_admin: true } : {}) },
     "GET /api/v1/customers/": { body: page([customerA]) },
-    [`GET ${base}/patch-failures/groups/`]: { body: GROUPS },
+    [`GET ${base}/patch-failures/groups/`]: (_init?: RequestInit, url?: URL) => ({ body: { ...GROUPS, days: Number(url?.searchParams.get("days") ?? 14) } }),
     [`GET ${base}/patch-failures/`]: { body: page([{ id: "n1", asset: "a1", hostname: "PC1", kind: "os", priority: "elevated", occurred_at: "2026-12-03T09:00:00Z", occurred_raw: "", message: "failed with error 0x80070643", patch_policy: "" }]) },
     [`GET ${base}/assets/facets/`]: { body: { os: [] } },
     [`GET ${base}/datasets/`]: { body: [] },
@@ -94,6 +94,16 @@ describe("patch errors by cause (PAT-06)", () => {
     await waitFor(() => expect(calls.some((c) => c.url.startsWith(`${base}/patch-failures/?`) && c.url.includes("fingerprint=code%3A0x80070643"))).toBe(true));
     const list = await within(card).findByRole("table", { name: "Failures of this error" });
     expect(within(list).getByRole("link", { name: "PC1" })).toHaveAttribute("href", "/patching/errors?asset=a1");
+  });
+
+  it("show failures keeps the page's filters and pages through the group", async () => {
+    const { calls } = routes();
+    renderApp("/patching/errors?kind=os&site=5&kb=KB5099999&days=7");
+    const card = await screen.findByRole("article", { name: /0x80070643/ });
+    await userEvent.click(within(card).getByRole("button", { name: "Show failures" }));
+    await waitFor(() => expect(calls.some((c) => c.url.startsWith(`${base}/patch-failures/?`) && c.url.includes("fingerprint="))).toBe(true));
+    const req = calls.find((c) => c.url.startsWith(`${base}/patch-failures/?`) && c.url.includes("fingerprint="))?.url ?? "";
+    for (const part of ["kind=os", "site=5", "kb=KB5099999", "days=7"]) expect(req).toContain(part);
   });
 
   it("a group without a cause says so and offers super admins to add one", async () => {

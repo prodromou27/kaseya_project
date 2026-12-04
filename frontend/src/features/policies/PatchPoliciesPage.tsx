@@ -223,6 +223,7 @@ function Workspace({ customer }: { customer: Customer }) {
     // PAT-05: patch failures moved to Patching → Errors; the old link keeps its filters.
     const params = new URLSearchParams(location.search);
     params.delete("tab");
+    params.set("view", "list"); // the old tab was the failure list (saved views, policy and scope filters)
     const query = params.toString();
     return <Navigate replace to={`/patching/errors${query ? `?${query}` : ""}`} />;
   }

@@ -73,13 +73,14 @@ def groups(
         qs = qs.filter(message__icontains=code)
     if asset_ids is not None:
         qs = qs.filter(asset_id__in=asset_ids)
-    rows = list(qs.values("asset_id", "occurred_at", "message"))
+    rows = list(qs.values("asset_id", "occurred_at", "message", "fetch__observation__hostname"))
     where = placement(customer_id)
     today = timezone.localdate()
     day_list = [today - timedelta(days=i) for i in range(days - 1, -1, -1)]
     acc: dict[str, dict[str, Any]] = {}
     for r in rows:
-        fp, fp_code = failures.fingerprint(r["message"])
+        host = r["fetch__observation__hostname"] or ""
+        fp, fp_code = failures.fingerprint(r["message"], host)
         if code and fp_code != code:
             continue
         g = acc.setdefault(
@@ -88,7 +89,7 @@ def groups(
                 "fingerprint": fp,
                 "code": fp_code,
                 "kinds": Counter(),
-                "pattern": failures.normalized(r["message"]),
+                "pattern": failures.normalized(r["message"], host),
                 "sample_message": r["message"],
                 "failures": 0,
                 "assets": set(),
@@ -181,9 +182,12 @@ def _group(g: dict[str, Any], where: dict[str, dict[str, str]], cause: Any, day_
     }
 
 
-def failure_ids(customer_id: Any, fingerprint: str) -> list[Any]:
-    """IDs of the window's failures with this fingerprint (drill-down from a group)."""
-    qs = failures.failures(customer_id, days=settings.NOTIFICATION_WINDOW_DAYS)
+def failure_ids(qs: Any, fingerprint: str) -> list[Any]:
+    """IDs of the failures in ``qs`` (already filtered by the request) with this fingerprint (drill-down)."""
     if fingerprint.startswith("code:"):
         qs = qs.filter(message__icontains=fingerprint[5:])
-    return [r["id"] for r in qs.values("id", "message") if failures.fingerprint(r["message"])[0] == fingerprint]
+    return [
+        r["id"]
+        for r in qs.values("id", "message", "fetch__observation__hostname")
+        if failures.fingerprint(r["message"], r["fetch__observation__hostname"] or "")[0] == fingerprint
+    ]

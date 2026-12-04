@@ -1,5 +1,13 @@
 # Changelog
 
+## PAT-07 - 2026-12-04 - Stage 4 review fixes
+
+- **Show failures** on an error group uses the same filters as the groups (device filters, type, KB, code, period) and pages through all of the group's failures.
+- Grouping by message now removes the device's own name (quoted or not) and keeps other quoted text such as the product name, so failures of different products are no longer merged and the same error on different devices is no longer split.
+- A notification whose only code is 0x80070bc2 (ERROR_SUCCESS_REBOOT_REQUIRED) no longer counts as a patch failure.
+- The old *Patch policies → Patch failures* links open **Patching → Errors → All failures**, so saved views and policy filters keep working.
+- Fixture-based tests only.
+
 ## PAT-06 - 2026-12-04 - Patching → Errors by cause and the cause library editor
 
 - **Patching → Errors** groups patch failures by cause: each group shows the error code and its meaning, the likely cause and fix (with the Microsoft reference link), devices, failures, sites, groups, KBs named, first and last seen and a per-day bar chart. Filters: type (OS/third-party), period (1, 7, 14 or 30 days), KB, error code, message text and the device filters. **Show failures** lists the group's failures; a device name shows that device's own errors. **All failures** keeps the previous failure list, charts, saved views and export.

@@ -122,7 +122,7 @@ class CustomerPatchFailureViewSet(CustomerScopedMixin, mixins.ListModelMixin, vi
         if extra["code"]:
             qs = qs.filter(message__icontains=extra["code"])
         if extra["fingerprint"]:
-            qs = qs.filter(id__in=error_groups.failure_ids(customer.id, extra["fingerprint"]))
+            qs = qs.filter(id__in=error_groups.failure_ids(qs, extra["fingerprint"]))
         return qs.select_related("fetch__observation").order_by("-occurred_at", "id")
 
     def get_serializer_context(self) -> dict[str, Any]:

@@ -63,11 +63,14 @@ function Sparkline({ trend }: { trend: PatchErrorGroup["trend"] }) {
   );
 }
 
-function GroupFailures({ customer, group, days }: { customer: Customer; group: PatchErrorGroup; days: string }) {
-  const params = { fingerprint: group.fingerprint, ...(days ? { days } : {}) };
+/** The failures behind one group, with the same filters as the groups (device filters, type, KB, code, period). */
+function GroupFailures({ customer, group, filters }: { customer: Customer; group: PatchErrorGroup; filters: Record<string, string> }) {
+  const [page, setPage] = useState(1);
+  const params = { ...filters, fingerprint: group.fingerprint };
   const query = useQuery({
-    queryKey: ["patch-failures", customer.id, "group", params],
-    queryFn: ({ signal }) => api.get<Paginated<FailureRow>>(`/customers/${customer.id}/patch-failures/`, params, signal),
+    queryKey: ["patch-failures", customer.id, "group", params, page],
+    queryFn: ({ signal }) => api.get<Paginated<FailureRow>>(`/customers/${customer.id}/patch-failures/`, { ...params, page }, signal),
+    placeholderData: (prev) => prev,
   });
   return (
     <QueryBoundary query={query}>
@@ -85,14 +88,20 @@ function GroupFailures({ customer, group, days }: { customer: Customer; group: P
               ))}
             </tbody>
           </table>
-          {data.count > data.results.length ? <p className="mt-1 text-xs text-slate-500">Showing {data.results.length} of {data.count}. <Link className="text-sky-800 underline" to="/patching/errors?view=list">All failures</Link></p> : null}
+          {data.count > data.results.length || page > 1 ? (
+            <div className="mt-1 flex items-center gap-3 text-xs text-slate-500">
+              <span>Page {page} · {data.count} failures</span>
+              <button type="button" className="text-sky-800 hover:underline disabled:text-slate-400" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
+              <button type="button" className="text-sky-800 hover:underline disabled:text-slate-400" disabled={!data.next} onClick={() => setPage((p) => p + 1)}>Next</button>
+            </div>
+          ) : null}
         </div>
       )}
     </QueryBoundary>
   );
 }
 
-function GroupCard({ customer, group, days, superAdmin }: { customer: Customer; group: PatchErrorGroup; days: string; superAdmin: boolean }) {
+function GroupCard({ customer, group, filters, superAdmin }: { customer: Customer; group: PatchErrorGroup; filters: Record<string, string>; superAdmin: boolean }) {
   const [open, setOpen] = useState(false);
   const title = group.code ? `${group.code}${group.cause ? ` · ${group.cause.meaning}` : ""}` : group.sample_message;
   const titleId = `err-${group.fingerprint.replace(/[^a-z0-9]/gi, "-")}`;
@@ -128,7 +137,7 @@ function GroupCard({ customer, group, days, superAdmin }: { customer: Customer; 
         <button type="button" className="font-medium text-sky-800 hover:underline" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? "Hide failures" : "Show failures"}</button>
         {group.cause?.reference_url ? <a className="font-medium text-sky-800 hover:underline" href={group.cause.reference_url} target="_blank" rel="noreferrer noopener">Microsoft reference (opens a new tab)</a> : null}
       </div>
-      {open ? <GroupFailures customer={customer} group={group} days={days} /> : null}
+      {open ? <GroupFailures customer={customer} group={group} filters={filters} /> : null}
     </article>
   );
 }
@@ -178,7 +187,7 @@ function Errors({ customer }: { customer: Customer }) {
             </p>
             {data.groups.length ? (
               <div className="space-y-3">
-                {data.groups.map((g) => <GroupCard key={g.fingerprint} customer={customer} group={g} days={String(data.days)} superAdmin={me.is_super_admin} />)}
+                {data.groups.map((g) => <GroupCard key={g.fingerprint} customer={customer} group={g} filters={{ ...params, days: String(data.days) }} superAdmin={me.is_super_admin} />)}
               </div>
             ) : <p className="flex items-center gap-2 rounded border border-slate-200 bg-white p-4 text-sm text-slate-600"><StatusIcon status="ok" label="No errors" />No patch errors match.</p>}
           </>
