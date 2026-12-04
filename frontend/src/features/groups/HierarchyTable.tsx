@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { Badge } from "../../components/ui";
 import type { HierarchyResponse, NodeCounts } from "../../lib/types";
 
 /**
- * Groups & network -> Hierarchy: organisation -> site -> group as one tree table. Every level has the same aligned
- * columns, sites and organisations fold, zero is shown as a dash, and device counts open the matching devices.
+ * Sites & groups -> Hierarchy: organisation -> site -> group as one tree table. Every level has the same aligned
+ * health columns (SIT-01/02), sites and organisations fold, zero is shown as a dash, and each count opens the devices
+ * behind it with the same filter the backend counted with.
  */
 type Level = "org" | "site" | "group";
 type Row = {
@@ -14,13 +15,33 @@ type Row = {
   devices?: Record<string, string>; group?: { to: string; inactive: boolean; onboarding: boolean };
 };
 
-const COLUMNS: [keyof NodeCounts, string, string][] = [
-  ["stale", "Not seen recently", "Last seen longer ago than the chosen number of days (never-seen devices are counted separately)"],
-  ["never_seen", "Never seen", "Never reported online"],
-  ["agent_not_installed", "No agent", "The VSA X agent is not installed"],
-  ["no_network_data", "No network data", "Network adapters were not collected"],
-  ["no_update_data", "No update data", "Windows update data was not collected"],
-];
+type Column = { key: string; label: string; hint: string; cell: (r: Row, link: (extra: Record<string, string>, path?: string) => string | undefined) => ReactNode };
+
+const pct = (part: number, whole: number) => Math.round((part / whole) * 1000) / 10;
+
+function columns(staleDays: number): Column[] {
+  const count = (key: keyof NodeCounts, label: string, extra: Record<string, string>, warn = true): Column["cell"] => (r, link) => (
+    <Num value={Number(r.counts[key] ?? 0)} warn={warn} label={`${r.name} ${label}`} to={link(extra)} />
+  );
+  return [
+    { key: "compliance", label: "Compliance", hint: "Devices with no OS update available, of the devices whose OS updates were read", cell: (r, link) => {
+      const { patch_known: known, patch_compliant: ok } = r.counts;
+      if (!known) return <span className="text-xs text-slate-500">Not reported</span>;
+      const value = pct(ok, known);
+      const text = <span className="tabular-nums">{value}%</span>;
+      const to = link({ missing_updates: "any" });
+      const label = `${r.name} compliance: ${value}%, ${ok} of ${known} devices with update data; open devices with missing updates`;
+      return to ? <Link className="underline decoration-slate-300 underline-offset-2 hover:decoration-sky-700" to={to} aria-label={label}>{text}</Link> : <span aria-label={label}>{text}</span>;
+    } },
+    { key: "patch_failed", label: "Failed", hint: "Devices with a patch failure in their collected notifications", cell: count("patch_failed", "Failed", { patch_failure: "any" }) },
+    { key: "low_disk", label: "Low disk", hint: "System disk free space below the approved warning level", cell: count("low_disk", "Low disk", { issue: "low_disk" }) },
+    { key: "offline", label: "Offline", hint: `Not seen for more than ${staleDays} days, or never seen`, cell: count("offline", "Offline", { offline: "true", offline_days: String(staleDays) }) },
+    { key: "agent_not_installed", label: "No agent", hint: "The VSA X agent is not installed", cell: count("agent_not_installed", "No agent", { issue: "no_agent" }) },
+    { key: "wrong_placement", label: "Wrong placement", hint: "Devices whose custom fields point to another group (placement rule)", cell: (r, link) => r.counts.wrong_placement === null
+      ? <span className="text-xs text-slate-500" title="No placement rule is saved (Group moves → By custom fields)">Not set up</span>
+      : <Num value={r.counts.wrong_placement} warn label={`${r.name} Wrong placement`} to={link({}, "/placement")} /> },
+  ];
+}
 
 function rowsOf(h: HierarchyResponse): Row[] {
   const out: Row[] = [];
@@ -65,10 +86,11 @@ export function HierarchyTable({ h, staleDays }: { h: HierarchyResponse; staleDa
     }
     return false;
   };
-  const hasProblem = (c: NodeCounts) => c.stale + c.never_seen + c.agent_not_installed > 0;
+  const hasProblem = (c: NodeCounts) => c.offline + c.agent_not_installed + c.low_disk + c.patch_failed + (c.wrong_placement ?? 0) > 0;
+  const cols = columns(staleDays);
   const shown = rows.filter((r) => !isHidden(r) && (!problemsOnly || r.level !== "group" || hasProblem(r.counts)));
   const toggle = (key: string) => setClosed((prev) => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next; });
-  const devicesLink = (r: Row, extra: Record<string, string> = {}) => r.devices ? `/assets?${new URLSearchParams({ ...r.devices, ...extra })}` : undefined;
+  const devicesLink = (r: Row, extra: Record<string, string> = {}, path = "/assets") => r.devices ? `${path}?${new URLSearchParams({ ...r.devices, ...extra })}` : undefined;
   const indent: Record<Level, string> = { org: "pl-2", site: "pl-7", group: "pl-12" };
 
   return (
@@ -84,7 +106,7 @@ export function HierarchyTable({ h, staleDays }: { h: HierarchyResponse; staleDa
             <tr>
               <th scope="col" className="px-3 py-2">Organisation / site / group</th>
               <th scope="col" className="px-3 py-2 text-right">Devices</th>
-              {COLUMNS.map(([k, label, hint]) => <th key={k} scope="col" className="px-3 py-2 text-right" title={hint}>{label}</th>)}
+              {cols.map((c) => <th key={c.key} scope="col" className="px-3 py-2 text-right" title={c.hint}>{c.label}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -110,12 +132,7 @@ export function HierarchyTable({ h, staleDays }: { h: HierarchyResponse; staleDa
                     </span>
                   </th>
                   <td className="px-3 py-2 text-right"><Num value={r.counts.devices} to={devicesLink(r)} label={`${r.name} devices`} /></td>
-                  {COLUMNS.map(([k, label]) => (
-                    <td key={k} className="px-3 py-2 text-right">
-                      <Num value={r.counts[k]} warn={k === "stale" || k === "never_seen" || k === "agent_not_installed"} label={`${r.name} ${label}`}
-                        to={k === "stale" ? devicesLink(r, { offline: "true", offline_days: String(staleDays) }) : undefined} />
-                    </td>
-                  ))}
+                  {cols.map((c) => <td key={c.key} className="px-3 py-2 text-right">{c.cell(r, (extra, path) => devicesLink(r, extra, path))}</td>)}
                 </tr>
               );
             })}
@@ -125,13 +142,13 @@ export function HierarchyTable({ h, staleDays }: { h: HierarchyResponse; staleDa
               <tr className="border-t border-slate-200 text-slate-600">
                 <th scope="row" className="py-2 pl-12 pr-3 text-left font-normal">Outside the listed groups</th>
                 <td className="px-3 py-2 text-right"><Num value={h.unassigned.devices} label="Outside the listed groups" /></td>
-                {COLUMNS.map(([k, label]) => <td key={k} className="px-3 py-2 text-right"><Num value={h.unassigned[k]} label={`Outside ${label}`} /></td>)}
+                {cols.map((c) => <td key={c.key} className="px-3 py-2 text-right">{c.cell({ key: "unassigned", level: "group", name: "Outside", id: "", counts: h.unassigned }, () => undefined)}</td>)}
               </tr>
             </tfoot>
           ) : null}
         </table>
       </div>
-      <p className="text-xs text-slate-500">Click a number to open those devices. <em>Not seen recently</em> means last seen more than {staleDays} days ago (the setting above); the device list it opens also includes devices never seen.</p>
+      <p className="text-xs text-slate-500">Click a number to open those devices. <em>Offline</em> means last seen more than {staleDays} days ago (the setting above) or never seen. <em>Compliance</em> covers only devices whose OS updates were read; <em>Not reported</em> means none were. <em>Wrong placement</em> needs a placement rule.</p>
     </div>
   );
 }

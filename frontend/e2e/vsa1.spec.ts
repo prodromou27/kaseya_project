@@ -27,7 +27,7 @@ test("engineer browses org > site > group and the group's reported network", asy
   await showNotes(page);
   await expect(page.getByText(/not discovered topology/)).toBeVisible();
   await expect(page.getByText("duplicate IP").first()).toBeVisible();
-  await page.getByRole("link", { name: "Open in Assets" }).click();
+  await page.getByRole("link", { name: "Open devices" }).click();
   await expect(page.getByRole("button", { name: "Remove Group filter" })).toBeVisible();
 });
 

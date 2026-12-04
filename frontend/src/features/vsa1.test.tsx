@@ -7,7 +7,8 @@ import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
 
 const base = `/api/v1/customers/${customerA.id}`;
 const counts = (o: Partial<NodeCounts> = {}): NodeCounts => ({
-  devices: 3, stale: 0, never_seen: 0, agent_not_installed: 0, no_network_data: 0, no_update_data: 0, ...o,
+  devices: 3, stale: 0, never_seen: 0, agent_not_installed: 0, no_network_data: 0, no_update_data: 0,
+  offline: 0, low_disk: 0, patch_known: 0, patch_compliant: 0, patch_failed: 0, wrong_placement: null, ...o,
 });
 
 const tree: HierarchyResponse = {
@@ -53,6 +54,7 @@ function routes(extra: Record<string, unknown> = {}) {
     [`GET ${base}/assets/`]: { body: page([]) },
     [`GET ${base}/assets/facets/`]: { body: { group: [], os: [] } },
     [`GET ${base}/saved-views/`]: { body: page([]) },
+    [`GET ${base}/patching-overview/`]: { body: { kpis: { devices: 3, reporting: 0, up_to_date: 0, pending: 0, failed: 0, not_reporting: 3, compliance_pct: null, target_pct: 95, reboot_required: null }, reboot_note: "", trend: [], ring_field: "", breakdown: { site: [], group: [], policy: [], ring: [] } } },
     ...extra,
   } as never);
 }
@@ -60,7 +62,7 @@ function routes(extra: Record<string, unknown> = {}) {
 describe("groups & network", () => {
   it("finds groups in the directory and opens the scoped device population", async () => {
     routes();
-    renderApp("/groups");
+    renderApp("/groups?view=list");
     const directory = await screen.findByRole("table", { name: "Agent groups" });
     expect(within(directory).getByRole("link", { name: "3 devices in Workstations at HQ" })).toHaveAttribute("href", "/assets?group_id=20011");
     await userEvent.type(screen.getByRole("searchbox", { name: "Search groups" }), "Servers");
@@ -73,7 +75,7 @@ describe("groups & network", () => {
     expect(within(tree).getByText("Demo Org A")).toBeInTheDocument();
     expect(within(tree).getByRole("link", { name: "Workstations" })).toHaveAttribute("href", "/groups/20011");
     expect(within(tree).getByText("inactive")).toBeInTheDocument();
-    expect(within(tree).getAllByRole("columnheader", { name: "No network data" })).toHaveLength(1);
+    expect(within(tree).getAllByRole("columnheader", { name: "Offline" })).toHaveLength(1);
     // Counts are aligned numbers that open the matching devices; zero is a dash.
     expect(within(tree).getByRole("link", { name: "Workstations devices: 3, open devices" })).toHaveAttribute("href", "/assets?group_id=20011");
     // Folding a site hides its groups.
@@ -94,7 +96,7 @@ describe("groups & network", () => {
     expect(screen.getByText(/\(group 20012\)/)).toBeInTheDocument();
     expect(screen.getByText("network not collected")).toBeInTheDocument();
     expect(screen.getByText("(prefix not reported)")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open in Assets" })).toHaveAttribute("href", "/assets?group_id=20011");
+    expect(screen.getByRole("link", { name: "Open devices" })).toHaveAttribute("href", "/assets?group_id=20011");
   });
 
   it("filters assets by the VSA group from the URL", async () => {

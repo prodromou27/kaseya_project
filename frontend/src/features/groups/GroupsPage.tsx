@@ -13,7 +13,6 @@ import { DataSources } from "../inventory/DataSources";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { Tabs } from "../../components/Tabs";
 import { HierarchyTable } from "./HierarchyTable";
-import { SubnetInventory } from "./SubnetInventory";
 
 type GroupRow = GroupTreeNode & { site: string; siteId: string; organization: string; source: string };
 function Directory({ h }: { h: HierarchyResponse }) {
@@ -42,23 +41,22 @@ function Directory({ h }: { h: HierarchyResponse }) {
         { id: "name", header: "Group", cell: ({ row }) => <div><Link className="font-semibold text-sky-800 hover:underline" to={link(row.original)}>{row.original.name || "Unnamed group"}</Link><p className="mt-1 text-xs text-slate-500">ID {row.original.external_id}{row.original.is_active === false ? " / inactive" : ""}</p></div> },
         { id: "site", header: "Site / source", cell: ({ row }) => <div><span className="font-medium">{row.original.site || "Site not reported"}</span><p className="mt-1 text-xs text-slate-500">{row.original.organization} / {row.original.source}</p></div> },
         { id: "devices", header: "Devices", cell: ({ row }) => <Link className="font-semibold text-sky-800 underline" aria-label={`${row.original.counts.devices} devices in ${row.original.name} at ${row.original.site}`} to={link(row.original, true)}>{row.original.counts.devices}</Link> },
-        { id: "last_seen", header: "Not seen recently", cell: ({ row }) => <Badge tone={row.original.counts.stale || row.original.counts.never_seen ? "warn" : "neutral"}>{row.original.counts.stale + row.original.counts.never_seen}</Badge> },
+        { id: "last_seen", header: "Offline", cell: ({ row }) => <Badge tone={row.original.counts.offline ? "warn" : "neutral"}>{row.original.counts.offline}</Badge> },
         { id: "purpose", header: "Purpose", cell: ({ row }) => <Badge tone={row.original.is_onboarding ? "info" : "neutral"}>{row.original.is_onboarding ? "Onboarding" : "Standard"}</Badge> },
       ]} />
   </div>;
 }
 
 function Workspace({ customer }: { customer: Customer }) {
-  const { filters, update } = useUrlFilters({ view: "list", stale_days: "7" });
+  const { filters, update } = useUrlFilters({ view: "hierarchy", stale_days: "7" });
   const days = [1, 7, 14, 30, 90].includes(Number(filters.stale_days)) ? Number(filters.stale_days) : 7;
   const query = useQuery({ queryKey: ["hierarchy", customer.id, days], queryFn: ({ signal }) => api.get<HierarchyResponse>(`/customers/${customer.id}/hierarchy/`, { stale_days: days }, signal) });
   return <QueryBoundary query={query} isEmpty={(h) => h.organizations.length === 0} empty={<EmptyState title="No groups in the current dataset.">Run a sync after a source mapping is approved.</EmptyState>}>{(h) => <div className="space-y-3">
     {h.hierarchy_status.includes("not_collected") ? <Notice tone="warn">Some source hierarchy lists were not collected. This directory may be incomplete.</Notice> : null}
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><p>As of {h.as_of.map(formatUtc).join(", ")} / {h.data_basis.join(", ")}</p><label className="flex items-center gap-2">Not seen recently after<select className="input py-1" value={days} onChange={(event) => update({ stale_days: event.target.value })}>{[1, 7, 14, 30, 90].map((day) => <option key={day} value={day}>{day} days</option>)}</select></label></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><p>As of {h.as_of.map(formatUtc).join(", ")} / {h.data_basis.join(", ")}</p><label className="flex items-center gap-2">Offline after<select className="input py-1" value={days} onChange={(event) => update({ stale_days: event.target.value })}>{[1, 7, 14, 30, 90].map((day) => <option key={day} value={day}>{day} days</option>)}</select></label></div>
     <Tabs label="Group navigation" active={filters.view} onChange={(view) => update({ view })} tabs={[
-      { id: "list", label: "Group list", content: <Directory h={h} /> },
       { id: "hierarchy", label: "Hierarchy", content: <HierarchyTable h={h} staleDays={days} /> },
-      { id: "subnets", label: "Subnets", content: <SubnetInventory customer={customer} /> },
+      { id: "list", label: "Group list", content: <Directory h={h} /> },
     ]} />
     {h.unassigned.devices ? <Notice tone="warn">{h.unassigned.devices} device(s) are outside the listed groups. <Link className="underline" to="/assets">Open device inventory</Link>.</Notice> : null}
     {h.devices_without_asset ? <p className="text-xs text-slate-500">{h.devices_without_asset} source device-list entries have no inventory record and are not included in device totals.</p> : null}
@@ -67,5 +65,5 @@ function Workspace({ customer }: { customer: Customer }) {
 
 export function GroupsPage() {
   const { selected } = useCustomers();
-  return <><PageHeader title="Groups & network" subtitle="Find a group, open its devices or inspect reported network evidence." />{!selected ? <SelectCustomer /> : <><DataSources customer={selected} compact /><Workspace key={selected.id} customer={selected} /></>}</>;
+  return <><PageHeader title="Sites & groups" subtitle="Organisations, sites and agent groups with their device health. Each number opens the devices behind it." />{!selected ? <SelectCustomer /> : <><DataSources customer={selected} compact /><Workspace key={selected.id} customer={selected} /></>}</>;
 }

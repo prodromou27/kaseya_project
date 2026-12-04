@@ -1,5 +1,10 @@
 # Changelog
 
+## SIT-02 - 2026-12-04 - Sites & groups area
+
+- **Groups & network** is now **Sites & groups** and opens on the hierarchy. Its columns are compliance, failed, low disk, offline, no agent and wrong placement; each number opens the devices behind it (compliance opens the devices with missing updates). No update data shows *Not reported*; wrong placement shows *Not set up* until a placement rule is saved. The *Subnets* tab moves to Networks.
+- A group's page gains **Patch status** (compliance, up to date, pending, failed, not reporting, and a breakdown by ring) and an *Onboarding group* badge; *Open in Assets* is renamed **Open devices**.
+
 ## SIT-01 - 2026-12-04 - Hierarchy health counts
 
 - `GET /customers/{id}/hierarchy/` counts per group, site, organisation and *unassigned* now include `offline`, `low_disk`, `patch_known`, `patch_compliant`, `patch_failed` and `wrong_placement` (null until a placement rule is saved). Each uses the device-list filter definition (`offline=true`, `issue=low_disk`, `missing_updates=none`, `patch_failure=any`), so a count always equals the device list it links to. Fixture-based tests only.

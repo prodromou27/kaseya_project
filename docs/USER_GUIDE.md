@@ -762,3 +762,13 @@ policy, system-disk free space, IPv4 addresses and last seen. Anything VSA X did
 **Open in VSA X** is not available: Kaseya does not document a console address for a device. The **Patching** tab
 shows the device's OS updates and its patch errors; **Changes** opens the Changes page searched for this device's
 hostname (the Changes page also has a **Device** search box). The old *Overview* tab is now **Details**.
+
+## Sites & groups (stage 6)
+
+**Sites & groups** opens on the organisation → site → group **Hierarchy**. Each row shows devices, compliance (devices
+with no OS update available, of those whose updates were read; *Not reported* when none were), failed patches, low
+disk, offline (choose the days), no agent and wrong placement (devices whose custom fields point to another group;
+*Not set up* until a placement rule is saved under Group moves). Every number opens the devices behind it with the same
+rule; compliance opens the devices with missing updates. **Group list** is the searchable list of groups. A group's
+page shows its **Patch status**, with a breakdown by ring when a ring field is set, marks onboarding groups, and keeps
+its network evidence. Subnets per site and group are under **Networks**.

@@ -578,6 +578,14 @@ export type NodeCounts = {
   agent_not_installed: number;
   no_network_data: number;
   no_update_data: number;
+  /** SIT-01 health counts: same definitions as the device-list filters they link to. */
+  offline: number;
+  low_disk: number;
+  patch_known: number;
+  patch_compliant: number;
+  patch_failed: number;
+  /** null until a placement rule is saved. */
+  wrong_placement: number | null;
 };
 export type GroupTreeNode = { is_onboarding?: boolean; external_id: string; instance_id?: string; name: string; is_active: boolean | null; counts: NodeCounts };
 export type SiteTreeNode = { external_id: string; name: string; groups: GroupTreeNode[]; counts: NodeCounts };

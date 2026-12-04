@@ -8,7 +8,7 @@ import { Badge, Notice, PageHeader } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
 import { formatUtc } from "../../lib/format";
-import type { Adapter, Customer, GroupNetwork } from "../../lib/types";
+import type { Adapter, Customer, GroupNetwork, PatchingOverview } from "../../lib/types";
 import { NetworkReview } from "./ExpectedSubnets";
 import { GroupSuggestions } from "./GroupSuggestions";
 import { SelectCustomer } from "../../components/SelectCustomer";
@@ -51,11 +51,39 @@ function GroupPurpose({ customer, groupId, instance }: { customer: Customer; gro
   const save = useMutation({ onError: () => setOptimistic(null), mutationFn: (is_onboarding: boolean) => api.post<{ is_onboarding: boolean }>(url, { is_onboarding }), onSuccess: (saved) => { qc.setQueryData(["group-purpose", customer.id, groupId, instance], saved); void qc.invalidateQueries({ queryKey: ["group-purpose", customer.id] }); void qc.invalidateQueries({ queryKey: ["group-move-options", customer.id] }); void qc.invalidateQueries({ queryKey: ["hierarchy", customer.id] }); } });
   return <QueryBoundary query={query}>{(data) => <section className="investigation-card my-3 space-y-2" aria-label="Group purpose">
     <h2 className="text-sm font-semibold">Group purpose</h2>
+    {data.is_onboarding ? <Badge tone="info">Onboarding group</Badge> : null}
     <p className="text-sm">{data.is_onboarding ? "Onboarding group: temporary installation destination. Administrators transfer agents manually when ready." : "Standard agent group. Approved subnets below take priority over observed subnet and naming hints."}</p>
     {customer.my_capabilities.includes("customer.sites.manage") ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={optimistic ?? data.is_onboarding} disabled={save.isPending || optimistic !== null} onChange={(event) => { setOptimistic(event.target.checked); save.mutate(event.target.checked); }} />Use as an onboarding group</label> : null}
     {save.isError ? <p role="alert" className="text-sm text-red-700">Could not save group purpose. Retry.</p> : null}
     {data.is_onboarding ? <GroupSuggestions key={`${groupId}:${instance}`} customer={customer} groupId={groupId} instance={instance} /> : null}
   </section>}</QueryBoundary>;
+}
+
+/** SIT-02: the group's patch status and ring breakdown (Patching overview narrowed to this group's devices). */
+function GroupPatchStatus({ customer, groupId, instance }: { customer: Customer; groupId: string; instance: string }) {
+  const params = { group_id: groupId, ...(instance ? { instance } : {}) };
+  const query = useQuery({
+    queryKey: ["patching-overview", customer.id, "group", groupId, instance],
+    queryFn: ({ signal }) => api.get<PatchingOverview>(`/customers/${customer.id}/patching-overview/`, params, signal),
+  });
+  return <section aria-label="Patch status" className="investigation-card my-3 space-y-2 text-sm">
+    <h2 className="text-sm font-semibold">Patch status</h2>
+    <QueryBoundary query={query}>{(o) => <>
+      <p>
+        <span className="text-lg font-semibold">{o.kpis.compliance_pct === null ? "Not reported" : `${o.kpis.compliance_pct}%`}</span>{" "}
+        <span className="text-slate-600">compliant (target {o.kpis.target_pct}%) · {o.kpis.up_to_date} up to date · {o.kpis.pending} pending ·{" "}
+          <Link className="text-sky-800 underline" to={`/assets?${new URLSearchParams({ ...params, patch_failure: "any" })}`}>{o.kpis.failed} failed</Link> · {o.kpis.not_reporting} not reporting</span>
+      </p>
+      {o.ring_field ? <DataTable caption={`By ring (${o.ring_field})`} rows={o.breakdown.ring} getRowId={(r) => r.key || "none"}
+        emptyTitle="No ring values reported for this group's devices."
+        columns={[
+          { header: "Ring", cell: ({ row }) => row.original.label || "(no value)" },
+          { header: "Devices", accessorKey: "devices" },
+          { header: "Compliance", cell: ({ row }) => row.original.compliance_pct === null ? "Not reported" : `${row.original.compliance_pct}%` },
+          { header: "Failed", accessorKey: "failed" },
+        ]} /> : <p className="text-xs text-slate-500">No ring field is set (Settings → Portal), so rings are not shown.</p>}
+    </>}</QueryBoundary>
+  </section>;
 }
 
 function View({ customer, groupId }: { customer: Customer; groupId: string }) {
@@ -72,8 +100,9 @@ function View({ customer, groupId }: { customer: Customer; groupId: string }) {
           <PageHeader title={n.group?.name || `Group ${groupId}`}
             subtitle={<span>group {groupId} · site {n.group?.site_external_id ?? "?"} · org {n.group?.organization_external_id ?? "?"}{" "}
               · as of {n.as_of.map(formatUtc).join(", ")} · data basis {n.data_basis.join(", ")}</span>}
-            actions={<Link className="btn-secondary" to={`/assets?group_id=${groupId}${n.instance_id ? `&instance=${n.instance_id}` : ""}`}>Open in Assets</Link>} />
+            actions={<Link className="btn-secondary" to={`/assets?group_id=${groupId}${n.instance_id ? `&instance=${n.instance_id}` : ""}`}>Open devices</Link>} />
           <Notice tone="info">{n.note}</Notice>
+          <GroupPatchStatus customer={customer} groupId={groupId} instance={n.instance_id ?? instance} />
           {n.instance_id && n.group_listed ? <GroupPurpose key={`${groupId}:${n.instance_id}`} customer={customer} groupId={groupId} instance={n.instance_id} /> : null}
           {customer.my_capabilities.includes("customer.export") ? <div className="my-3">
             <ExportButton customer={customer} reportType="group_network" label="Export group network" filters={{ group_id: groupId, instance: n.instance_id ?? instance }} />
@@ -139,7 +168,7 @@ export function GroupNetworkPage() {
   const { selected } = useCustomers();
   return (
     <>
-      <p className="mb-1 text-sm"><Link to="/groups" className="text-sky-800 hover:underline">← Groups & network</Link></p>
+      <p className="mb-1 text-sm"><Link to="/groups" className="text-sky-800 hover:underline">← Sites & groups</Link></p>
       {!selected ? <SelectCustomer /> : <View customer={selected} groupId={groupId} />}
     </>
   );
