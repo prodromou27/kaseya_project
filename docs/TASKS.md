@@ -250,6 +250,12 @@ Plan: [superpowers/plans/2026-12-03-redesign-stage3-operations.md](superpowers/p
 - [x] **OPS-02** Operations summary API (KPIs, update status, compliance trend, top errors, sites needing attention) and portal settings (patch target, onboarding days).
 - [x] **OPS-03** Operations dashboard: KPI tiles, Alerts widget, Update status, Top patch errors, Sites needing attention.
 
+## Redesign stage 4 - patching area (2026-12-04)
+
+Plan: [superpowers/plans/2026-12-04-redesign-stage4-patching.md](superpowers/plans/2026-12-04-redesign-stage4-patching.md); spec §8.2.
+
+- [x] **PAT-01** Patch error cause library (30 seeded Windows Update / system codes with documented meanings; super administrators edit, audited).
+
 ## REV-01 - current implementation review fixes (2026-12-03)
 
 - [x] **REV-01** Resolve the seven source-review findings: live move preflight and per-device exclusion; custom-field freshness; explicit bulk mapping acceptance; software tab/saved-view separation; durable cancellable group batches; export scope identity; source-specific placement availability. Additive migration 0022; 930 full backend tests, 16 permission/safety checks, 34 final retention/safety checks, 187 frontend tests, 52 functional browser scenarios plus two final all-page accessibility scenarios. Type/lint/format/schema/build gates pass. Fixture-only; real worker/live/deployment gates remain open. See [REVIEW_FIXES.md](REVIEW_FIXES.md) and its retained evidence.

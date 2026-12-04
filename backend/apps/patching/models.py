@@ -256,3 +256,23 @@ class ExpectedPatchPolicy(models.Model):
 
     def __str__(self) -> str:
         return f"{self.scope_type}:{self.scope_external_id} -> {self.expected_policy_id or 'no policy'}"
+
+
+class PatchErrorCause(models.Model):
+    """PAT-01: the cause library. One row per Windows Update / system error code: its documented meaning and the
+    likely cause and fix (general guidance). Global reference data, no customer data; super administrators edit it."""
+
+    code = models.CharField(max_length=10, primary_key=True, help_text="0x + 8 lowercase hex digits.")
+    meaning = models.CharField(max_length=255)
+    likely_cause = models.CharField(max_length=1000, blank=True)
+    fix = models.CharField(max_length=1000, blank=True)
+    reference_url = models.URLField(max_length=500, blank=True)
+    seeded = models.BooleanField(default=False, help_text="True until an administrator edits the row.")
+    updated_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["code"]
+
+    def __str__(self) -> str:
+        return self.code

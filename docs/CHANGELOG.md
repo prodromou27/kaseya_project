@@ -1,5 +1,11 @@
 # Changelog
 
+## PAT-01 - 2026-12-04 - Patch error cause library (backend)
+
+- New `GET /api/v1/patch-error-causes/` (every signed-in user) and `POST`, `PATCH /{code}/`, `DELETE /{code}/` (super administrators, audited): one row per error code with its documented meaning, likely cause, fix and reference link.
+- Seeded with 30 common Windows Update and system error codes (for example 0x80070643, 0x800f0922, 0x800f081f, 0x80070070, 0x8024402c). Codes are stored as `0x` + 8 lowercase hex digits; `80070643` and `0X80070643` are accepted.
+- Database: migration `patching 0005_patch_error_cause` (additive). Fixture-based tests only.
+
 ## OPS-04 - 2026-12-03 - Stage 3 review fixes
 
 - Two dashboard loads at the same moment no longer fail: alert first-seen dates are written one request per customer at a time and tolerate a row the other request already wrote.
