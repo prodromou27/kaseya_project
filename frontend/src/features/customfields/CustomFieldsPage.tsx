@@ -97,9 +97,9 @@ function NoFields({ customer }: { customer: Customer }) {
   );
 }
 
-function SelectDevices({ customer, onJob }: { customer: Customer; onJob: (id: string) => void }) {
+function SelectDevices({ customer, onJob, initialSearch = "" }: { customer: Customer; onJob: (id: string) => void; initialSearch?: string }) {
   const fields = useEditableFields(customer);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [site, setSite] = useState("");
   const [group, setGroup] = useState("");
   const [os, setOs] = useState("");
@@ -486,8 +486,13 @@ function WaitingForYou({ customer, openId, onOpen }: { customer: Customer; openI
   );
 }
 
-function Workspace({ customer }: { customer: Customer }) {
-  const [tab, setTab] = useState("devices");
+/** ``only`` limits (and orders) the tools shown, with their labels; ``tab``/``onTab`` make the tab URL-controlled (Rings). */
+export function CustomFieldTools({ customer, only, tab: controlled, onTab, initialSearch }: {
+  customer: Customer; only?: [string, string][]; tab?: string; onTab?: (id: string) => void; initialSearch?: string;
+}) {
+  const [own, setOwn] = useState("devices");
+  const tab = controlled ?? own;
+  const setTab = onTab ?? setOwn;
   const [jobId, setJobId] = useState<string | null>(null);
   const canAssign = customer.my_capabilities.includes(CAP.cfAssign);
   const canApply = customer.my_capabilities.includes(CAP.cfApprove);
@@ -495,9 +500,9 @@ function Workspace({ customer }: { customer: Customer }) {
     setJobId(id);
     requestAnimationFrame(() => document.querySelector("[aria-label=\"Custom field job\"]")?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
   };
-  const tabs = [
+  const all = [
     ...(canAssign ? [
-      { id: "devices", label: "Device assignments", content: <SelectDevices customer={customer} onJob={open} /> },
+      { id: "devices", label: "Device assignments", content: <SelectDevices customer={customer} onJob={open} initialSearch={initialSearch} /> },
       { id: "placeholder", label: "Placeholder for all devices", content: <FillEmpty customer={customer} onJob={open} /> },
       { id: "import", label: "Import list", content: <ImportList customer={customer} onJob={open} /> },
       { id: "rings", label: "Rings by name", content: <RingsByName customer={customer} onJob={open} /> },
@@ -505,6 +510,7 @@ function Workspace({ customer }: { customer: Customer }) {
     { id: "history", label: "Assignment history", content: <History customer={customer} onOpen={open} /> },
     { id: "fields", label: "Field overview", content: <FieldOverview customer={customer} /> },
   ];
+  const tabs = only ? only.flatMap(([id, label]) => all.filter((t) => t.id === id).map((t) => ({ ...t, label }))) : all;
   const active = tabs.some((t) => t.id === tab) ? tab : (tabs[0]?.id ?? "history");
   return (
     <div className="space-y-4">
@@ -520,7 +526,7 @@ export function CustomFieldsPage() {
   return (
     <>
       <PageHeader title="Custom fields" subtitle="Assign or update existing VSA X custom fields on workstations: preview, confirm, and verified in VSA X." />
-      {!selected ? <SelectCustomer /> : <Workspace key={selected.id} customer={selected} />}
+      {!selected ? <SelectCustomer /> : <CustomFieldTools key={selected.id} customer={selected} />}
     </>
   );
 }

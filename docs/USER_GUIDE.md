@@ -791,3 +791,13 @@ when it disagrees it says *Conflicting evidence* and you decide. *In place* mean
 group; *No suggestion* means nothing points anywhere, which is not evidence of a wrong group. When a ring field is set,
 the ring most devices of the suggested group use is shown. **Propose move** opens the usual move step; **Assign ring**
 opens Rings. Links from the Sites & groups *Wrong placement* column open this page filtered to that group.
+
+## Group moves and Rings (stage 6)
+
+The Group moves pages share one row of links: **By list**, **By name** and **By custom fields** (for users who may
+propose moves), **Onboarding destinations** (the onboarding groups, whose pages suggest destinations),
+**Placement**, **History & jobs** (suggestions, results and running jobs) and **Onboarding check**.
+
+**Rings** puts devices in patch rings by setting the ring custom field in VSA X, with the same preview, confirmation
+and verification as other custom fields: **Rings by name**, **Device assignments**, **Import list** and **History**.
+Other custom fields stay on the **Custom fields** page.

@@ -18,6 +18,7 @@ import {
   type ReconciliationRun,
 } from "../../lib/types";
 import { SelectCustomer } from "../../components/SelectCustomer";
+import { GroupMovesNav } from "../groups/GroupMovesNav";
 
 function Eligibility({ customer }: { customer: Customer }) {
   const query = useQuery({
@@ -217,6 +218,7 @@ export function OnboardingPage() {
     <>
       <PageHeader title="Onboarding check"
         subtitle="Compare a customer's expected device list with the latest complete VSA X snapshot. Read-only: nothing is changed in VSA X." />
+      <GroupMovesNav />
       {!selected ? (
         <SelectCustomer />
       ) : (

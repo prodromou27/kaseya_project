@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
-import { Tabs } from "../../components/Tabs";
 import { QueryBoundary } from "../../components/States";
 import { Badge, Field, Notice, PageHeader } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
@@ -12,6 +11,7 @@ import { useCustomers } from "../../lib/customerContext";
 import { formatUtc } from "../../lib/format";
 import type { Customer, Paginated } from "../../lib/types";
 import { useUrlFilters } from "../../lib/useUrlFilters";
+import { GroupMovesNav } from "./GroupMovesNav";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { SuggestionEvidence, type GroupSuggestion } from "./GroupSuggestions";
 import { MoveBatchJobs, useMoveBatch } from "./MoveBatches";
@@ -337,7 +337,7 @@ function Requests({ customer }: { customer: Customer }) {
 }
 
 function Workspace({ customer }: { customer: Customer }) {
-  const { filters, update } = useUrlFilters({ tab: "results" });
+  const { filters } = useUrlFilters({ tab: "results" });
   const canList = customer.my_capabilities.includes("customer.group_move.propose");
   const tabs = [
     { id: "results", label: "Suggestions & results", content: <Requests customer={customer} /> },
@@ -347,13 +347,15 @@ function Workspace({ customer }: { customer: Customer }) {
       { id: "placement", label: "By custom fields", content: <PlacementMoves customer={customer} /> },
     ] : []),
   ];
-  return <><MoveBatchJobs customer={customer} /><Tabs label="Group moves" tabs={tabs} active={tabs.some((t) => t.id === filters.tab) ? filters.tab : "results"} onChange={(id) => update({ tab: id }, true)} /></>;
+  const current = tabs.find((t) => t.id === filters.tab) ?? tabs[0];
+  return <><MoveBatchJobs customer={customer} />{current ? <section aria-label={current.label}>{current.content}</section> : null}</>;
 }
 
 export function GroupMovesPage() {
   const { selected } = useCustomers();
   return <>
     <PageHeader title="Group moves" subtitle="Move a list of devices to a group, review suggestions from engineers and see the result of every move." />
+    <GroupMovesNav />
     {!selected ? <SelectCustomer /> : <Workspace key={selected.id} customer={selected} />}
   </>;
 }

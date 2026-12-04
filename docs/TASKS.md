@@ -291,3 +291,4 @@ Plan: [superpowers/plans/2026-12-04-redesign-stage6-areas.md](superpowers/plans/
 - [x] **SIT-02** Sites & groups: hierarchy first with linked health columns; group page patch status by ring and onboarding badge; Subnets tab moved to Networks.
 - [x] **NET-01** Networks area: Subnets, Unexpected subnets, Expected subnets review (gated by networks permission); old subnets URL redirects.
 - [x] **PLC-01** Placement evidence API (subnet > custom field > name; conflicts never auto-picked) and Placement page with Propose move / Assign ring.
+- [x] **OPS-01** Group moves area nav (tabs as links) on Group moves, Placement, Onboarding check; Rings page reusing the custom-field tools.

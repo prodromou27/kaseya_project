@@ -1,5 +1,10 @@
 # Changelog
 
+## OPS-01 - 2026-12-04 - Group moves and Rings areas
+
+- Group moves, Placement and Onboarding check share one row of links: **By list**, **By name**, **By custom fields** (with the propose permission), **Onboarding destinations**, **Placement**, **History & jobs** and **Onboarding check**. The Group moves tabs became these links (`/group-moves?tab=list|prefix|placement|results`), so each can be bookmarked.
+- New **Rings** page (`/rings`): the ring tools of the custom-field workflow (Rings by name, Device assignments, Import list, History). `/rings?tab=assignments&search=<hostname>` opens a device search (used by Placement's *Assign ring*). The general **Custom fields** page stays.
+
 ## PLC-01 - 2026-12-04 - Placement evidence
 
 - New `GET /customers/{id}/group-placement/compare/` (accepts the device filters, paginated): for each current device its group and the evidence about where it belongs, strongest first: subnet (approved, then observed on other groups' devices), the custom-field placement rule, and the hostname prefix. A group is suggested only when all definite evidence agrees; conflicting evidence is reported and never picked. When a ring field is set, the ring most devices of the suggested group use is shown. Read-only; customer-scoped. Fixture-based tests only.

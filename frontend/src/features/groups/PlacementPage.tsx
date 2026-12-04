@@ -10,6 +10,7 @@ import { PageHeader } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
 import type { Customer, Paginated } from "../../lib/types";
+import { GroupMovesNav } from "./GroupMovesNav";
 import { ProposeGroupMove } from "./GroupMovesPage";
 
 type GroupRef = { external_id: string; name: string };
@@ -90,6 +91,7 @@ export function PlacementPage() {
   const { selected } = useCustomers();
   return <>
     <PageHeader title="Placement" subtitle="Compare each device's group with the subnet, custom field and name evidence. Conflicting evidence is never decided for you." />
+    <GroupMovesNav />
     {!selected ? <SelectCustomer /> : <View key={selected.id} customer={selected} />}
   </>;
 }
