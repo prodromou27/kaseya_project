@@ -303,3 +303,78 @@ def test_recipients_query_count_does_not_grow_with_members(world):
     after = count()
     assert after == before, (before, after)
     assert len(notify.recipients(world.customer_a, "sync_failed")) >= 15
+
+
+# --- remaining review improvements ----------------------------------------------------------------------------------
+
+
+def test_batch_items_are_quiet_and_summarised(world, monkeypatch):
+    from apps.inventory.models import GroupMoveBatch
+
+    from .factories import MembershipFactory, UserFactory, role
+
+    batch = GroupMoveBatch.objects.create(
+        customer=world.customer_a, requested_by=world.admin_a, mode="suggest", origin="manual", reason="tidy"
+    )
+    with notify.quiet():
+        for i in range(3):
+            record_event(
+                action="group_move.proposed",
+                outcome="success",
+                actor=world.admin_a,
+                customer=world.customer_a,
+                target_type="group_move_request",
+                target_id=f"p{i}",
+                metadata={},
+            )
+            record_event(
+                action="group_move.execute_succeeded",
+                outcome="success",
+                actor=world.admin_a,
+                customer=world.customer_a,
+                target_type="group_move_request",
+                target_id=f"p{i}",
+                metadata={},
+            )
+    assert not Alert.objects.exists()
+    monkeypatch.setattr(notify, "_batch_counts", lambda b: {"waiting": 3, "succeeded": 0, "other": 0, "total": 3})
+    approver = UserFactory(email="approver2@example.test")
+    MembershipFactory(customer=world.customer_a, user=approver, role=role("admin"))
+    record_event(
+        action="group_move.batch_completed",
+        outcome="success",
+        actor=world.admin_a,
+        customer=world.customer_a,
+        target_type="group_move_batch",
+        target_id=str(batch.id),
+        metadata={},
+    )
+    assert titles(approver, "approval_waiting") == ["3 group moves wait for approval (ACME)"]
+    assert not titles(world.admin_a, "approval_waiting")  # the requester
+    batch.mode = "move"
+    batch.save()
+    monkeypatch.setattr(notify, "_batch_counts", lambda b: {"waiting": 0, "succeeded": 2, "other": 1, "total": 3})
+    record_event(
+        action="group_move.batch_failed",
+        outcome="success",
+        actor=world.admin_a,
+        customer=world.customer_a,
+        target_type="group_move_batch",
+        target_id=str(batch.id),
+        metadata={},
+    )
+    assert titles(world.admin_a, "job_finished") == ["Your batch of group moves stopped: 2 of 3 moved (ACME)"]
+
+
+def test_returning_issue_not_announced_again_within_a_week(world, monkeypatch):
+    from apps.alerts import issues
+
+    follow(world.viewer_a, "new_issues")
+    counts = {"low_disk": 3}
+    monkeypatch.setattr(issues, "cached_counts", lambda customer: dict(counts))
+    assert notify.new_issues(world.customer_a) == 1
+    counts.clear()
+    assert notify.new_issues(world.customer_a) == 0  # gone
+    counts["low_disk"] = 2
+    assert notify.new_issues(world.customer_a) == 0  # back the next day: not news
+    assert len(titles(world.viewer_a, "new_issues")) == 1

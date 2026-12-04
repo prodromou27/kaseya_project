@@ -78,4 +78,22 @@ describe("status updates (NTF-03)", () => {
     expect(digest).toBeDisabled();
     expect(screen.getByText(/Email is not set up/)).toBeInTheDocument();
   });
+
+  it("moves focus into the panel, closes when focus leaves, and returns focus after Mark all as read", async () => {
+    routes();
+    renderApp("/reports");
+    const bell = await screen.findByRole("button", { name: /Status updates/ });
+    expect(bell).not.toHaveAttribute("aria-controls");
+    await userEvent.click(bell);
+    const panel = await screen.findByRole("region", { name: "Status updates" });
+    expect(bell).toHaveAttribute("aria-controls", panel.id);
+    await waitFor(() => expect(panel).toHaveFocus());
+    await userEvent.click(within(panel).getByRole("button", { name: "Mark all as read" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Status updates/ })).toHaveFocus());
+    // The panel stays open; tabbing past its last link closes it.
+    const again = screen.getByRole("region", { name: "Status updates" });
+    within(again).getByRole("link", { name: "What I follow" }).focus();
+    await userEvent.tab();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Status updates" })).not.toBeInTheDocument());
+  });
 });

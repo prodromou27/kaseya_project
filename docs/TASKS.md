@@ -135,6 +135,7 @@ modules below are read-only toward VSA X, customer-scoped, audited where they ch
 fixture-verified only (no live VSA X validation).
 
 - [x] **OPS-01** `vsa_probe` read-only command: which VSA X sections return data (field names/counts only). Commit d8a955e.
+- [x] **NTF-06** Batch summaries, 7-day repeat window for alerts, digest lock/email/follow filters, bell focus (`test_notifications.py`, `test_notification_digest.py`, `statusUpdates.test.tsx`).
 - [x] **NTF-05** Status update recipients in a fixed number of queries (`test_recipients_query_count_does_not_grow_with_members`, `test_bulk_capabilities_match_single_user_check`).
 - [x] **NTF-03** Bell panel and "What I follow" (`statusUpdates.test.tsx`). Stage 8 complete.
 - [x] **NTF-02** Daily email digest (`test_notification_digest.py`).

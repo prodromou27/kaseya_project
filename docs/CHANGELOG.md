@@ -1,5 +1,12 @@
 # Changelog
 
+## NTF-06 - 2026-12-04 - Status updates: quieter batches and alerts, safer digest, bell keyboard use
+
+- A group-move batch sends one summary update when it ends instead of one per device (approvers: "N group moves wait for approval"; requester: "N of M moved").
+- A dashboard alert that disappears and comes back within 7 days is not announced again.
+- The daily digest only lists kinds you still follow, skips accounts without an email address, and two overlapping digest runs can no longer email the same updates twice.
+- Bell panel: focus moves into it when it opens, tabbing out closes it, and focus returns to the bell after *Mark all as read*.
+
 ## NTF-05 - 2026-12-04 - Status updates scale with large tenants
 
 - Working out who receives a status update now takes a fixed number of database queries, however many users a customer has (it was one query per user). Who receives what is unchanged.

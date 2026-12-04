@@ -7,6 +7,10 @@ may read the customer (approvals: who may approve, never the requester). Nothing
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import timedelta
 from typing import Any
 
 from apps.accounts.roles import Cap
@@ -25,6 +29,22 @@ KIND_INFO: dict[str, tuple[str, str]] = {
     "approval_waiting": ("Approvals waiting", "A group move or custom field change waits for your approval."),
     "report_delivered": ("Scheduled reports", "A scheduled report you receive is ready."),
 }
+
+
+# While a group-move batch runs, its per-device events are not announced one by one; the batch's end is summarised.
+_QUIET: ContextVar[bool] = ContextVar("okp_notify_quiet", default=False)
+_BATCH_ITEM_ACTIONS = ("group_move.proposed", "group_move.execute_")
+# A dashboard alert that disappears and comes back within this time is not announced again.
+REPEAT_AFTER = timedelta(days=7)
+
+
+@contextmanager
+def quiet() -> Iterator[None]:
+    token = _QUIET.set(True)
+    try:
+        yield
+    finally:
+        _QUIET.reset(token)
 
 
 def follows(user: Any) -> set[str]:
@@ -77,8 +97,10 @@ def _actor_only(event: Any) -> list[Any] | None:
     return [event.actor] if event.actor_id else None
 
 
+_BATCH_END = ("group_move.batch_completed", "group_move.batch_failed", "group_move.batch_cancelled")
 _ACTIONS = frozenset(
     {
+        *_BATCH_END,
         "sync.completed",
         "sync.failed",
         "report.generated",
@@ -114,6 +136,8 @@ def on_event(event: Any) -> int:
     )
     if not relevant or event.customer_id is None:
         return 0
+    if _QUIET.get() and action.startswith(_BATCH_ITEM_ACTIONS):
+        return 0
     customer = event.customer
     code = customer.code
     meta = event.metadata or {}
@@ -137,6 +161,8 @@ def on_event(event: Any) -> int:
         )
     if action == "report.generated":
         return _report_generated(event, customer)
+    if action in _BATCH_END:
+        return _batch_finished(event, customer)
     if action == "custom_field.execution_finished":
         creator = _job_creator(event.target_id)
         if creator is None:
@@ -179,6 +205,43 @@ def on_event(event: Any) -> int:
             link="/custom-fields",
         )
     return 0
+
+
+def _batch_counts(batch: Any) -> dict[str, int]:
+    from apps.inventory.models import GroupMoveRequest
+
+    items = batch.items.all()
+    waiting = GroupMoveRequest.objects.filter(
+        pk__in=items.exclude(proposal=None).values("proposal_id"), state="pending"
+    ).count()
+    succeeded = items.filter(state="succeeded").count()
+    total = items.count()
+    return {"waiting": waiting, "succeeded": succeeded, "other": total - succeeded, "total": total}
+
+
+def _batch_finished(event: Any, customer: Any) -> int:
+    """One update for a whole batch: approvers are told how many suggestions wait; the requester how it went."""
+    from apps.inventory.models import GroupMoveBatch
+
+    batch = GroupMoveBatch.objects.filter(pk=_uuid(event.target_id), customer=customer).first()
+    if batch is None:
+        return 0
+    counts = _batch_counts(batch)
+    code = customer.code
+    if batch.mode == "suggest":
+        n = counts["waiting"]
+        if not n:
+            return 0
+        users = recipients(customer, "approval_waiting", cap=Cap.CUSTOMER_APPROVE_MOVE, exclude=[batch.requested_by_id])
+        title = f"{n} group move{'s wait' if n != 1 else ' waits'} for approval ({code})"
+        return send("approval_waiting", customer, users, title, link="/group-moves")
+    stopped = event.action != "group_move.batch_completed"
+    title = (
+        f"Your batch of group moves {'stopped' if stopped else 'finished'}: "
+        f"{counts['succeeded']} of {counts['total']} moved ({code})"
+    )
+    users = recipients(customer, "job_finished", only=[batch.requested_by_id])
+    return send("job_finished", customer, users, title, link="/group-moves")
 
 
 def _report_generated(event: Any, customer: Any) -> int:
@@ -227,7 +290,18 @@ def new_issues(customer: Any) -> int:
         )
         if not fresh:
             return 0
-        IssueState.objects.filter(pk__in=[s.pk for s in fresh]).update(notified_at=timezone.now())
+        now = timezone.now()
+        IssueState.objects.filter(pk__in=[s.pk for s in fresh]).update(notified_at=now)
+        # An alert that went away and came back within REPEAT_AFTER was already announced: not news.
+        recent = set(
+            Alert.objects.filter(kind="new_issues", customer=customer, created_at__gte=now - REPEAT_AFTER).values_list(
+                "title", flat=True
+            )
+        )
+        prefix = f"New alert for {customer.code}: "
+        fresh = [s for s in fresh if not any(t.startswith(prefix + DEFINITIONS[s.key][1] + " (") for t in recent)]
+        if not fresh:
+            return 0
         users = recipients(customer, "new_issues")
         for state in fresh:
             _cat, title, link, _action = DEFINITIONS[state.key]

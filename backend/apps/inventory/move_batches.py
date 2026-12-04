@@ -170,6 +170,13 @@ def run(batch_id):
         batch.state, batch.started_at, batch.heartbeat_at = "running", timezone.now(), timezone.now()
         batch.error_code = ""
         batch.save()
+    from apps.alerts.notify import quiet
+
+    with quiet():  # NTF: one summary update at the end instead of one per device
+        return _run_items(batch)
+
+
+def _run_items(batch):
     for item in batch.items.select_related("proposal").order_by("position"):
         started = time.monotonic()
         batch.refresh_from_db(fields=["state", "cancel_requested"])

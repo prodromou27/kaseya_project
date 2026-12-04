@@ -449,3 +449,8 @@ Expected subnets are reviewed on Networks → Expected subnets by users with the
   marked. Links start with `PORTAL_PUBLIC_URL` (environment; default the first `DJANGO_CSRF_TRUSTED_ORIGINS` entry).
   A send error is logged as `notification_digest_failed` (no message body) and retried next hour. Each digest is
   audited as `notification.digest_sent` (count only). No migration.
+- **NTF-06 (no migration):** group-move batches run their per-device events quietly and send one update when the
+  batch ends (`group_move.batch_completed` / `_failed` / `_cancelled`). A dashboard alert announced in the last 7 days
+  is not announced again when it returns. Each user's digest is sent under a row lock (`SELECT ... FOR UPDATE SKIP
+  LOCKED`), so overlapping runs or a redelivered task cannot email the same updates twice; accounts without an email
+  address are skipped.

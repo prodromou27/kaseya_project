@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -44,8 +45,6 @@ def _body(rows: list[Alert]) -> str:
 
 def send_digests(now: datetime | None = None) -> int:
     """Email every user who is due; returns how many were emailed."""
-    from apps.core import email
-
     from . import notify_views
 
     if not notify_views.email_available():
@@ -57,20 +56,44 @@ def send_digests(now: datetime | None = None) -> int:
         .select_related("user")
     )
     sent = 0
-    for pref in due:
+    for pk in list(due.values_list("pk", flat=True)):
+        sent += _send_one(pk, now)
+    return sent
+
+
+def _send_one(pref_pk: Any, now: datetime) -> int:
+    """One user's digest, under a row lock: an overlapping run skips this user instead of emailing twice."""
+    from apps.core import email
+
+    from . import notify
+
+    with transaction.atomic():
+        pref = (
+            NotificationPreference.objects.select_for_update(skip_locked=True, of=("self",))
+            .filter(pk=pref_pk)
+            .filter(Q(last_digest_at__isnull=True) | Q(last_digest_at__lte=now - DUE_AFTER))
+            .select_related("user")
+            .first()
+        )
+        if pref is None:
+            return 0  # another run has it, or already sent
         user = pref.user
+        if not user.email:
+            return 0  # nowhere to send; nothing is retried
         readable = _readable(user)
-        rows = Alert.objects.filter(user=user, emailed_at__isnull=True, read_at__isnull=True).select_related("customer")
+        rows = Alert.objects.filter(
+            user=user, emailed_at__isnull=True, read_at__isnull=True, kind__in=list(notify.follows(user))
+        ).select_related("customer")
         if readable is not None:
             rows = rows.filter(customer_id__in=readable)
         batch = list(rows.order_by("created_at"))
         if not batch:
-            continue
+            return 0
         try:
             email.send_portal_email([user.email], f"Portal updates: {len(batch)} new", _body(batch))
         except Exception as exc:  # retried next run; the body is not logged
             logger.warning("notification_digest_failed", extra={"user_id": str(user.pk), "error": type(exc).__name__})
-            continue
+            return 0
         Alert.objects.filter(pk__in=[a.pk for a in batch]).update(emailed_at=now)
         pref.last_digest_at = now
         pref.save(update_fields=["last_digest_at", "updated_at"])
@@ -82,5 +105,4 @@ def send_digests(now: datetime | None = None) -> int:
             target_id=str(user.pk),
             metadata={"updates": len(batch)},
         )
-        sent += 1
-    return sent
+        return 1

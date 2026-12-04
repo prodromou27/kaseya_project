@@ -429,7 +429,7 @@ list and download it as a CSV to-do list. Fix the items in VSA X; the list updat
 
 The **bell** in the top bar shows how many updates you have not read. Click it for the latest eight: click one to open
 its page (it is marked read and its customer selected), **Mark all as read**, **See all updates** or **What I follow**.
-Escape or a click elsewhere closes it.
+Keyboard focus moves into the panel when it opens; Escape, a click elsewhere or tabbing out of it closes it.
 
 **Status updates** (the page behind the bell) has three tabs:
 
@@ -441,11 +441,17 @@ Escape or a click elsewhere closes it.
   - *My finished jobs*: a report, group move, custom field change or onboarding check you started;
   - *Approvals waiting*: a group move or custom field change waits for you (only if you may approve, and never for
     your own request);
-  - *Scheduled reports*: a scheduled report you receive is ready.
+  - *Scheduled reports*: a scheduled report you receive is ready. If a scheduled report fails, only its owner is
+    told (under *My finished jobs*); the people it is sent to are not.
+
+  A group-move batch sends one update when it ends (for a batch of suggestions: how many wait for approval; for a
+  batch of moves: how many of the devices moved), not one per device. A dashboard alert that disappears and comes
+  back within 7 days is not announced again.
 
   By default you follow failed syncs, your finished jobs, approvals and scheduled reports.
   **Send me a daily email digest** emails you once a day the updates you have not read yet (titles and links only,
-  never report data). It is available when an administrator has set up email under Settings → Email.
+  never report data), only for the kinds you still follow. It is available when an administrator has set up email
+  under Settings → Email and your account has an email address.
 - **My watches**: choose a customer and what you want to hear about: a new device, a device not seen for a number of
   days, a disk turning critical, a program appearing (for example remote-access tools) or a compliance score dropping
   below a percentage. After each sync you get one update per watch listing only what is new since the last check.

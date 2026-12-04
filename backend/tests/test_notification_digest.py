@@ -97,3 +97,21 @@ def test_send_error_keeps_updates(world, monkeypatch):
     a.refresh_from_db()
     assert a.emailed_at is None
     assert NotificationPreference.objects.get(user=world.viewer_a).last_digest_at is None
+
+
+def test_user_without_email_is_skipped(world, outbox):
+    smtp_on()
+    world.viewer_a.email = ""
+    world.viewer_a.save(update_fields=["email"])
+    digest_on(world.viewer_a)
+    update(world, world.viewer_a)
+    assert digest.send_digests() == 0 and not outbox
+
+
+def test_unfollowed_kinds_left_out(world, outbox):
+    smtp_on()
+    digest_on(world.viewer_a)  # follows sync_failed only
+    update(world, world.viewer_a)
+    Alert.objects.create(user=world.viewer_a, customer=world.customer_a, kind="sync_completed", title="Done", link="/")
+    assert digest.send_digests() == 1
+    assert "Done" not in outbox[0][2] and outbox[0][1] == "Portal updates: 1 new"

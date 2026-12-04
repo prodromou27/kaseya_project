@@ -38,6 +38,7 @@ export function AlertBell() {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const { select } = useCustomers();
   const latest = useQuery({
     queryKey: ["alerts", "latest"],
@@ -46,9 +47,11 @@ export function AlertBell() {
   });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["alerts"] });
   const read = useMutation({ mutationFn: (id: string) => api.post(`/alerts/${id}/read/`), onSuccess: refresh });
-  const readAll = useMutation({ mutationFn: () => api.post("/alerts/read-all/"), onSuccess: refresh });
+  // The "Mark all as read" button disappears once nothing is unread: give focus back to the bell, not to the page.
+  const readAll = useMutation({ mutationFn: () => api.post("/alerts/read-all/"), onSuccess: () => { refresh(); button.current?.focus(); } });
   useEffect(() => {
     if (!open) return;
+    panel.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
     const onClick = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("keydown", onKey);
@@ -56,8 +59,9 @@ export function AlertBell() {
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onClick); };
   }, [open]);
   return (
-    <div ref={wrap} className="relative">
-      <button ref={button} type="button" aria-expanded={open} aria-controls="status-updates-panel" onClick={() => setOpen(!open)}
+    <div ref={wrap} className="relative"
+      onBlur={(e) => { if (open && e.relatedTarget && !wrap.current?.contains(e.relatedTarget as Node)) setOpen(false); }}>
+      <button ref={button} type="button" aria-expanded={open} aria-controls={open ? "status-updates-panel" : undefined} onClick={() => setOpen(!open)}
         aria-label={unread ? `Status updates, ${unread} unread` : "Status updates"}
         className="relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
@@ -66,7 +70,7 @@ export function AlertBell() {
         {unread ? <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-semibold leading-5 text-white">{unread > 99 ? "99+" : unread}</span> : null}
       </button>
       {open ? (
-        <section id="status-updates-panel" aria-label="Status updates"
+        <section ref={panel} id="status-updates-panel" aria-label="Status updates" tabIndex={-1}
           className="absolute right-0 z-40 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white p-3 text-slate-900 shadow-lg">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Status updates</h2>
