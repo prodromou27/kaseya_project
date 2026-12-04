@@ -533,9 +533,14 @@ export type ReportTemplate = {
   filters: Record<string, { type: string; required: boolean; choices?: string[] }>;
   limitations: string;
   builder?: boolean;
+  /** RPB-03: a builder specification when the builder can express this fixed report. */
+  builder_preset?: Record<string, unknown> | null;
 };
 
-export type ReportDefinitionRow = { id: string; name: string; report_type: string; format: string; filters: Record<string, unknown>; options?: Record<string, unknown>; owner: string };
+export type ReportDefinitionRow = {
+  id: string; name: string; report_type: string; format: string; filters: Record<string, unknown>; options?: Record<string, unknown>; owner: string;
+  shared?: boolean; is_mine?: boolean;
+};
 
 export type ReportScheduleRow = {
   id: string;

@@ -1,5 +1,11 @@
 # Changelog
 
+## RPB-04 - 2026-12-04 - Reports area: builder with filters, grouping and charts; saved reports
+
+- **Reports** has four pages: **Report builder** (*Templates* and *Build your own*), **Saved reports**, **Schedules** and **Downloads** (generated reports and those delivered to you). Old links (`?tab=new|custom|history|scheduled|inbox`) open the matching page.
+- The builder adds device filters (site, group, OS and the Devices page's other filters), a time range for data with a date, **Group by** and a **Chart** (bar, donut, line by day) with a *Show as table* view. **Save report** with *Share with the team*.
+- Templates the builder can express offer **Open in the report builder**.
+
 ## RPB-03 - 2026-12-04 - Shared saved reports, widget data and builder templates
 
 - Saved reports can be **shared with the team** (`shared` on report definitions): everyone with export on the customer sees them; only the owner edits or deletes them. Sharing is audited.

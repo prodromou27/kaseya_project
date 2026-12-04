@@ -180,13 +180,18 @@ Open **Autotask PSA → Tickets**. Filter by customer, status, priority, created
 
 ## 8. Generate and schedule reports
 
-1. Open **Reports → Report Builder**.
-2. Choose report type and authorized customer.
-3. Set time range, filters, columns and format.
-4. Inspect preview and the freshness/provenance panel.
-5. Generate asynchronously; monitor job progress.
-6. Download when complete. If a report is stale or incomplete, label that in downstream communications.
-7. Save a view or request a schedule only if your role permits.
+**Reports** has four pages (links under the title and in the menu):
+
+* **Report builder**:
+  * *Templates* lists the ready-made reports. Pick one, set its filters and format, and press **Generate**. Templates
+    the builder can express also offer **Open in the report builder**, which opens them prefilled so you can change
+    them.
+  * *Build your own* is the custom builder (below).
+* **Saved reports**: your reports and the reports your team shared, marked *Shared* or *Private*. Only the owner can
+  share, stop sharing or delete a report. Custom reports open in the builder.
+* **Schedules**: your saved reports with their daily, weekly or monthly schedules and recipients.
+* **Downloads**: the reports generated for this customer (download, regenerate from the same snapshot) and the
+  scheduled reports delivered to you.
 
 Exports can contain sensitive operational data. Use approved storage and recipients. Download access can expire or be revoked.
 
@@ -365,18 +370,31 @@ endpoints report, not the physical network.
 
 ## Custom reports
 
-**Reports → Custom report** builds your own report in four steps: pick the data (devices, health, software, Windows
-updates, compliance, third-party patching or subnets), tick the columns, add filters (for example *Disk is
-critical*, *Days since seen ≥ 14*, *Program contains Chrome*, *Version state is outdated*), and choose the sort and
-format (Excel, CSV or PDF). **Preview** shows the first 100 rows. **Generate report** creates the file and offers
-**Download** on the same page when it is ready. **Send this report regularly** saves it and adds a daily, weekly or
-monthly schedule with recipients in one step (or *Save without schedule*). Every file states its data source, snapshot time, filters and limitations.
+**Reports → Report builder → Build your own** builds any report in four steps:
+
+1. **Data:** devices, device health, patch status, Windows updates, patch errors, patch policies, installed software,
+   third-party patching, compliance, device custom fields, sites & groups, subnets, VSA scope fields, alerts,
+   inventory changes or script results.
+2. **Columns:** tick the columns, in the order you want them.
+3. **Filters:**
+   * the **Devices** filters (site, group, operating system, and *More device filters*: the same filters as the
+     Devices page). Data without devices, such as subnets or alerts, says that device filters do not apply.
+   * a **Time range** for data with a date (for example patch errors in the last 7 days).
+   * your own conditions, for example *Disk is critical*, *Days since seen ≥ 14* or *Program contains Chrome*.
+4. **Sort and output:** sort, **Group by** (counts rows per value) and **Chart** (bar, donut, or line by day for a
+   date). The chart has **Show as table** for the exact counts.
+
+**Preview** shows the chart and the first 100 rows. **Generate report** creates the file (Excel, CSV, PDF or Word);
+a grouped report exports the value and row-count table. **Save report** keeps the report under *Saved reports*.
+Tick **Share with the team** to let everyone with export on this customer use it, and add it to a dashboard.
+**Send this report regularly** saves it with a schedule in one step. Every file states its data source, snapshot
+time, filters and limitations.
 
 ## Monthly customer scorecard
 
 Open the customer and select **Monthly scorecard (PDF)** on the Summary tab, or choose *Customer scorecard
-(monthly)* under Reports → New report (also in Excel or CSV) and schedule it monthly under *Definitions &
-schedules*. It lists the key measures for the customer - devices, health issues, Critical updates, outdated
+(monthly)* under Reports → Report builder → Templates (also in Excel or CSV) and schedule it monthly under
+*Schedules*. It lists the key measures for the customer - devices, health issues, Critical updates, outdated
 software and patch-policy gaps, end-of-support systems, compliance scores and network findings - with the value
 about 30 days earlier where history exists, and states the date it compares with.
 

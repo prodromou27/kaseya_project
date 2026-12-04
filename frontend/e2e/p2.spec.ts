@@ -44,7 +44,7 @@ for (const [format, magic] of [["xlsx", "PK"], ["pdf", "%PDF"]] as const) {
 test("a report can be regenerated from its pinned snapshot", async ({ page }) => {
   await login(page, "demo.engineer.a@demo.invalid");
   await openNav(page, "Reports");
-  await page.getByRole("tab", { name: "History" }).click();
+  await page.getByRole("navigation", { name: "Report pages" }).getByRole("link", { name: "Downloads" }).click();
   await page.getByRole("button", { name: "Regenerate" }).first().click();
   await expect(page.getByText("regenerated").first()).toBeVisible({ timeout: 20_000 });
 });
@@ -59,7 +59,7 @@ test("definition + schedule with an unauthorised recipient is rejected, authoris
   await page.getByLabel("Recipients", { exact: true }).fill("demo.viewer.b@demo.invalid");
   await page.getByRole("button", { name: "Save and schedule" }).click();
   await expect(page.getByRole("alert")).toContainText("cannot receive");
-  await page.getByRole("tab", { name: "Definitions & schedules" }).click();
+  await page.getByRole("navigation", { name: "Report pages" }).getByRole("link", { name: "Schedules" }).click();
   const form = page.getByRole("form", { name: `Schedule ${definitionName}`, exact: true });
   await form.getByLabel("Timezone (IANA)").fill("Asia/Nicosia");
   await form.getByLabel("Recipients (emails, in-portal)").fill("demo.admin.a@demo.invalid");

@@ -70,7 +70,10 @@ export const NAV_GROUPS: NavSection[] = [
       { to: "/cleanup", label: "Cleanup", icon: I.cleanup },
     ] },
     { to: "/groups", label: "Sites & groups", icon: I.building, match: (p) => p.startsWith("/groups") },
-    { to: "/reports", label: "Reports", icon: I.reports },
+    { to: "/reports", label: "Reports", icon: I.reports, children: [
+      { to: "/reports", label: "Report builder", icon: I.reports }, { to: "/reports?tab=saved", label: "Saved reports", icon: I.reports },
+      { to: "/reports?tab=schedules", label: "Schedules", icon: I.lifecycle }, { to: "/reports?tab=downloads", label: "Downloads", icon: I.reports },
+    ] },
   ] },
   { label: "Operations", items: [
     { to: "/group-moves", label: "Group moves", icon: I.move, children: [

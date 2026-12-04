@@ -72,7 +72,7 @@ export function RepeatReport({ customer, body, defaultName }: { customer: Custom
         <button type="button" className="btn-secondary" disabled={save.isPending || !name.trim()} onClick={() => save.mutate(false)}>Save without schedule</button>
       </div>
       {save.isError ? <p role="alert" className="mt-1 text-red-700">{describeError(save.error)}</p> : null}
-      {save.isSuccess ? <p role="status" className="mt-1 text-emerald-700">Saved. Manage it under Definitions &amp; schedules.</p> : null}
+      {save.isSuccess ? <p role="status" className="mt-1 text-emerald-700">Saved. Manage it under Saved reports and Schedules.</p> : null}
     </details>
   );
 }

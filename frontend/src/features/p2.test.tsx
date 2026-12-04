@@ -117,7 +117,7 @@ describe("reports", () => {
     await userEvent.type(screen.getByLabelText("Day of month"), "3");
     await userEvent.type(screen.getByLabelText("Recipients"), "a@example.test, b@example.test");
     await userEvent.click(screen.getByRole("button", { name: "Save and schedule" }));
-    expect(await screen.findByText(/Saved\. Manage it under Definitions/)).toBeInTheDocument();
+    expect(await screen.findByText(/Saved\. Manage it under Saved reports/)).toBeInTheDocument();
     const def = calls.find((c) => c.url === `${base}/report-definitions/`);
     expect(JSON.parse(String(def?.init?.body))).toMatchObject({ name: "Asset inventory (RPT-01) (ACME)", report_type: "asset_inventory", format: "csv" });
     const sched = calls.find((c) => c.url === `${base}/report-schedules/`);

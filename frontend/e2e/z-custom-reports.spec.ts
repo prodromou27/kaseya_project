@@ -13,7 +13,7 @@ async function login(page: Page, email: string) {
 test("an engineer builds a filtered custom report, previews it and generates an Excel file", async ({ page }) => {
   await login(page, "demo.engineer.a@demo.invalid");
   await openNav(page, "Reports");
-  await page.getByRole("tab", { name: "Custom report", exact: true }).click();
+  await page.getByRole("tab", { name: "Build your own", exact: true }).click();
   await page.getByRole("radio", { name: /Device health/ }).click();
   await page.getByRole("button", { name: "Add filter" }).click();
   await page.getByLabel("Field", { exact: true }).selectOption("disk");
@@ -27,6 +27,6 @@ test("an engineer builds a filtered custom report, previews it and generates an 
   await page.getByLabel("Report title (optional)").fill("Critical disks");
   await page.getByRole("button", { name: "Generate report" }).click();
   await expect(page.getByRole("link", { name: "Download Excel" })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("tab", { name: "History", exact: true }).click();
+  await page.getByRole("navigation", { name: "Report pages" }).getByRole("link", { name: "Downloads" }).click();
   await expect(page.getByRole("table").first()).toContainText("Critical disks");
 });

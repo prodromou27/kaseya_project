@@ -93,7 +93,7 @@ export function RecentReports({ customer }: { customer: Customer }) {
     refetchInterval: (q) => (q.state.data?.results.some((r) => r.state === "queued" || r.state === "running") ? 2000 : false) });
   if (!canExport) return null;
   return (
-    <Panel title="Recent reports" action={<span className="flex gap-3"><Go customer={customer} to="/reports?tab=custom">New report →</Go><Go customer={customer} to="/reports?tab=history">All →</Go></span>}>
+    <Panel title="Recent reports" action={<span className="flex gap-3"><Go customer={customer} to="/reports?tab=builder&mode=custom">New report →</Go><Go customer={customer} to="/reports?tab=downloads">All →</Go></span>}>
       {reports.data?.results.length ? reports.data.results.slice(0, 5).map((r) => (
         <div key={r.id} className="flex items-baseline justify-between gap-3">
           {r.state === "completed" ? <a className="min-w-0 truncate text-sky-800 hover:underline" href={`/api/v1/reports/${r.id}/download/`}>{r.title ?? r.report_type}</a> : <span className="min-w-0 truncate">{r.title ?? r.report_type}</span>}

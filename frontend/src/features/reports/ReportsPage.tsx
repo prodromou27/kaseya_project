@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 
 import { DataTable } from "../../components/DataTable";
 import { EmptyState, QueryBoundary } from "../../components/States";
@@ -20,6 +20,7 @@ import {
 } from "../../lib/types";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { SelectCustomer } from "../../components/SelectCustomer";
+import { AreaNav } from "../../components/AreaNav";
 import { CustomReportBuilder } from "./CustomReportBuilder";
 import { DeviceScopeSelect } from "../scopes/scopes";
 import { cleanOptions, DEFAULT_OPTIONS, formatLabel, ReportCustomizer, type ReportOptions } from "./reportOptions";
@@ -156,7 +157,7 @@ function ReportGallery({ templates, value, onPick }: { templates: ReportTemplate
   );
 }
 
-function NewReport({ customer, templates }: { customer: Customer; templates: ReportTemplate[] }) {
+function NewReport({ customer, templates, onOpenBuilder }: { customer: Customer; templates: ReportTemplate[]; onOpenBuilder: (spec: Record<string, unknown>, key: string) => void }) {
   const queryClient = useQueryClient();
   const [key, setKey] = useState(templates.find((template) => template.key === "asset_inventory")?.key ?? templates[0]?.key ?? "");
   const [format, setFormat] = useState("csv");
@@ -194,6 +195,9 @@ function NewReport({ customer, templates }: { customer: Customer; templates: Rep
       <ReportCustomizer format={format} columns={template.columns} sections={template.sections ?? []} value={options} onChange={setOptions} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className="btn-primary" disabled={request.isPending}>Generate</button>
+        {template.builder_preset ? (
+          <button type="button" className="btn-secondary" onClick={() => onOpenBuilder(template.builder_preset ?? {}, template.key)}>Open in the report builder</button>
+        ) : null}
         {request.isError ? <span role="alert" className="text-sm text-red-700">{describeError(request.error)}</span> : null}
         {runId ? <LatestRun key={runId} runId={runId} /> : null}
       </div>
@@ -295,7 +299,7 @@ function Definitions({ customer }: { customer: Customer }) {
         empty={<EmptyState title="No saved report definitions.">Use “Send this report regularly” on the New report tab.</EmptyState>}>
         {(d) => (
           <ul className="space-y-3">
-            {d.results.map((def) => (
+            {d.results.filter((def) => def.is_mine !== false).map((def) => (
               <li key={def.id} className="rounded border border-slate-200 bg-white p-3">
                 <div className="mb-2 text-sm"><strong>{def.name}</strong> · {def.report_type} · {formatLabel(def.format)}
                   {Object.keys(def.filters).length ? <code className="ml-2 text-xs">{JSON.stringify(def.filters)}</code> : null}</div>
@@ -339,26 +343,84 @@ function Inbox() {
   );
 }
 
+function SavedReports({ customer, onOpen }: { customer: Customer; onOpen: (spec: Record<string, unknown>, key: string) => void }) {
+  const qc = useQueryClient();
+  const defs = useQuery({ queryKey: ["report-definitions", customer.id], queryFn: () => api.get<Paginated<ReportDefinitionRow>>(`/customers/${customer.id}/report-definitions/`) });
+  const done = () => void qc.invalidateQueries({ queryKey: ["report-definitions", customer.id] });
+  const share = useMutation({ mutationFn: (d: ReportDefinitionRow) => api.patch(`/customers/${customer.id}/report-definitions/${d.id}/`, { shared: !d.shared }), onSuccess: done });
+  const remove = useMutation({ mutationFn: (d: ReportDefinitionRow) => api.del(`/customers/${customer.id}/report-definitions/${d.id}/`), onSuccess: done });
+  const columns: ColumnDef<ReportDefinitionRow, unknown>[] = [
+    { header: "Name", accessorKey: "name" },
+    { header: "Report", cell: ({ row }) => row.original.report_type === "custom" ? `Custom: ${String(row.original.filters.source ?? "")}` : row.original.report_type },
+    { header: "Visibility", cell: ({ row }) => <Badge tone={row.original.shared ? "info" : "neutral"}>{row.original.shared ? "Shared" : "Private"}</Badge> },
+    { header: "Owner", cell: ({ row }) => row.original.is_mine ? "You" : row.original.owner },
+    { header: "Actions", cell: ({ row }) => {
+      const d = row.original;
+      return (
+        <span className="flex flex-wrap gap-2 text-xs">
+          {d.report_type === "custom" ? <button type="button" className="text-sky-800 underline" onClick={() => onOpen(d.filters, d.id)}>Open in builder</button> : null}
+          {d.is_mine ? <>
+            <button type="button" className="text-sky-800 underline" onClick={() => share.mutate(d)}>{d.shared ? "Stop sharing" : "Share with the team"}</button>
+            <button type="button" className="text-red-700 underline" aria-label={`Delete ${d.name}`} onClick={() => remove.mutate(d)}>Delete</button>
+          </> : null}
+        </span>
+      );
+    } },
+  ];
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-slate-600">Your reports and the reports your team shared. Only the owner can change or delete a report. Saved custom reports can be added to a dashboard.</p>
+      {[share, remove].map((m, i) => m.isError ? <p key={i} role="alert" className="text-sm text-red-700">{describeError(m.error)}</p> : null)}
+      <QueryBoundary query={defs}>
+        {(d) => <DataTable caption="Saved reports" columns={columns} rows={d.results} getRowId={(r) => r.id}
+          emptyTitle="No saved reports yet. Build one and press Save report." />}
+      </QueryBoundary>
+    </div>
+  );
+}
+
+const LEGACY_TAB: Record<string, string> = { new: "builder", custom: "builder", history: "downloads", inbox: "downloads", scheduled: "schedules" };
+const pageIs = (tab: string) => (pathname: string, params: URLSearchParams) =>
+  pathname === "/reports" && (LEGACY_TAB[params.get("tab") ?? ""] ?? (params.get("tab") || "builder")) === tab;
+
+/** RPB-04: Reports area pages (spec §5): Report builder · Saved reports · Schedules · Downloads. */
+export function ReportsNav() {
+  return <AreaNav label="Report pages" pages={[
+    { to: "/reports", label: "Report builder", match: pageIs("builder") },
+    { to: "/reports?tab=saved", label: "Saved reports", match: pageIs("saved") },
+    { to: "/reports?tab=schedules", label: "Schedules", match: pageIs("schedules") },
+    { to: "/reports?tab=downloads", label: "Downloads", match: pageIs("downloads") },
+  ]} />;
+}
+
 export function ReportsPage() {
   const { selected } = useCustomers();
   const templates = useTemplates();
-  const { filters: { tab }, update } = useUrlFilters({ tab: "new" });
-  const setTab = (value: string) => update({ tab: value });
+  const { filters: { tab: raw, mode: rawMode }, update } = useUrlFilters({ tab: "builder", mode: "" });
+  const tab = LEGACY_TAB[raw] ?? raw;
+  const mode = rawMode || (raw === "custom" ? "custom" : "templates");
+  const [initial, setInitial] = useState<{ spec: Record<string, unknown>; key: string } | null>(null);
+  const openBuilder = (spec: Record<string, unknown>, key: string) => { setInitial({ spec, key }); update({ tab: "builder", mode: "custom" }); };
   const canExport = selected?.my_capabilities.includes(CAP.export) ?? false;
+  const gate = (content: (c: Customer) => ReactNode) => !selected ? <SelectCustomer>Reports are generated for exactly one customer.</SelectCustomer>
+    : !canExport ? <EmptyState title="You do not have export permission for this customer." /> : content(selected);
   return (
     <>
       <PageHeader title="Reports" subtitle={selected ? `${selected.code} — ${selected.name}` : undefined} />
-      <Tabs label="Report sections" active={tab} onChange={setTab} tabs={[
-        { id: "new", label: "New report", content: !selected ? <SelectCustomer>Reports are generated for exactly one customer.</SelectCustomer>
-            : !canExport ? <EmptyState title="You do not have export permission for this customer." />
-            : <QueryBoundary query={templates}>{(t) => <NewReport key={selected.id} customer={selected} templates={allowedTemplates(t, selected)} />}</QueryBoundary> },
-        { id: "custom", label: "Custom report", content: !selected ? <SelectCustomer>Reports are generated for exactly one customer.</SelectCustomer>
-            : !canExport ? <EmptyState title="You do not have export permission for this customer." />
-            : <CustomReportBuilder customer={selected} /> },
-        { id: "history", label: "History", content: selected && canExport ? <RunHistory key={selected.id} customer={selected} /> : <EmptyState title="Select a customer you can export for." /> },
-        { id: "scheduled", label: "Definitions & schedules", content: selected && canExport ? <Definitions key={selected.id} customer={selected} /> : <EmptyState title="Select a customer you can export for." /> },
-        { id: "inbox", label: "Delivered to me", content: <Inbox /> },
-      ]} />
+      <ReportsNav />
+      {tab === "saved" ? gate((c) => <SavedReports key={c.id} customer={c} onOpen={openBuilder} />)
+        : tab === "schedules" ? gate((c) => <Definitions key={c.id} customer={c} />)
+        : tab === "downloads" ? (
+          <div className="space-y-6">
+            {selected && canExport ? <section aria-label="Generated reports"><RunHistory key={selected.id} customer={selected} /></section> : null}
+            <section aria-label="Delivered to me" className="space-y-2"><h2 className="text-sm font-semibold text-slate-900">Delivered to me</h2><Inbox /></section>
+          </div>
+        ) : gate((c) => (
+          <Tabs label="Report builder" active={mode} onChange={(m) => update({ tab: "builder", mode: m })} tabs={[
+            { id: "templates", label: "Templates", content: <QueryBoundary query={templates}>{(t) => <NewReport key={c.id} customer={c} templates={allowedTemplates(t, c)} onOpenBuilder={openBuilder} />}</QueryBoundary> },
+            { id: "custom", label: "Build your own", content: <CustomReportBuilder customer={c} initial={initial?.spec} initialKey={initial?.key} /> },
+          ]} />
+        ))}
     </>
   );
 }

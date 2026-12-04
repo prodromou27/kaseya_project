@@ -5,14 +5,28 @@ import { QueryBoundary } from "../../components/States";
 import { Field } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
 import type { Customer, ReportRun } from "../../lib/types";
+import { advancedParams, DeviceFilters, EMPTY_ADVANCED } from "../inventory/DeviceFilters";
+import { type ChartKind, ReportChart, type ReportGroup } from "./ReportChart";
 import { LatestRun, RepeatReport } from "./ReportFollowUp";
 
 type FieldType = "text" | "number" | "enum" | "bool" | "date";
 type SourceField = { key: string; label: string; type: FieldType; values: string[]; operators: string[] };
-type Source = { key: string; label: string; description: string; note: string; default_columns: string[]; fields: SourceField[] };
+type Source = {
+  key: string; label: string; description: string; note: string; default_columns: string[]; fields: SourceField[];
+  device_based?: boolean; time_field?: string;
+};
 type Condition = { field: string; op: string; value: string | number | string[] | null };
-type Spec = { source: string; columns: string[]; conditions: Condition[]; match: "all" | "any"; sort: string; descending: boolean; title: string };
-type Preview = { columns: { key: string; label: string }[]; count: number; rows: (string | number)[][]; note: string };
+export type Spec = {
+  source: string; columns: string[]; conditions: Condition[]; match: "all" | "any"; sort: string; descending: boolean; title: string;
+  group_by: string; chart: ChartKind; days: number | null;
+};
+type Preview = {
+  columns: { key: string; label: string }[]; count: number; rows: (string | number)[][]; note: string;
+  groups?: ReportGroup[] | null; groups_truncated?: boolean; chart?: ChartKind; group_label?: string;
+};
+type Facets = { group?: string[]; os?: string[]; sites?: { site_external_id: string; site_name: string }[] };
+const DEVICE_BASICS = ["site", "group", "os"] as const;
+const TIME_RANGES: [string, string][] = [["", "Any time"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"]];
 
 const OP_LABEL: Record<string, string> = {
   contains: "contains", not_contains: "does not contain", equals: "is", not_equals: "is not", starts_with: "starts with",
@@ -86,29 +100,73 @@ function PreviewTable({ preview }: { preview: Preview }) {
   );
 }
 
-function Builder({ customer, sources }: { customer: Customer; sources: Source[] }) {
+/** Builder state from a saved or template specification (unknown keys ignored). */
+export function specFrom(sources: Source[], initial?: Record<string, unknown>): { spec: Spec; devices: Record<string, string> } {
+  const src = sources.find((s) => s.key === initial?.source) ?? sources[0];
+  const i = (initial ?? {}) as Partial<Spec> & { device_filters?: Record<string, string> };
+  return {
+    spec: {
+      source: src?.key ?? "", columns: i.columns?.length ? i.columns : src?.default_columns ?? [], conditions: i.conditions ?? [],
+      match: i.match ?? "all", sort: i.sort ?? "", descending: Boolean(i.descending), title: i.title ?? "",
+      group_by: i.group_by ?? "", chart: i.chart ?? "table", days: i.days ?? null,
+    },
+    devices: { ...EMPTY_ADVANCED, site: "", group: "", os: "", ...(i.device_filters ?? {}) },
+  };
+}
+
+function deviceParams(devices: Record<string, string>): Record<string, string> {
+  const out = advancedParams(devices);
+  for (const k of DEVICE_BASICS) if (devices[k]) out[k] = devices[k];
+  return out;
+}
+
+function Builder({ customer, sources, initial }: { customer: Customer; sources: Source[]; initial?: Record<string, unknown> }) {
   const qc = useQueryClient();
   const first = sources[0];
-  const [spec, setSpec] = useState<Spec>({ source: first?.key ?? "", columns: first?.default_columns ?? [], conditions: [], match: "all", sort: "", descending: false, title: "" });
+  const start = specFrom(sources, initial);
+  const [spec, setSpec] = useState<Spec>(start.spec);
+  const [devices, setDevices] = useState<Record<string, string>>(start.devices);
   const [format, setFormat] = useState("xlsx");
+  const [saveName, setSaveName] = useState("");
+  const [share, setShare] = useState(false);
   const source = sources.find((s) => s.key === spec.source) ?? first;
-  const body = () => ({ ...spec, sort: spec.sort || spec.columns[0] || "" });
+  const facets = useQuery({
+    queryKey: ["assets", customer.id, "facets"],
+    queryFn: ({ signal }) => api.get<Facets>(`/customers/${customer.id}/assets/facets/`, undefined, signal),
+  });
+  const body = () => ({
+    ...spec, sort: spec.sort || spec.columns[0] || "",
+    device_filters: source?.device_based ? deviceParams(devices) : {},
+    days: source?.time_field ? spec.days : null,
+  });
   const preview = useMutation({ mutationFn: () => api.post<Preview>(`/customers/${customer.id}/custom-reports/preview/`, body()) });
   const generate = useMutation({
     mutationFn: () => api.post<ReportRun>(`/customers/${customer.id}/reports/`, { report_type: "custom", format, filters: body() }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["reports", customer.id] }),
   });
+  const save = useMutation({
+    mutationFn: () => api.post(`/customers/${customer.id}/report-definitions/`, {
+      name: saveName.trim(), report_type: "custom", format, filters: body(), shared: share,
+    }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["report-definitions", customer.id] }),
+  });
   if (!source) return null;
   const pickSource = (key: string) => {
     const s = sources.find((x) => x.key === key);
-    if (s) { setSpec({ ...spec, source: key, columns: s.default_columns, conditions: [], sort: "" }); preview.reset(); }
+    if (s) {
+      setSpec({ ...spec, source: key, columns: s.default_columns, conditions: [], sort: "", group_by: "", chart: "table", days: null });
+      preview.reset();
+    }
   };
+  const groupField = source.fields.find((f) => f.key === spec.group_by);
+  const setDevice = (next: Record<string, string>) => setDevices({ ...devices, ...next });
+  const fc = facets.data ?? {};
   const toggleColumn = (key: string, on: boolean) => setSpec({ ...spec, columns: on ? [...spec.columns, key] : spec.columns.filter((c) => c !== key) });
   const addCondition = () => {
     const f = source.fields[0];
     if (f) setSpec({ ...spec, conditions: [...spec.conditions, { field: f.key, op: f.operators[0] ?? "", value: defaultValue(f, f.operators[0] ?? "") }] });
   };
-  const errors = [preview, generate].filter((m) => m.isError);
+  const errors = [preview, generate, save].filter((m) => m.isError);
   return (
     <div className="space-y-4">
       <section aria-labelledby="cr-src" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -144,6 +202,41 @@ function Builder({ customer, sources }: { customer: Customer; sources: Source[] 
             </label>
           ) : null}
         </div>
+        {source.device_based ? (
+          <fieldset className="mb-3 space-y-2" aria-label="Devices">
+            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Devices</legend>
+            <div className="flex flex-wrap items-end gap-3">
+              <Field label="Site">{(id) => (
+                <select id={id} className="input w-48" value={devices.site} onChange={(e) => setDevice({ site: e.target.value })}>
+                  <option value="">Any site</option>
+                  {(fc.sites ?? []).map((x) => <option key={x.site_external_id} value={x.site_external_id}>{x.site_name || x.site_external_id}</option>)}
+                </select>)}</Field>
+              <Field label="Group">{(id) => (
+                <select id={id} className="input w-48" value={devices.group} onChange={(e) => setDevice({ group: e.target.value })}>
+                  <option value="">Any group</option>
+                  {(fc.group ?? []).map((g) => <option key={g} value={g}>{g}</option>)}
+                </select>)}</Field>
+              <Field label="Operating system">{(id) => (
+                <select id={id} className="input w-48" value={devices.os} onChange={(e) => setDevice({ os: e.target.value })}>
+                  <option value="">Any OS</option>
+                  {(fc.os ?? []).map((g) => <option key={g} value={g}>{g}</option>)}
+                </select>)}</Field>
+            </div>
+            <details className="rounded border border-slate-200 p-2 text-sm">
+              <summary className="cursor-pointer">More device filters</summary>
+              <div className="mt-2"><DeviceFilters customer={customer} values={devices} onChange={setDevice} /></div>
+            </details>
+          </fieldset>
+        ) : <p className="mb-2 text-xs text-slate-500">{source.label} has no devices to filter: device filters do not apply.</p>}
+        {source.time_field ? (
+          <div className="mb-3">
+            <Field label="Time range">{(id) => (
+              <select id={id} className="input w-44" value={spec.days === null ? "" : String(spec.days)}
+                onChange={(e) => setSpec({ ...spec, days: e.target.value ? Number(e.target.value) : null })}>
+                {TIME_RANGES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+              </select>)}</Field>
+          </div>
+        ) : null}
         <ul className="space-y-2">
           {spec.conditions.map((c, i) => <ConditionRow key={i} source={source} c={c}
             onChange={(n) => setSpec({ ...spec, conditions: spec.conditions.map((x, j) => (j === i ? n : x)) })}
@@ -161,6 +254,17 @@ function Builder({ customer, sources }: { customer: Customer; sources: Source[] 
               {source.fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
             </select>)}</Field>
           <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={spec.descending} onChange={(e) => setSpec({ ...spec, descending: e.target.checked })} />Descending</label>
+          <Field label="Group by" hint="Counts rows per value">{(id, h) => (
+            <select id={id} aria-describedby={h} className="input w-52" value={spec.group_by}
+              onChange={(e) => setSpec({ ...spec, group_by: e.target.value, chart: e.target.value ? (spec.chart === "table" ? "bar" : spec.chart) : "table" })}>
+              <option value="">No grouping</option>
+              {source.fields.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+            </select>)}</Field>
+          <Field label="Chart">{(id) => (
+            <select id={id} className="input" value={spec.chart} disabled={!spec.group_by} onChange={(e) => setSpec({ ...spec, chart: e.target.value as ChartKind })}>
+              <option value="table">Table</option><option value="bar">Bar</option><option value="donut">Donut</option>
+              {groupField?.type === "date" ? <option value="line">Line (by day)</option> : null}
+            </select>)}</Field>
           <Field label="Report title (optional)">{(id) => <input id={id} className="input w-64" maxLength={120} value={spec.title} onChange={(e) => setSpec({ ...spec, title: e.target.value })} placeholder={`Custom report: ${source.label}`} />}</Field>
           <Field label="Format">{(id) => (
             <select id={id} className="input" value={format} onChange={(e) => setFormat(e.target.value)}>
@@ -172,6 +276,12 @@ function Builder({ customer, sources }: { customer: Customer; sources: Source[] 
           <button type="button" className="btn-primary" disabled={!spec.columns.length || generate.isPending} onClick={() => generate.mutate()}>Generate report</button>
         </div>
         {generate.data ? <div className="mt-2"><LatestRun key={generate.data.id} runId={generate.data.id} /></div> : null}
+        <div className="mt-3 flex flex-wrap items-end gap-3 rounded border border-slate-200 bg-slate-50 p-3">
+          <Field label="Report name">{(id) => <input id={id} className="input w-56" maxLength={120} value={saveName} onChange={(e) => setSaveName(e.target.value)} />}</Field>
+          <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />Share with the team</label>
+          <button type="button" className="btn-secondary" disabled={!saveName.trim() || !spec.columns.length || save.isPending} onClick={() => save.mutate()}>Save report</button>
+          {save.isSuccess ? <p role="status" className="pb-2 text-sm text-emerald-700">Saved. It is listed under Saved reports{share ? " for the whole team" : ""} and can be added to a dashboard.</p> : null}
+        </div>
         {spec.columns.length ? (
           <div className="mt-3">
             <RepeatReport customer={customer} body={{ report_type: "custom", format, filters: body() }} defaultName={spec.title || `Custom report: ${source.label}`} />
@@ -180,13 +290,18 @@ function Builder({ customer, sources }: { customer: Customer; sources: Source[] 
         {errors.map((m, i) => <p key={i} role="alert" className="mt-2 text-sm text-red-700">{describeError(m.error)}</p>)}
       </section>
 
+      {preview.data?.groups ? (
+        <section aria-label="Chart" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <ReportChart groups={preview.data.groups} chart={preview.data.chart ?? "table"} label={preview.data.group_label ?? ""} truncated={preview.data.groups_truncated} />
+        </section>
+      ) : null}
       {preview.data ? <PreviewTable preview={preview.data} /> : null}
     </div>
   );
 }
 
 /** Custom report builder: data source, columns, filters, sort; preview, generate, save and schedule. */
-export function CustomReportBuilder({ customer }: { customer: Customer }) {
+export function CustomReportBuilder({ customer, initial, initialKey = "" }: { customer: Customer; initial?: Record<string, unknown>; initialKey?: string }) {
   const sources = useQuery({ queryKey: ["report-sources"], queryFn: ({ signal }) => api.get<Source[]>("/report-sources/", undefined, signal), staleTime: 300_000 });
-  return <QueryBoundary query={sources}>{(s) => <Builder key={customer.id} customer={customer} sources={s} />}</QueryBoundary>;
+  return <QueryBoundary query={sources}>{(s) => <Builder key={`${customer.id}:${initialKey}`} customer={customer} sources={s} initial={initial} />}</QueryBoundary>;
 }
