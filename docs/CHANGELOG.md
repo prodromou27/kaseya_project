@@ -1,5 +1,10 @@
 # Changelog
 
+## NTF-03 - 2026-12-04 - Status updates bell and follow settings
+
+- The **bell** opens a panel with the latest updates (open one, mark all as read, see all, what I follow).
+- **Status updates** page (formerly Alerts): tabs **Updates**, **What I follow** (choose kinds and the daily email digest) and **My watches**.
+
 ## NTF-02 - 2026-12-04 - Daily email digest of status updates
 
 - Users who choose the **daily email digest** get one email a day listing their new, unread status updates (customer code, title and a link), when email is set up under Settings → Email. No report data is ever emailed.

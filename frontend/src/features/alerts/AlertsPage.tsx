@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
 import { EmptyState, QueryBoundary } from "../../components/States";
@@ -31,16 +31,121 @@ export function useUnreadAlerts() {
   });
 }
 
-/** Header bell: unread alert count, links to the Alerts page. */
+/** NTF-03: header bell. The unread count, and a panel with the latest status updates and a link to all of them. */
 export function AlertBell() {
+  const qc = useQueryClient();
   const unread = useUnreadAlerts().data?.unread ?? 0;
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const { select } = useCustomers();
+  const latest = useQuery({
+    queryKey: ["alerts", "latest"],
+    queryFn: ({ signal }) => api.get<Paginated<AlertRow>>("/alerts/", { page_size: "8" }, signal),
+    enabled: open,
+  });
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["alerts"] });
+  const read = useMutation({ mutationFn: (id: string) => api.post(`/alerts/${id}/read/`), onSuccess: refresh });
+  const readAll = useMutation({ mutationFn: () => api.post("/alerts/read-all/"), onSuccess: refresh });
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    const onClick = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onClick);
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onClick); };
+  }, [open]);
   return (
-    <Link to="/alerts" aria-label={unread ? `Alerts, ${unread} unread` : "Alerts"} className="relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-        <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-      </svg>
-      {unread ? <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-semibold leading-5 text-white">{unread > 99 ? "99+" : unread}</span> : null}
-    </Link>
+    <div ref={wrap} className="relative">
+      <button ref={button} type="button" aria-expanded={open} aria-controls="status-updates-panel" onClick={() => setOpen(!open)}
+        aria-label={unread ? `Status updates, ${unread} unread` : "Status updates"}
+        className="relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+          <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        </svg>
+        {unread ? <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-semibold leading-5 text-white">{unread > 99 ? "99+" : unread}</span> : null}
+      </button>
+      {open ? (
+        <section id="status-updates-panel" aria-label="Status updates"
+          className="absolute right-0 z-40 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white p-3 text-slate-900 shadow-lg">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">Status updates</h2>
+            {unread ? <button type="button" className="text-xs text-sky-800 underline" disabled={readAll.isPending} onClick={() => readAll.mutate()}>Mark all as read</button> : null}
+          </div>
+          <QueryBoundary query={latest} isEmpty={(d) => d.results.length === 0}
+            empty={<p className="py-2 text-sm text-slate-600">No updates yet. Choose what you follow under <em>What I follow</em>.</p>}>
+            {(d) => (
+              <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto text-sm">
+                {d.results.map((a) => (
+                  <li key={a.id} className="py-2">
+                    <Link to={a.link || "/alerts"} className={`block hover:underline ${a.read_at ? "text-slate-700" : "font-semibold text-slate-900"}`}
+                      onClick={() => { select(a.customer); if (!a.read_at) read.mutate(a.id); setOpen(false); }}>
+                      {a.read_at ? null : <span className="sr-only">Unread: </span>}{a.title}
+                    </Link>
+                    <span className="text-xs text-slate-500">{formatUtc(a.created_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </QueryBoundary>
+          <div className="mt-2 flex justify-between border-t border-slate-100 pt-2 text-xs">
+            <Link to="/alerts" className="font-medium text-sky-800 hover:underline" onClick={() => setOpen(false)}>See all updates</Link>
+            <Link to="/alerts?tab=follow" className="text-sky-800 hover:underline" onClick={() => setOpen(false)}>What I follow</Link>
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function CheckRow({ id, label, hint, checked, disabled, onChange }: {
+  id: string; label: string; hint: string; checked: boolean; disabled: boolean; onChange: () => void;
+}) {
+  return (
+    <div className="flex items-start gap-2 text-sm">
+      <input id={id} type="checkbox" className="mt-1" checked={checked} disabled={disabled} onChange={onChange} aria-describedby={`${id}-hint`} />
+      <div>
+        <label htmlFor={id} className="font-medium text-slate-900">{label}</label>
+        <p id={`${id}-hint`} className="text-xs text-slate-500">{hint}</p>
+      </div>
+    </div>
+  );
+}
+
+type Prefs = { follows: string[]; email_digest: boolean; email_available: boolean; kinds: { key: string; label: string; description: string }[] };
+
+/** NTF-03: what the user follows (for every customer they can see) and the daily email digest. */
+function FollowSettings() {
+  const qc = useQueryClient();
+  const query = useQuery({ queryKey: ["notification-preferences"], queryFn: ({ signal }) => api.get<Prefs>("/notification-preferences/", undefined, signal) });
+  const save = useMutation({
+    mutationFn: (body: Partial<Pick<Prefs, "follows" | "email_digest">>) => api.patch<Prefs>("/notification-preferences/", body),
+    onSuccess: (p) => qc.setQueryData(["notification-preferences"], p),
+  });
+  return (
+    <QueryBoundary query={query}>
+      {(p) => (
+        <div className="max-w-2xl space-y-4">
+          <fieldset className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
+            <legend className="px-1 text-sm font-semibold text-slate-900">Show in the bell</legend>
+            <p className="text-xs text-slate-500">For every customer you can see. Approvals only reach people who may approve.</p>
+            {p.kinds.map((k) => {
+              const on = p.follows.includes(k.key);
+              return (
+                <CheckRow key={k.key} id={`follow-${k.key}`} label={k.label} hint={k.description} checked={on} disabled={save.isPending}
+                  onChange={() => save.mutate({ follows: on ? p.follows.filter((x) => x !== k.key) : [...p.follows, k.key] })} />
+              );
+            })}
+          </fieldset>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <CheckRow id="follow-digest" label="Send me a daily email digest" hint="Once a day, the updates you have not read yet: titles and links only."
+              checked={p.email_digest} disabled={!p.email_available || save.isPending} onChange={() => save.mutate({ email_digest: !p.email_digest })} />
+            {!p.email_available ? <p className="mt-2 text-xs text-amber-800">Email is not set up for this portal. A super administrator can set it up under Settings → Email.</p> : null}
+          </div>
+          {save.isError ? <p role="alert" className="text-sm text-red-700">{describeError(save.error)}</p> : null}
+        </div>
+      )}
+    </QueryBoundary>
   );
 }
 
@@ -62,9 +167,9 @@ function AlertList() {
         <button type="button" className="btn-secondary" disabled={readAll.isPending} onClick={() => readAll.mutate()}>Mark all as read</button>
       </div>
       <QueryBoundary query={query} isEmpty={(d) => d.results.length === 0}
-        empty={<EmptyState title={unreadOnly ? "No unread alerts." : "No alerts yet."}>Add watches under <strong>My watches</strong>; alerts appear after the next sync that changes something.</EmptyState>}>
+        empty={<EmptyState title={unreadOnly ? "No unread updates." : "No updates yet."}>Choose what you follow under <strong>What I follow</strong>, or add watches under <strong>My watches</strong>.</EmptyState>}>
         {(d) => (
-          <ul aria-label="Alerts" className="space-y-2">
+          <ul aria-label="Updates" className="space-y-2">
             {d.results.map((a) => (
               <li key={a.id} className={`flex flex-wrap items-start justify-between gap-3 rounded-xl border p-3 ${a.read_at ? "border-slate-200 bg-white" : "border-sky-200 bg-sky-50/60"}`}>
                 <div className="min-w-0">
@@ -142,9 +247,10 @@ export function AlertsPage() {
   const { filters, update } = useUrlFilters({ tab: "alerts" });
   return (
     <>
-      <PageHeader title="Alerts" subtitle="Changes you asked to be told about, across your customers." />
-      <Tabs label="Alerts sections" active={filters.tab} onChange={(tab) => update({ tab })} tabs={[
-        { id: "alerts", label: "Alerts", content: <AlertList /> },
+      <PageHeader title="Status updates" subtitle="Syncs, jobs, approvals and alerts you follow, and changes your watches found, across your customers." />
+      <Tabs label="Status update sections" active={filters.tab} onChange={(tab) => update({ tab })} tabs={[
+        { id: "alerts", label: "Updates", content: <AlertList /> },
+        { id: "follow", label: "What I follow", content: <FollowSettings /> },
         { id: "watches", label: "My watches", content: <Watches /> },
       ]} />
     </>

@@ -8,14 +8,15 @@ async function login(page: Page, email: string) {
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
 }
 
-test("an engineer adds, pauses and resumes watches and opens the alerts list from the bell", async ({ page }) => {
+test("an engineer adds, pauses and resumes watches and opens the updates list from the bell", async ({ page }) => {
   await login(page, "demo.engineer.a@demo.invalid");
   // Start from no watches so the test can be repeated.
   const csrf = (await page.context().cookies()).find((c) => c.name.includes("csrf"))?.value ?? "";
   for (const w of await (await page.request.get("/api/v1/alert-subscriptions/")).json()) {
     await page.request.delete(`/api/v1/alert-subscriptions/${w.id}/`, { headers: { "X-CSRFToken": csrf } });
   }
-  await page.getByRole("link", { name: /^Alerts/ }).click();
+  await page.getByRole("button", { name: /^Status updates/ }).click();
+  await page.getByRole("link", { name: "See all updates" }).click();
   await page.getByRole("tab", { name: "My watches", exact: true }).click();
   const form = page.getByRole("form", { name: "Add watch" });
   await form.getByLabel("Alert me when").selectOption("offline");
@@ -33,6 +34,6 @@ test("an engineer adds, pauses and resumes watches and opens the alerts list fro
   await expect(watch).toContainText("(paused)");
   await Promise.all([patched(), watch.getByRole("button", { name: "Resume" }).click()]);
   await expect(watch).not.toContainText("(paused)");
-  await page.getByRole("tab", { name: "Alerts", exact: true }).click();
-  await expect(page.getByRole("tabpanel")).toContainText(/No alerts yet|Mark all as read/);
+  await page.getByRole("tab", { name: "Updates", exact: true }).click();
+  await expect(page.getByRole("tabpanel")).toContainText(/No updates yet|Mark all as read/);
 });

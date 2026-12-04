@@ -425,13 +425,30 @@ number or MAC address, agents not seen for a chosen number of days or never, dev
 onboarding group, devices without an agent and devices without a usable serial. Select a category to narrow the
 list and download it as a CSV to-do list. Fix the items in VSA X; the list updates after the next sync.
 
-## Alerts
+## Status updates and alerts (NTF-03)
 
-Open **Alerts** with the bell in the top bar. Under **My watches**, choose a customer and what you want to hear
-about: a new device, a device not seen for a number of days, a disk turning critical, a program appearing (for
-example remote-access tools) or a compliance score dropping below a percentage. After each sync you get one alert per
-watch listing only what is new since the last check. Pause or remove a watch at any time. Alerts stay in the portal;
-email is not enabled.
+The **bell** in the top bar shows how many updates you have not read. Click it for the latest eight: click one to open
+its page (it is marked read and its customer selected), **Mark all as read**, **See all updates** or **What I follow**.
+Escape or a click elsewhere closes it.
+
+**Status updates** (the page behind the bell) has three tabs:
+
+- **Updates**: everything you were told about, newest first, with *Unread only* and *Mark all as read*.
+- **What I follow**, for every customer you can see:
+  - *New alerts*: a dashboard alert appears for a customer (for example low disk space), after a sync;
+  - *Finished syncs* and *Failed syncs* (a failed or paused sync is announced once, until a sync succeeds again);
+  - *My finished jobs*: a report, group move, custom field change or onboarding check you started;
+  - *Approvals waiting*: a group move or custom field change waits for you (only if you may approve, and never for
+    your own request);
+  - *Scheduled reports*: a scheduled report you receive is ready.
+
+  By default you follow failed syncs, your finished jobs, approvals and scheduled reports.
+  **Send me a daily email digest** emails you once a day the updates you have not read yet (titles and links only,
+  never report data). It is available when an administrator has set up email under Settings → Email.
+- **My watches**: choose a customer and what you want to hear about: a new device, a device not seen for a number of
+  days, a disk turning critical, a program appearing (for example remote-access tools) or a compliance score dropping
+  below a percentage. After each sync you get one update per watch listing only what is new since the last check.
+  Pause or remove a watch at any time.
 
 ## All customers
 

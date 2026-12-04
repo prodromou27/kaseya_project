@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 // only part of the issues (contrast, names, roles, labels); keyboard and screen-reader reviews stay manual.
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const PAGES = ["/", "/compliance", "/all-customers", "/assets", "/device-health", "/windows-updates", "/software", "/patch-policies", "/patching", "/patching/errors", "/patching/pending", "/servers", "/custom-fields", "/lifecycle",
-  "/notifications", "/changes", "/cleanup", "/alerts", "/automation", "/groups", "/onboarding", "/reports", "/reports?tab=builder&mode=custom", "/reports?tab=saved", "/dashboards", "/customers", "/admin", "/admin?tab=status", "/admin?tab=users", "/admin?tab=permission-sets",
+  "/notifications", "/changes", "/cleanup", "/alerts", "/alerts?tab=follow", "/automation", "/groups", "/onboarding", "/reports", "/reports?tab=builder&mode=custom", "/reports?tab=saved", "/dashboards", "/customers", "/admin", "/admin?tab=status", "/admin?tab=users", "/admin?tab=permission-sets",
   "/devices/issues", "/networks", "/networks?tab=expected", "/placement", "/rings", "/group-moves?tab=list"];
 
 async function violations(page: Page): Promise<string[]> {
