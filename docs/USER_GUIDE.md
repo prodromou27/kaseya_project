@@ -755,3 +755,10 @@ The Devices pages share one row of links under the title: **All devices**, **Iss
 offline or never seen (choose the number of days), agent not installed, no agent group, and missing data (software
 or OS updates not collected). Select a tile to open the device list with that filter; remove the *Issue* chip to
 go back to all devices. Pending reboot is not collected from VSA X, so it is shown as not available.
+
+A **device page** opens on **Summary**: status (seen recently, offline, stale or never seen), site and group (each
+opens the device list for that site or group), ring (the value of the ring custom field set in Settings), patch
+policy, system-disk free space, IPv4 addresses and last seen. Anything VSA X did not report says *Not reported*.
+**Open in VSA X** is not available: Kaseya does not document a console address for a device. The **Patching** tab
+shows the device's OS updates and its patch errors; **Changes** opens the Changes page searched for this device's
+hostname (the Changes page also has a **Device** search box). The old *Overview* tab is now **Details**.

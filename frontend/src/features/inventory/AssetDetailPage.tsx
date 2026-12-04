@@ -1,12 +1,13 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
 import { QueryBoundary } from "../../components/States";
 import { Tabs } from "../../components/Tabs";
 import { Badge, Notice, PageHeader, statusTone, type Tone } from "../../components/ui";
+import { StatusIcon, type Status } from "../../components/frame";
 import { ThirdPartyPatchNotice } from "../../components/ThirdPartyPatchNotice";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { useCustomers } from "../../lib/customerContext";
@@ -15,8 +16,9 @@ import { api } from "../../lib/api";
 import { AdapterList } from "../groups/GroupNetworkPage";
 import { ProposeGroupMove } from "../groups/GroupMovesPage";
 import { formatUtc } from "../../lib/format";
-import { CAP, PATCH_STATE_LABEL, STATE_LABEL, UPDATE_STATUS_LABEL, type AssetDetail, type SoftwareRow } from "../../lib/types";
+import { CAP, type Paginated, PATCH_STATE_LABEL, STATE_LABEL, UPDATE_STATUS_LABEL, type AssetDetail, type SoftwareRow } from "../../lib/types";
 import { PolicyDefinitionView } from "../policies/PolicyDefinitionView";
+import type { FailureRow } from "../policies/PatchFailures";
 import { DeviceScriptData } from "./DeviceScriptData";
 
 /** VSA X does not document the memory unit, so the raw value stays primary; a large integer gets an
@@ -41,6 +43,86 @@ export const softwareColumns: ColumnDef<SoftwareRow, unknown>[] = [
           <a className="ml-1 text-xs text-sky-800 underline" href={row.original.catalog_source_url} target="_blank" rel="noopener noreferrer">evidence</a>) : null}</span>
       : <span className="text-slate-500">not catalogued</span> },
 ];
+
+const NOT_REPORTED = <span className="text-slate-500">Not reported</span>;
+const CONNECTIVITY: Record<string, [Status, string]> = {
+  seen_recently: ["ok", "Seen recently"], offline: ["warn", "Offline"], stale: ["fail", "Stale"], never_seen: ["fail", "Never seen"],
+};
+const DISK: Record<string, [Status, string]> = {
+  ok: ["ok", "OK"], warning: ["warn", "Low"], critical: ["fail", "Critical"],
+};
+
+/** DEV-03: the device at a glance. Anything the source did not report says "Not reported" - never zero or healthy. */
+function Summary({ detail }: { detail: AssetDetail }) {
+  const a = detail.asset;
+  if (!a) return <Notice tone="warn">This device is not in the current published dataset (it may have been removed at the source or its mapping revoked).</Notice>;
+  const h = detail.health;
+  const conn = h ? CONNECTIVITY[h.connectivity] : undefined;
+  const disk = h ? DISK[h.disk] : undefined;
+  const ring = detail.ring;
+  const ipv4 = (detail.details?.network_status === "collected" ? detail.details.adapters : [])
+    .flatMap((ad) => ad.addresses.filter((x) => x.version === 4).map((x) => x.address));
+  const items: [string, ReactNode][] = [
+    ["Status", conn ? <span className="inline-flex items-center gap-1.5"><StatusIcon status={conn[0]} />{conn[1]}
+      {h?.days_since_seen != null ? <span className="text-xs text-slate-500">({h.days_since_seen} days since seen)</span> : null}</span> : NOT_REPORTED],
+    ["Site", a.site_external_id ? <Link className="text-sky-800 hover:underline" to={`/assets?site=${encodeURIComponent(a.site_external_id)}`}>{a.site_name || a.site_external_id}</Link> : NOT_REPORTED],
+    ["Group", a.group_external_id ? <Link className="text-sky-800 hover:underline" to={`/assets?group_id=${encodeURIComponent(a.group_external_id)}`}>{a.group_name || a.group_external_id}</Link> : NOT_REPORTED],
+    ["Ring", !ring || ring.status !== "collected" ? NOT_REPORTED : ring.value || <span className="text-slate-500">No ring set ({ring.field} is empty)</span>],
+    ["Patch policy", detail.policies?.patch_policy_name || NOT_REPORTED],
+    ["Disk", h && h.worst_disk_free_pct !== null ? <span className="inline-flex items-center gap-1.5">
+      {disk ? <StatusIcon status={disk[0]} label={disk[1]} /> : null}{h.worst_disk_free_pct}% free (system disk)</span> : NOT_REPORTED],
+    ["Network", ipv4.length ? <span className="break-words">{ipv4.join(", ")}</span> : NOT_REPORTED],
+    ["Last seen", a.last_seen_online ? formatUtc(a.last_seen_online) : NOT_REPORTED],
+  ];
+  return (
+    <section aria-label="Summary" className="investigation-card space-y-3 text-sm">
+      <dl className="grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-2">
+        {items.map(([k, v]) => <div key={k} className="contents"><dt className="text-xs text-slate-500">{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      <p className="text-xs text-slate-500">
+        Open in VSA X: not available. Kaseya does not document a console address for a device, so the portal does not guess one.
+      </p>
+    </section>
+  );
+}
+
+/** DEV-03: this device's OS updates and its patch errors (current snapshot). */
+function DevicePatching({ detail }: { detail: AssetDetail }) {
+  const customerId = detail.customer?.id;
+  const errors = useQuery({
+    enabled: Boolean(customerId) && detail.in_current_dataset,
+    queryKey: ["patch-failures", customerId, "device", detail.id],
+    queryFn: ({ signal }) => api.get<Paginated<FailureRow>>(`/customers/${customerId}/patch-failures/`, { asset: detail.id, page_size: 100 }, signal),
+  });
+  return (
+    <div className="space-y-4">
+      <OsUpdates detail={detail} />
+      <section aria-label="Patch errors" className="space-y-2">
+        <h2 className="text-sm font-semibold text-slate-800">Patch errors</h2>
+        {!detail.in_current_dataset ? <Notice tone="warn">Not in the current dataset.</Notice> : <QueryBoundary query={errors}>
+          {(d) => <DataTable caption="Patch errors" rows={d.results} total={d.count} getRowId={(r) => r.id}
+            emptyTitle="No patch errors reported for this device in the notifications collected."
+            columns={[
+              { header: "When", cell: ({ row }) => row.original.occurred_at ? formatUtc(row.original.occurred_at) : row.original.occurred_raw || "not reported" },
+              { header: "Kind", cell: ({ row }) => row.original.kind === "os" ? "OS update" : "Third-party" },
+              { header: "Message", cell: ({ row }) => <span className="break-words">{row.original.message}</span> },
+            ]} />}
+        </QueryBoundary>}
+      </section>
+    </div>
+  );
+}
+
+function DeviceChanges({ detail }: { detail: AssetDetail }) {
+  const host = detail.asset?.hostname || "";
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="text-slate-600">Changes are differences between two complete VSA X snapshots (hostname, group, site, OS, agent, IP addresses, software).</p>
+      {host ? <Link className="font-medium text-sky-800 hover:underline" to={`/changes?q=${encodeURIComponent(host)}`}>See changes for {host}</Link>
+        : <Notice tone="warn">Not in the current dataset.</Notice>}
+    </div>
+  );
+}
 
 function Overview({ detail }: { detail: AssetDetail }) {
   const a = detail.asset;
@@ -296,7 +378,7 @@ function RefreshDetails({ assetId }: { assetId: string }) {
 
 export function AssetDetailPage() {
   const { assetId = "" } = useParams();
-  const { filters: { tab, inventory, return_to }, update } = useUrlFilters({ tab: "overview", inventory: "", return_to: "" });
+  const { filters: { tab, inventory, return_to }, update } = useUrlFilters({ tab: "summary", inventory: "", return_to: "" });
   const { select, selected } = useCustomers();
   const origin = return_to.length <= 4096 && /^\/(software|windows-updates)(\?|$)/.test(return_to) ? return_to : "";
   const inventorySearch = inventory.startsWith("?") && inventory.length <= 4096 ? inventory : "";
@@ -323,15 +405,16 @@ export function AssetDetailPage() {
             {selected && detail.customer?.id === selected.id && detail.in_current_dataset && selected.my_capabilities.includes(CAP.sync)
               ? <RefreshDetails assetId={detail.id} /> : null}
           </div> : null}
-          <Tabs label="Device sections" active={tab} onChange={(value) => update({ tab: value })} tabs={[
-            { id: "overview", label: "Overview", content: <Overview detail={detail} /> },
+          <Tabs label="Device sections" active={tab === "os-updates" ? "patching" : tab} onChange={(value) => update({ tab: value })} tabs={[
+            { id: "summary", label: "Summary", content: <Summary detail={detail} /> },
+            { id: "overview", label: "Details", content: <Overview detail={detail} /> },
+            { id: "patching", label: "Patching", content: <DevicePatching detail={detail} /> },
             { id: "software", label: `Installed software (${detail.software.length})`, content: (
               detail.asset?.software_status === "not_collected"
                 ? <Notice tone="warn">The source did not return an InstalledSoftware section for this device. This is “not collected”, not “no software”.</Notice>
                 : <><ThirdPartyPatchNotice status={detail.third_party_patch_status} /><DataTable caption="Installed software" columns={softwareColumns} rows={detail.software} getRowId={(r) => r.id}
                              emptyTitle="The source reported no installed software for this device." /></>
             ) },
-            { id: "os-updates", label: "OS updates", content: <OsUpdates detail={detail} /> },
             { id: "policies", label: "Policies", content: <Policies detail={detail} /> },
             { id: "network", label: "Network", content: <Network detail={detail} /> },
             { id: "operations", label: "Operations", content: selected && detail.in_current_dataset ? <ProposeGroupMove key={detail.id} customer={selected} assetId={detail.id} /> : <Notice tone="warn">Select the device's customer and a current published device before proposing a change.</Notice> },
@@ -341,6 +424,7 @@ export function AssetDetailPage() {
             ...(detail.customer ? [{ id: "scripts", label: "Script data", content: <DeviceScriptData customerId={detail.customer.id} assetId={detail.id} /> }] : []),
             ...(selected && detail.customer?.id === selected.id && detail.in_current_dataset
               ? [{ id: "custom-fields", label: "Custom fields", content: <DeviceCustomFields customer={selected} assetId={detail.id} /> }] : []),
+            { id: "changes", label: "Changes", content: <DeviceChanges detail={detail} /> },
             { id: "history", label: "Observation history", content: (
               <DataTable caption="Observation history" getRowId={(h) => h.generation_id} rows={detail.history} columns={[
                 { header: "Dataset published", cell: ({ row }) => formatUtc(row.original.published_at) },

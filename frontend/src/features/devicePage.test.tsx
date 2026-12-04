@@ -1,0 +1,90 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
+
+const asset = {
+  id: "a1", external_id: "ext-1", hostname: "DEMOA-WS001", description: "", device_type: "windows",
+  group_name: "Workstations", site_external_id: "2001", site_name: "HQ", group_external_id: "20011",
+  organization_external_id: "1001", client_version: "5.1.2", last_seen_online: "2026-11-12T08:00:00Z",
+  last_seen_stale: false, os_name: "Windows 11", os_version: "10.0", manufacturer: "", model: "", serial_number: "SN1",
+  domain: "", tags: [], software_status: "collected", software_count: 0, active: true, source: "VSA X",
+  data_basis: "live", generation_id: "g1", as_of: "2026-11-12T09:00:00Z",
+};
+const health = {
+  asset_id: "a1", hostname: "DEMOA-WS001", site_external_id: "2001", site_name: "HQ", group_external_id: "20011",
+  group_name: "Workstations", device_type: "windows", last_seen_online: "2026-11-12T08:00:00Z", days_since_seen: 0,
+  snapshot_at: "2026-11-12T09:00:00Z", client_version: "5.1.2", connectivity: "seen_recently", agent_installed: "installed",
+  agent_version: "current", disk: "warning", worst_disk_free_pct: 12, antivirus: "unknown", firewall: "unknown",
+  patch_policy: "", reported_aggregates: {}, hardware: { cpu: "", cores: "", logical_processors: "", memory_total_raw: "" },
+  thresholds: { source: "approved", minimum_agent_version: "" },
+};
+const full = {
+  id: "a1", external_id: "ext-1", active: true, in_current_dataset: true,
+  customer: { id: customerA.id, code: "ACME", name: "Acme Ltd" }, asset, health,
+  ring: { field: "Patch Ring", value: "Ring 1", status: "collected" },
+  details: { network_status: "collected", public_ip: "", adapters: [{ name: "Ethernet", mac: "", mac_locally_administered: false,
+    dhcp_enabled: true, subnet_mask: "255.255.255.0", gateways: [], dns_servers: [], sources: [],
+    addresses: [{ raw: "10.0.1.5", address: "10.0.1.5", version: 4, kind: "private", network_cidr: "10.0.1.0/24", cidr_status: "derived" }] }] },
+  policies: { collection_status: "collected", collected_at: null, patch_state: "assigned", patch_policy_id: "p1",
+    patch_policy_name: "Workstation patching", applied: [], definition: null, note: "" },
+  third_party_patch_status: null, os_updates: null, software: [], history: [],
+};
+const bare = { ...full, health: null, ring: null, details: null, policies: null };
+
+function setup(detail: object) {
+  window.sessionStorage.setItem("okp.selectedCustomer", customerA.id);
+  return mockFetch({
+    "GET /api/v1/auth/me/": { body: makeMe() },
+    "GET /api/v1/customers/": { body: page([customerA]) },
+    "GET /api/v1/assets/a1/": { body: detail },
+    [`GET /api/v1/customers/${customerA.id}/patch-failures/`]: { body: page([
+      { id: "n1", asset: "a1", hostname: "DEMOA-WS001", kind: "os", priority: "elevated", occurred_at: "2026-12-03T09:00:00Z",
+        occurred_raw: "", message: "KB5099999 failed with error 0x80070643", patch_policy: "" }]) },
+  } as never);
+}
+
+function summaryItem(name: string) {
+  const term = within(screen.getByRole("region", { name: "Summary" })).getByText(name, { selector: "dt" });
+  return term.nextElementSibling as HTMLElement;
+}
+
+describe("device page (DEV-03)", () => {
+  it("opens on Summary with status, site and group links, ring, patch policy, disk, network and last seen", async () => {
+    setup(full);
+    renderApp("/assets/a1");
+    await screen.findByRole("region", { name: "Summary" });
+    expect(screen.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
+    expect(within(summaryItem("Status")).getByRole("img", { name: "Fine" })).toBeInTheDocument();
+    expect(summaryItem("Status")).toHaveTextContent("Seen recently");
+    expect(within(summaryItem("Site")).getByRole("link", { name: "HQ" })).toHaveAttribute("href", "/assets?site=2001");
+    expect(within(summaryItem("Group")).getByRole("link", { name: "Workstations" })).toHaveAttribute("href", "/assets?group_id=20011");
+    expect(summaryItem("Ring")).toHaveTextContent("Ring 1");
+    expect(summaryItem("Patch policy")).toHaveTextContent("Workstation patching");
+    expect(summaryItem("Disk")).toHaveTextContent("12% free");
+    expect(summaryItem("Network")).toHaveTextContent("10.0.1.5");
+    expect(summaryItem("Last seen")).not.toHaveTextContent("Not reported");
+  });
+
+  it("says Not reported for anything missing and Open in VSA X is not available", async () => {
+    setup(bare);
+    renderApp("/assets/a1");
+    await screen.findByRole("region", { name: "Summary" });
+    for (const name of ["Status", "Ring", "Patch policy", "Disk", "Network"]) {
+      expect(summaryItem(name)).toHaveTextContent("Not reported");
+    }
+    expect(screen.queryByRole("link", { name: /Open in VSA X/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/Open in VSA X: not available/)).toBeInTheDocument();
+  });
+
+  it("the Patching tab lists this device's patch errors and the Changes tab links to its changes", async () => {
+    const { calls } = setup(full);
+    renderApp("/assets/a1");
+    await userEvent.click(await screen.findByRole("tab", { name: "Patching" }));
+    expect(await screen.findByText(/failed with error 0x80070643/)).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((c) => c.url.includes("/patch-failures/?") && c.url.includes("asset=a1"))).toBe(true));
+    await userEvent.click(screen.getByRole("tab", { name: "Changes" }));
+    expect(screen.getByRole("link", { name: /changes for DEMOA-WS001/i })).toHaveAttribute("href", "/changes?q=DEMOA-WS001");
+  });
+});

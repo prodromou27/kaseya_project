@@ -57,4 +57,11 @@ describe("inventory changes", () => {
     await userEvent.click(screen.getByRole("button", { name: /Software changed/ }));
     expect(calls.some((c) => c.url.includes("/changes/devices/") && c.url.includes("kind=software"))).toBe(true);
   });
+  it("a device search from the URL is sent to the changed-devices list (DEV-03)", async () => {
+    const { calls } = routes();
+    renderApp("/changes?q=PC1");
+    expect(await screen.findByLabelText("Device")).toHaveValue("PC1");
+    await screen.findByText("PC1-RENAMED");
+    expect(calls.some((c) => c.url.startsWith(`${base}/changes/devices/?`) && c.url.includes("q=PC1"))).toBe(true);
+  });
 });

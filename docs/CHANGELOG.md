@@ -1,5 +1,11 @@
 # Changelog
 
+## DEV-03 - 2026-12-04 - Device page summary, patching and changes
+
+- The device page opens on a new **Summary** tab (status, site and group links, ring, patch policy, disk, network, last seen; *Not reported* when missing). Open in VSA X is shown as not available (no documented console address).
+- New **Patching** tab (OS updates and this device's patch errors) replaces *OS updates*; old `?tab=os-updates` links still open it. New **Changes** tab links to the Changes page, which gains a **Device** search (`?q=`). *Overview* is renamed **Details**.
+- The device detail API returns `ring` (`{field, value, status}` or null) from the portal ring field. Fixture-based tests only.
+
 ## DEV-02 - 2026-12-04 - Devices area and Issues
 
 - Every device page (All devices, Issues, Health, Servers, Changes, Cleanup, Notifications, Scopes) has the same row of area links under its title.

@@ -93,6 +93,20 @@ def _patch_policies(qs: QuerySet) -> list[str]:
     return sorted(n for n in names if n)[:500]
 
 
+def _device_ring(custom_fields: dict[str, Any] | None) -> dict[str, str] | None:
+    """DEV-03: the device's ring - the value of the portal ring custom field (``PortalSettings.ring_field_name``,
+    matched case-insensitively). ``None`` when no ring field is set or the device is not current; an empty value with
+    ``status`` says whether custom fields were collected at all (empty is "no ring", not "Ring 0")."""
+    from apps.core.models import PortalSettings
+
+    field = PortalSettings.load().ring_field_name
+    if not field or custom_fields is None:
+        return None
+    key = field.casefold()
+    value = next((c["value"] for c in custom_fields["items"] if c["name"].casefold() == key), "")
+    return {"field": field, "value": value, "status": custom_fields["status"]}
+
+
 class CustomerAssetViewSet(CustomerScopedMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
     """Current published inventory (RPT-01 basis). Server-side search, filters, ordering and pagination."""
 
@@ -441,10 +455,12 @@ class AssetDetailViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
                     for c in (cf.custom_fields.order_by("name") if cf else [])
                 ],
             }
+        ring = _device_ring(custom_fields)
         return Response(
             {
                 "details": details,
                 "health": device_health,
+                "ring": ring,
                 "notifications": device_notifications,
                 "custom_fields": custom_fields,
                 "reconciliation": recon,

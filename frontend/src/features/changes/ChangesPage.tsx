@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { DataTable } from "../../components/DataTable";
 import { EmptyState, ErrorState, LoadingState, QueryBoundary } from "../../components/States";
 import { Badge, Field, Notice, PageHeader } from "../../components/ui";
+import { useUrlFilters } from "../../lib/useUrlFilters";
 import { api } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
 import { formatUtc } from "../../lib/format";
@@ -37,6 +38,7 @@ function View({ customer }: { customer: Customer }) {
   const [to, setTo] = useState("");
   const [kind, setKind] = useState<ChangeKind | "">("");
   const [page, setPage] = useState(1);
+  const { filters: { q }, update } = useUrlFilters({ q: "" }); // DEV-03: the device page links here with ?q=<hostname>
   const pair = { from, to };
   const snaps = useQuery({
     queryKey: ["change-snapshots", customer.id],
@@ -49,8 +51,8 @@ function View({ customer }: { customer: Customer }) {
     retry: false,
   });
   const devices = useQuery({
-    queryKey: ["changes", customer.id, from, to, "devices", kind, page],
-    queryFn: ({ signal }) => api.get<Paginated<ChangeDevice>>(`/customers/${customer.id}/changes/devices/`, { ...pair, kind, page }, signal),
+    queryKey: ["changes", customer.id, from, to, "devices", kind, q, page],
+    queryFn: ({ signal }) => api.get<Paginated<ChangeDevice>>(`/customers/${customer.id}/changes/devices/`, { ...pair, kind, q, page }, signal),
     enabled: summary.isSuccess,
     retry: false,
   });
@@ -82,6 +84,9 @@ function View({ customer }: { customer: Customer }) {
             <option value="">Current snapshot</option>
             {options.map((s) => <option key={s.id} value={s.id} disabled={Boolean(fromAt) && (s.published_at ?? "") <= fromAt}>{label(s)}</option>)}
           </select>)}</Field>
+        <Field label="Device" hint="Part of the hostname">{(id) => (
+          <input id={id} type="search" className="input" maxLength={100} value={q}
+                 onChange={(e) => { update({ q: e.target.value }); setPage(1); }} />)}</Field>
       </div>
       {options.length < 2 ? <EmptyState title="A second complete snapshot is needed.">
         Inventory changes compare two successful snapshots of the same VSA source. Run another sync before comparing.

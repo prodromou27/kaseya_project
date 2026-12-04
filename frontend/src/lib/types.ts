@@ -336,6 +336,8 @@ export type AssetDetail = {
   os_updates: null | { status: DevicePatchStatus; updates: DeviceOsUpdateRow[] };
   policies: DevicePolicies | null;
   health?: (HealthRow & { thresholds: HealthThresholdValues }) | null;
+  /** DEV-03: the portal ring custom field's value; null when no ring field is set or the device is not current. */
+  ring?: { field: string; value: string; status: string } | null;
   reconciliation?: DeviceReconciliation[];
   notifications?: DeviceFetchMeta & { window_days: number; items: DeviceNotificationItem[] } | null;
   custom_fields?: DeviceFetchMeta & { items: { name: string; value: string; type: string }[] } | null;
