@@ -37,7 +37,7 @@ function routes() {
 describe("patch failures (PFL-01)", () => {
   it("shows status, chart and top lists, and filters the failure list by type", async () => {
     const { calls } = routes();
-    renderApp("/patch-policies?tab=failures");
+    renderApp("/patching/errors?view=list");
     expect(await screen.findByText("OS patch failures")).toBeInTheDocument();
     expect(screen.getByText("8/10")).toBeInTheDocument(); // notification coverage
     expect(screen.getByRole("region", { name: "Devices with the most patch failures" })).toHaveTextContent("WS-001");

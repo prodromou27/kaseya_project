@@ -1,5 +1,14 @@
 # Changelog
 
+## PAT-05 - 2026-12-04 - Patching area: Overview and Pending
+
+- **Patching** in the menu now opens the new Patching area, with a page row: Overview · Errors · Pending · Policies · Windows updates · Third-party (the last three are the existing screens).
+- **Overview**: compliance against target, up to date, pending, failed, not reporting and reboot required (shown as not available from VSA X); compliance by site, group, ring or policy with links to the pending devices; 30-day trend with a table view. All accept the device filters.
+- **Pending**: devices with available OS updates, with counts by severity, age of the oldest update and KBs; severity filter.
+- The old *Patch policies → Patch failures* tab opens **Patching → Errors** with the same filters; dashboard and alert links go there too (last 7 days).
+- Settings → Portal → *Dashboard & alerts* gains **Ring custom field**.
+- Fixture-based tests only.
+
 ## PAT-04 - 2026-12-04 - Pending updates per device (backend)
 
 - New `GET /api/v1/customers/{id}/os-updates/pending/` (customer read; paginated; Devices page filters and `severity`): one row per device with available OS updates: available, critical and important counts, the oldest release date and its age in days, and up to 5 KBs (newest first); most critical and oldest first. Reboot pending is not included: VSA X documents no such field that the portal collects.

@@ -34,7 +34,7 @@ describe("device scopes (SCP-01)", () => {
     expect(screen.getByText("Organization: another customer's")).toBeInTheDocument();
     expect(screen.getByText(/From VSA X, members updated/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument(); // read-only
-    expect(within(status).getByRole("link", { name: "Patch failures" })).toHaveAttribute("href", "/patch-policies?tab=failures&device_scope=s1");
+    expect(within(status).getByRole("link", { name: "Patch failures" })).toHaveAttribute("href", "/patching/errors?view=list&device_scope=s1");
     expect(within(status).getByRole("link", { name: "Open the devices" })).toHaveAttribute("href", "/assets?device_scope=s1");
   });
 

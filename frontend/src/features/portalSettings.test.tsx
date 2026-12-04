@@ -10,8 +10,8 @@ describe("dashboard & alerts settings (OPS-03)", () => {
     const { calls } = mockFetch({
       "GET /api/v1/auth/me/": { body: admin },
       "GET /api/v1/customers/": { body: page([]) },
-      "GET /api/v1/system/portal-settings/": { body: { patch_target_pct: 95, onboarding_stuck_days: 14 } },
-      "PATCH /api/v1/system/portal-settings/": { body: { patch_target_pct: 90, onboarding_stuck_days: 14 } },
+      "GET /api/v1/system/portal-settings/": { body: { patch_target_pct: 95, onboarding_stuck_days: 14, ring_field_name: "" } },
+      "PATCH /api/v1/system/portal-settings/": { body: { patch_target_pct: 90, onboarding_stuck_days: 14, ring_field_name: "" } },
     } as never);
     renderApp("/admin?tab=dashboard-settings");
     const form = await screen.findByRole("form", { name: "Dashboard and alert settings" });
@@ -24,7 +24,7 @@ describe("dashboard & alerts settings (OPS-03)", () => {
     await userEvent.type(target, "90");
     await userEvent.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
-    expect(JSON.parse(String(calls.find((c) => c.method === "PATCH")?.init?.body))).toEqual({ patch_target_pct: 90, onboarding_stuck_days: 14 });
+    expect(JSON.parse(String(calls.find((c) => c.method === "PATCH")?.init?.body))).toEqual({ patch_target_pct: 90, onboarding_stuck_days: 14, ring_field_name: "" });
     expect(await within(form).findByRole("status")).toHaveTextContent("Saved");
   });
 });

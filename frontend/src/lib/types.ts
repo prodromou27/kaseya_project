@@ -1060,4 +1060,47 @@ export type OperationsSummary = {
   top_errors: { kind: "os" | "third_party"; message: string; count: number }[];
   sites: { site_external_id: string; site_name: string; devices: number; low_disk: number; not_seen: number; no_group: number; issues: number }[];
 };
-export type PortalSettings = { patch_target_pct: number; onboarding_stuck_days: number };
+export type PortalSettings = { patch_target_pct: number; onboarding_stuck_days: number; ring_field_name: string };
+
+/** PAT-03: one row of a patching breakdown (site, group, policy or ring). */
+export type PatchingBreakdownRow = {
+  key: string; label: string; devices: number; up_to_date: number; pending: number; failed: number; not_reporting: number;
+  compliance_pct: number | null;
+};
+export type PatchingOverview = {
+  kpis: {
+    devices: number; reporting: number; up_to_date: number; pending: number; failed: number; not_reporting: number;
+    compliance_pct: number | null; target_pct: number; reboot_required: number | null;
+  };
+  reboot_note: string;
+  trend: { day: string; pct: number | null }[];
+  ring_field: string;
+  breakdown: Record<"site" | "group" | "policy" | "ring", PatchingBreakdownRow[]>;
+};
+
+/** PAT-04: a device with available OS updates. */
+export type PendingDevice = {
+  asset_id: string; hostname: string; site_name: string; group_external_id: string; group_name: string;
+  available: number; critical: number; important: number; oldest_release: string; age_days: number | null; kbs: string[];
+};
+
+/** PAT-01: one row of the patch error cause library. */
+export type PatchErrorCause = {
+  code: string; meaning: string; likely_cause: string; fix: string; reference_url: string; seeded: boolean;
+  updated_by: string; updated_at: string;
+};
+
+/** PAT-02: patch failures sharing one fingerprint (error code, else normalized message). */
+export type PatchErrorGroup = {
+  fingerprint: string; code: string; kind: "os" | "third_party"; pattern: string; sample_message: string;
+  cause: { meaning: string; likely_cause: string; fix: string; reference_url: string } | null;
+  failures: number; devices: number;
+  sites: { site_external_id: string; site_name: string; devices: number }[];
+  groups: { group_external_id: string; group_name: string; devices: number }[];
+  kbs: string[]; first_seen: string | null; last_seen: string | null;
+  trend: { day: string; failures: number }[];
+};
+export type PatchErrorGroups = {
+  days: number; window_days: number; groups: PatchErrorGroup[];
+  coverage: { devices: number; notifications_collected: number };
+};

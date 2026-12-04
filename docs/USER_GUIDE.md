@@ -153,6 +153,19 @@ straight away and fetches that device's details.
 
 Open **Patch Management → Missing Updates** (or Windows Updates). Filter by KB, OS, device, available/installed state and reported severity. The source is VSA X `AvailableUpdates` and `InstalledUpdates` where provided. Some devices may have unsupported or missing update data. Empty data is not equivalent to fully patched.
 
+## 5a. Patching area (PAT-05, PAT-06)
+
+**Patching** in the menu opens the Patching area for the selected customer. The row under the title links its pages: Overview · Errors · Pending · Policies · Windows updates · Third-party. Every page accepts the same device filters as the Devices page.
+
+**Overview** shows:
+- **Compliance**: devices that reported OS update data and have nothing available, of those that reported (the same figure as the dashboard), against the target set under Settings.
+- **Up to date**, **Pending** (updates available), **Failed** (a patch error in the last 7 days) and **Not reporting** (no OS update data; never counted as up to date). Each device is counted once, in the first of failed, pending, up to date, not reporting that applies.
+- **Reboot required** is shown as *—*: VSA X documents no such field that the portal collects.
+- **Compliance by** site, group, ring or policy, lowest compliance first. Site and group rows open their pending devices. *Ring* needs a ring custom field, chosen by a super administrator under Settings → Portal → *Dashboard & alerts*.
+- **Compliance trend** over 30 days, with *Show trend as table*. It is shown without device filters only.
+
+**Pending** lists every device with available OS updates: counts by severity, the age of the oldest update (from its release date) and up to 5 KBs, most critical and oldest first. Filter by severity.
+
 ## 6. IT Glue reconciliation
 
 Open **IT Glue → Reconciliation**. Filter matched/unmatched/ambiguous configurations. Review source IDs, serial number evidence, and match method. An apparent match is informational until explicitly reviewed. Authorized admins can approve links; ordinary users must not merge or modify IT Glue objects.

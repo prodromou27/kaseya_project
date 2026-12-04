@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
 import { EmptyState, QueryBoundary } from "../../components/States";
@@ -21,7 +21,6 @@ import {
   type PolicySummary,
 } from "../../lib/types";
 import { PolicyDefinitionView } from "./PolicyDefinitionView";
-import { PatchFailures } from "./PatchFailures";
 import { PatchReport } from "./PatchReport";
 import { PolicyStatus } from "./PolicyStatus";
 import { Tabs } from "../../components/Tabs";
@@ -219,11 +218,18 @@ function View({ customer }: { customer: Customer }) {
 
 function Workspace({ customer }: { customer: Customer }) {
   const { filters, update } = useUrlFilters({ tab: "status" });
+  const location = useLocation();
+  if (filters.tab === "failures") {
+    // PAT-05: patch failures moved to Patching → Errors; the old link keeps its filters.
+    const params = new URLSearchParams(location.search);
+    params.delete("tab");
+    const query = params.toString();
+    return <Navigate replace to={`/patching/errors${query ? `?${query}` : ""}`} />;
+  }
   return (
-    <Tabs label="Patch policies" active={["overview", "failures", "report"].includes(filters.tab) ? filters.tab : "status"} onChange={(tab) => update({ tab, policy: undefined, issue: undefined } as never, true)} tabs={[
+    <Tabs label="Patch policies" active={["overview", "report"].includes(filters.tab) ? filters.tab : "status"} onChange={(tab) => update({ tab, policy: undefined, issue: undefined } as never, true)} tabs={[
       { id: "status", label: "Policy status", content: <PolicyStatus customer={customer} /> },
       { id: "overview", label: "Policies & drift", content: <View customer={customer} /> },
-      { id: "failures", label: "Patch failures", content: <PatchFailures customer={customer} /> },
       { id: "report", label: "Patch report", content: <PatchReport customer={customer} /> },
     ]} />
   );

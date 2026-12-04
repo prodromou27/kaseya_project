@@ -19,7 +19,7 @@ function KeyFigures({ data }: { data: OperationsSummary }) {
       <KpiTile label="Patch compliance" value={pct === null ? "—" : `${pct}%`} hint={`target ${k.patch_target_pct}%`}
         to="/windows-updates?state=available"
         status={pct === null ? "unknown" : below ? "warn" : "ok"} statusLabel={pct === null ? "No update data" : below ? "Below target" : "On target"} />
-      <KpiTile label="Failed patches" value={k.failed_patch_devices} hint="devices, last 7 days" to="/patch-policies?tab=failures"
+      <KpiTile label="Failed patches" value={k.failed_patch_devices} hint="devices, last 7 days" to="/patching/errors?days=7"
         status={k.failed_patch_devices ? "fail" : "ok"} statusLabel={k.failed_patch_devices ? "Failures" : "No failures"} />
       <KpiTile label="New in 30 days" value={k.new_devices_30d} hint="devices first seen" to="/assets" />
     </section>
@@ -64,7 +64,7 @@ function SitesWidget({ data }: { data: OperationsSummary }) {
 
 function TopErrorsWidget({ data }: { data: OperationsSummary }) {
   return (
-    <Widget title="Top patch errors" detailsTo="/patch-policies?tab=failures">
+    <Widget title="Top patch errors" detailsTo="/patching/errors?days=7">
       {data.top_errors.length ? (
         <ul className="divide-y divide-slate-100 text-sm">
           {data.top_errors.map((e) => (

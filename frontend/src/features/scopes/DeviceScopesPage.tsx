@@ -109,7 +109,7 @@ function PatchStatus({ customer, scope }: { customer: Customer; scope: DeviceSco
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             <Link className="text-sky-800 underline" to={`/assets?${q}`}>Open the devices</Link>
             <Link className="text-sky-800 underline" to={`/assets?${q}&missing_updates=any`}>Devices with missing updates</Link>
-            <Link className="text-sky-800 underline" to={`/patch-policies?tab=failures&${q}`}>Patch failures</Link>
+            <Link className="text-sky-800 underline" to={`/patching/errors?view=list&${q}`}>Patch failures</Link>
             <Link className="text-sky-800 underline" to={`/patch-policies?tab=report&${q}`}>Full patch report</Link>
           </div>
           {s.attention.length ? (

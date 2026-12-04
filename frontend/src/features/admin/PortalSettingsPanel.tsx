@@ -12,13 +12,15 @@ function PortalSettingsForm({ data }: { data: PortalSettings }) {
   const qc = useQueryClient();
   const [target, setTarget] = useState(String(data.patch_target_pct));
   const [days, setDays] = useState(String(data.onboarding_stuck_days));
-  useEffect(() => { setTarget(String(data.patch_target_pct)); setDays(String(data.onboarding_stuck_days)); }, [data]);
+  const [ring, setRing] = useState(data.ring_field_name);
+  useEffect(() => { setTarget(String(data.patch_target_pct)); setDays(String(data.onboarding_stuck_days)); setRing(data.ring_field_name); }, [data]);
   const save = useMutation({
-    mutationFn: () => api.patch<PortalSettings>("/system/portal-settings/", { patch_target_pct: Number(target), onboarding_stuck_days: Number(days) }),
+    mutationFn: () => api.patch<PortalSettings>("/system/portal-settings/", { patch_target_pct: Number(target), onboarding_stuck_days: Number(days), ring_field_name: ring.trim() }),
     onSuccess: (s) => {
       qc.setQueryData(["portal-settings"], s);
       void qc.invalidateQueries({ queryKey: ["operations-summary"] });
       void qc.invalidateQueries({ queryKey: ["issues"] });
+      void qc.invalidateQueries({ queryKey: ["patching-overview"] });
     },
   });
   const ok = inRange(target, 50, 100) && inRange(days, 1, 365);
@@ -30,6 +32,9 @@ function PortalSettingsForm({ data }: { data: PortalSettings }) {
       </Field>
       <Field label="Stuck in onboarding after (days)" hint="1–365. Devices in an onboarding group longer than this raise an alert.">
         {(id, describedBy) => <input id={id} aria-describedby={describedBy} className="input w-28" type="number" min={1} max={365} value={days} onChange={(e) => { save.reset(); setDays(e.target.value); }} />}
+      </Field>
+      <Field label="Ring custom field" hint="Optional. The custom field whose value is a device's patch ring (for example Patch Ring); Patching → Overview breaks compliance down by it. The field must be on the customer's custom-field allowlist.">
+        {(id, describedBy) => <input id={id} aria-describedby={describedBy} className="input w-64" maxLength={120} value={ring} onChange={(e) => { save.reset(); setRing(e.target.value); }} />}
       </Field>
       <div className="flex items-center gap-3">
         <button type="submit" className="btn-primary" disabled={!ok || save.isPending}>Save</button>

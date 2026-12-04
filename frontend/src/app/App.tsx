@@ -27,6 +27,9 @@ const DeviceHealthPage = lazy(() => import("../features/health/DeviceHealthPage"
 const ChangesPage = lazy(() => import("../features/changes/ChangesPage").then((module) => ({ default: module.ChangesPage })));
 const NotificationsPage = lazy(() => import("../features/notifications/NotificationsPage").then((module) => ({ default: module.NotificationsPage })));
 const WindowsUpdatesPage = lazy(() => import("../features/patching/WindowsUpdatesPage").then((module) => ({ default: module.WindowsUpdatesPage })));
+const PatchingOverviewPage = lazy(() => import("../features/patching/PatchingOverviewPage").then((module) => ({ default: module.PatchingOverviewPage })));
+const PatchErrorsPage = lazy(() => import("../features/patching/PatchErrorsPage").then((module) => ({ default: module.PatchErrorsPage })));
+const PendingUpdatesPage = lazy(() => import("../features/patching/PendingUpdatesPage").then((module) => ({ default: module.PendingUpdatesPage })));
 const SoftwarePage = lazy(() => import("../features/software/SoftwarePage").then((module) => ({ default: module.SoftwarePage })));
 const CustomerDetailPage = lazy(() => import("../features/customers/CustomerDetailPage").then((module) => ({ default: module.CustomerDetailPage })));
 const CustomersPage = lazy(() => import("../features/customers/CustomersPage").then((module) => ({ default: module.CustomersPage })));
@@ -81,6 +84,9 @@ export function AppRoutes() {
         <Route path="onboarding" element={<OnboardingPage />} />
         <Route path="onboarding/:runId" element={<OnboardingRunPage />} />
         <Route path="patch-policies" element={<PatchPoliciesPage />} />
+        <Route path="patching" element={<PatchingOverviewPage />} />
+        <Route path="patching/errors" element={<PatchErrorsPage />} />
+        <Route path="patching/pending" element={<PendingUpdatesPage />} />
         <Route path="device-scopes" element={<DeviceScopesPage />} />
         <Route path="device-health" element={<DeviceHealthPage />} />
         <Route path="changes" element={<ChangesPage />} />

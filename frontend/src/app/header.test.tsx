@@ -49,7 +49,7 @@ describe("header (FRM-03)", () => {
     renderApp("/patch-policies");
     const crumb = await screen.findByRole("navigation", { name: "Breadcrumb" });
     expect(crumb).toHaveTextContent("Main/Patching/Patch policies");
-    expect(within(crumb).getByRole("link", { name: "Patching" })).toHaveAttribute("href", "/windows-updates");
+    expect(within(crumb).getByRole("link", { name: "Patching" })).toHaveAttribute("href", "/patching");
   });
 
   it("freshness says all devices read when complete", async () => {

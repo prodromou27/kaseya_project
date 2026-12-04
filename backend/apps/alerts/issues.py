@@ -41,13 +41,13 @@ DEFINITIONS: dict[str, tuple[str, str, str, str]] = {
     "patch_errors:os": (
         "patching",
         "OS patch errors in the last 7 days",
-        "/patch-policies?tab=failures&kind=os",
+        "/patching/errors?kind=os&days=7",
         "Review errors",
     ),
     "patch_errors:third_party": (
         "patching",
         "Third-party patch errors in the last 7 days",
-        "/patch-policies?tab=failures&kind=third_party",
+        "/patching/errors?kind=third_party&days=7",
         "Review errors",
     ),
     "low_disk": ("health", "Low disk space", "/device-health?disk=warning,critical", "Open devices"),

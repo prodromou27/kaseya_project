@@ -23,7 +23,7 @@ const issue = (over: Partial<Issue>): Issue => ({
 });
 
 const ISSUES: Issue[] = [
-  issue({ key: "patch_errors:os", category: "patching", title: "OS patch errors in the last 7 days", devices: 3, link: "/patch-policies?tab=failures&kind=os", action_label: "Review errors" }),
+  issue({ key: "patch_errors:os", category: "patching", title: "OS patch errors in the last 7 days", devices: 3, link: "/patching/errors?kind=os&days=7", action_label: "Review errors" }),
   issue({}),
   issue({ key: "wrong_group", category: "placement", title: "Devices in the wrong group", devices: 7, link: "/group-moves?tab=placement", action_label: "Plan moves" }),
   issue({ key: "not_seen", title: "Devices not seen recently", devices: 5, acknowledged: true }),
@@ -58,7 +58,7 @@ describe("operations dashboard (OPS-03)", () => {
     expect(devices).toHaveAttribute("href", "/assets");
     expect(devices).toHaveTextContent("40");
     expect(devices).toHaveTextContent("35 online · 5 offline");
-    expect(within(kpis).getByRole("link", { name: /Failed patches/ })).toHaveAttribute("href", "/patch-policies?tab=failures");
+    expect(within(kpis).getByRole("link", { name: /Failed patches/ })).toHaveAttribute("href", "/patching/errors?days=7");
     expect(within(kpis).getByRole("link", { name: /New in 30 days/ })).toHaveTextContent("4");
   });
 
@@ -153,6 +153,6 @@ describe("operations dashboard (OPS-03)", () => {
     expect(within(sites).getByRole("link", { name: "Head office" })).toHaveAttribute("href", "/assets?site=5");
     const errors = screen.getByRole("region", { name: "Top patch errors" });
     expect(within(errors).getByText(/0x80070643/)).toBeInTheDocument();
-    expect(within(errors).getByRole("link", { name: "View details" })).toHaveAttribute("href", "/patch-policies?tab=failures");
+    expect(within(errors).getByRole("link", { name: "View details" })).toHaveAttribute("href", "/patching/errors?days=7");
   });
 });
