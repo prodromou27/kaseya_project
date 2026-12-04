@@ -4,9 +4,10 @@ from typing import Any
 
 from django.db.models import QuerySet
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -76,6 +77,20 @@ class DevicePatchStatusSerializer(serializers.ModelSerializer):
         ]
 
 
+class PendingDeviceSerializer(serializers.Serializer):
+    asset_id = serializers.CharField()
+    hostname = serializers.CharField()
+    site_name = serializers.CharField()
+    group_external_id = serializers.CharField()
+    group_name = serializers.CharField()
+    available = serializers.IntegerField()
+    critical = serializers.IntegerField()
+    important = serializers.IntegerField()
+    oldest_release = serializers.CharField()
+    age_days = serializers.IntegerField(allow_null=True)
+    kbs = serializers.ListField(child=serializers.CharField())
+
+
 class CustomerOsUpdateViewSet(CustomerScopedMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
     """``/customers/{id}/os-updates/`` — device-by-update rows from the current published generation."""
 
@@ -110,3 +125,19 @@ class CustomerOsUpdateViewSet(CustomerScopedMixin, mixins.ListModelMixin, viewse
         qs = qs.order_by("observation__hostname", "asset_id")
         page = self.paginate_queryset(qs)
         return self.get_paginated_response(DevicePatchStatusSerializer(page, many=True).data)
+
+    @extend_schema(parameters=[OpenApiParameter("severity", str)], responses={200: PendingDeviceSerializer(many=True)})
+    @action(detail=False, methods=["get"])
+    def pending(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """PAT-04: devices with available updates (age, severity, KBs), most critical and oldest first."""
+        from apps.inventory.population import asset_ids
+
+        customer = self.get_customer()
+        severity = request.query_params.get("severity", "")
+        if severity and severity.casefold() not in {s.casefold() for s in queries.SEVERITIES}:
+            raise ValidationError({"severity": ", ".join(queries.SEVERITIES)})
+        rows = queries.pending_by_device(
+            customer.id, severity=severity, asset_ids=asset_ids(customer, request.query_params)
+        )
+        page = self.paginate_queryset(rows)
+        return self.get_paginated_response(PendingDeviceSerializer(page, many=True).data)

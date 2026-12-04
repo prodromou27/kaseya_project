@@ -5,6 +5,7 @@ reported separately and are never counted as "0 missing updates"."""
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import Any
 
 from django.db.models import Count, Q, QuerySet
@@ -135,3 +136,68 @@ def search_update_rows(qs: QuerySet[DeviceOsUpdate], search: str) -> QuerySet[De
         | Q(patch_observation__observation__hostname__icontains=term)
         | Q(os_update__kb_article__icontains=term.upper().removeprefix("KB"))
     )
+
+
+def pending_by_device(customer_id: Any, *, severity: str = "", asset_ids: Any = None) -> list[dict[str, Any]]:
+    """PAT-04: devices with at least one available OS update: counts by severity, the oldest release date and its age,
+    and the KBs (newest first, at most 5). With ``severity``, only updates of that severity are counted."""
+    from django.utils import timezone
+
+    from .error_groups import placement
+
+    rows = current_device_updates(customer_id).filter(state=DeviceOsUpdate.State.AVAILABLE)
+    if severity:
+        rows = rows.filter(severity__iexact=severity)
+    if asset_ids is not None:
+        rows = rows.filter(asset_id__in=asset_ids)
+    devices: dict[str, dict[str, Any]] = {}
+    for r in rows.values(
+        "asset_id",
+        "severity",
+        "os_update__kb_article",
+        "os_update__release_date",
+        "patch_observation__observation__hostname",
+    ):
+        a = str(r["asset_id"])
+        d = devices.setdefault(
+            a,
+            {
+                "asset_id": a,
+                "hostname": r["patch_observation__observation__hostname"],
+                "available": 0,
+                "critical": 0,
+                "important": 0,
+                "releases": [],
+            },
+        )
+        d["available"] += 1
+        sev = (r["severity"] or "").casefold()
+        d["critical"] += sev == "critical"
+        d["important"] += sev == "important"
+        d["releases"].append((r["os_update__release_date"] or "", r["os_update__kb_article"] or ""))
+    where = placement(customer_id)
+    today = timezone.localdate()
+    out = []
+    for d in devices.values():
+        releases = d.pop("releases")
+        dated = sorted(x for x, _ in releases if x)
+        oldest = dated[0] if dated else ""
+        try:
+            age = (today - date.fromisoformat(oldest)).days if oldest else None
+        except ValueError:
+            age = None
+        kbs = [f"KB{kb}" for _, kb in sorted(releases, reverse=True) if kb]
+        w = where.get(d["asset_id"], {})
+        out.append(
+            {
+                **d,
+                "site_name": w.get("site_name", ""),
+                "group_external_id": w.get("group_external_id", ""),
+                "group_name": w.get("group_name", ""),
+                "oldest_release": oldest,
+                "age_days": age,
+                "kbs": list(dict.fromkeys(kbs))[:5],
+            }
+        )
+    out.sort(key=lambda d: (-d["critical"], -(d["age_days"] or -1), (d["hostname"] or "").casefold()))
+    return out

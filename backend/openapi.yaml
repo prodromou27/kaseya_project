@@ -5069,6 +5069,44 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedDevicePatchStatusList'
           description: ''
+  /api/v1/customers/{customer_pk}/os-updates/pending/:
+    get:
+      operationId: customers_os_updates_pending_list
+      description: 'PAT-04: devices with available updates (age, severity, KBs), most
+        critical and oldest first.'
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: severity
+        schema:
+          type: string
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPendingDeviceList'
+          description: ''
   /api/v1/customers/{customer_pk}/os-updates/summary/:
     get:
       operationId: customers_os_updates_summary_retrieve
@@ -11426,6 +11464,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PatchFailure'
+    PaginatedPendingDeviceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingDevice'
     PaginatedProductList:
       type: object
       required:
@@ -12688,6 +12749,46 @@ components:
       - reboot_note
       - ring_field
       - trend
+    PendingDevice:
+      type: object
+      properties:
+        asset_id:
+          type: string
+        hostname:
+          type: string
+        site_name:
+          type: string
+        group_external_id:
+          type: string
+        group_name:
+          type: string
+        available:
+          type: integer
+        critical:
+          type: integer
+        important:
+          type: integer
+        oldest_release:
+          type: string
+        age_days:
+          type: integer
+          nullable: true
+        kbs:
+          type: array
+          items:
+            type: string
+      required:
+      - age_days
+      - asset_id
+      - available
+      - critical
+      - group_external_id
+      - group_name
+      - hostname
+      - important
+      - kbs
+      - oldest_release
+      - site_name
     PlacementAliasKindEnum:
       enum:
       - site

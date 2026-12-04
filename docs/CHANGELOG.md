@@ -1,5 +1,10 @@
 # Changelog
 
+## PAT-04 - 2026-12-04 - Pending updates per device (backend)
+
+- New `GET /api/v1/customers/{id}/os-updates/pending/` (customer read; paginated; Devices page filters and `severity`): one row per device with available OS updates: available, critical and important counts, the oldest release date and its age in days, and up to 5 KBs (newest first); most critical and oldest first. Reboot pending is not included: VSA X documents no such field that the portal collects.
+- Fixture-based tests only.
+
 ## PAT-03 - 2026-12-04 - Patching overview (backend)
 
 - New `GET /api/v1/customers/{id}/patching-overview/` (customer read; accepts the Devices page filters): each device is *failed* (patch failure in the last 7 days), *pending* (updates available), *up to date* (OS update data read, nothing available) or *not reporting* (never counted as up to date); patch compliance uses the dashboard formula; 30-day trend (unfiltered view only); breakdown by site, group, patch policy and ring. *Reboot required* is shown as not available: VSA X documents no such field that the portal collects.
