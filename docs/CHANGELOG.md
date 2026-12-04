@@ -1,5 +1,10 @@
 # Changelog
 
+## PLC-01 - 2026-12-04 - Placement evidence
+
+- New `GET /customers/{id}/group-placement/compare/` (accepts the device filters, paginated): for each current device its group and the evidence about where it belongs, strongest first: subnet (approved, then observed on other groups' devices), the custom-field placement rule, and the hostname prefix. A group is suggested only when all definite evidence agrees; conflicting evidence is reported and never picked. When a ring field is set, the ring most devices of the suggested group use is shown. Read-only; customer-scoped. Fixture-based tests only.
+- New **Placement** page (`/placement`): one row per device with the three kinds of evidence, the suggestion and its reason, **Propose move** (the existing move step) and **Assign ring**.
+
 ## NET-01 - 2026-12-04 - Networks area
 
 - New **Networks** page (`/networks`, menu Operations → Networks) with three tabs: **Subnets** (observed subnets per site and group), **Unexpected subnets** (only subnets not in any approved subnet) and **Expected subnets** (every expected subnet of the customer with Approve, Reject and Retire for users with the networks permission).

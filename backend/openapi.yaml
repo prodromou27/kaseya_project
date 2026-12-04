@@ -3568,6 +3568,37 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/{customer_pk}/group-placement/compare/:
+    get:
+      operationId: customers_group_placement_compare_retrieve
+      description: 'PLC-01: placement evidence per device (subnet > custom field >
+        name); accepts the device filters.'
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/customers/{customer_pk}/group-placement/plan/:
     get:
       operationId: customers_group_placement_plan_retrieve

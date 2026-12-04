@@ -780,3 +780,14 @@ devices report, with the groups and sites using each one. **Unexpected subnets**
 any approved subnet. **Expected subnets** lists every expected subnet with its state; users with the networks
 permission approve, reject or retire them there (proposals are also made from a group's page or the Subnets tab).
 Subnets are derived from what devices report; they are not discovered topology or VLAN data.
+
+## Placement (stage 6)
+
+**Placement** (under Group moves) lists every device with its current group and what three kinds of evidence say about
+where it belongs, strongest first: **Subnet** (an approved subnet of a group, then a subnet seen on another group's
+devices), **Custom fields** (the placement rule, if one is saved) and **Name** (the start of the hostname, compared with
+other groups' devices). The **Suggestion** column says *Move to …* only when all the evidence that names a group agrees;
+when it disagrees it says *Conflicting evidence* and you decide. *In place* means the evidence agrees with the current
+group; *No suggestion* means nothing points anywhere, which is not evidence of a wrong group. When a ring field is set,
+the ring most devices of the suggested group use is shown. **Propose move** opens the usual move step; **Assign ring**
+opens Rings. Links from the Sites & groups *Wrong placement* column open this page filtered to that group.

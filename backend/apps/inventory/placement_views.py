@@ -81,6 +81,31 @@ class PlacementViewSet(CustomerScopedMixin, viewsets.ViewSet):
     def plan(self, request: Any, **kwargs: Any) -> Response:
         return Response(placement.plan(self.get_customer(), request.user))
 
+    @extend_schema(
+        parameters=[OpenApiParameter("page", int), OpenApiParameter("page_size", int)],
+        responses={200: OpenApiTypes.OBJECT},
+    )
+    @action(detail=False, methods=["get"])
+    def compare(self, request: Any, **kwargs: Any) -> Response:
+        """PLC-01: placement evidence per device (subnet > custom field > name); accepts the device filters."""
+        from rest_framework.settings import api_settings
+
+        from . import placement_compare
+        from .population import narrow
+        from .queries import current_observations
+
+        customer = self.get_customer()
+        qs = narrow(customer, current_observations(customer.id), request.query_params).select_related(
+            "generation", "asset"
+        )
+        paginator = api_settings.DEFAULT_PAGINATION_CLASS()
+        page = paginator.paginate_queryset(qs.order_by("hostname", "asset_id"), request, view=self)
+        response = paginator.get_paginated_response(placement_compare.compare(customer, list(page or [])))
+        rule = placement.PlacementRule.objects.filter(customer=customer).first()
+        response.data["rule"] = {"site_field": rule.site_field, "group_field": rule.group_field} if rule else None
+        response.data["note"] = placement_compare.NOTE
+        return response
+
     @extend_schema(request=RuleInput, responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=["get", "post"])
     def rule(self, request: Any, **kwargs: Any) -> Response:
