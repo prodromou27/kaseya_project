@@ -7,7 +7,7 @@ import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
 const base = `/api/v1/customers/${customerA.id}`;
 
 function setup(oneStep: boolean) {
-  const customer = { ...customerA, my_capabilities: [...customerA.my_capabilities, "customer.manage_exceptions"] };
+  const customer = { ...customerA, my_capabilities: [...customerA.my_capabilities, "customer.devices.manage"] };
   window.sessionStorage.setItem("okp.selectedCustomer", customer.id);
   return mockFetch({
     "GET /api/v1/auth/me/": { body: { ...makeMe(), one_step_approval: oneStep } },

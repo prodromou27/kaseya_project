@@ -55,7 +55,7 @@ describe("compliance", () => {
   });
 
   it("lets a customer admin start a baseline with rule-specific fields", async () => {
-    routes(["customer.read", "customer.manage_exceptions"]);
+    routes(["customer.read", "customer.patching.manage"]);
     renderApp("/compliance");
     await userEvent.click(await screen.findByRole("button", { name: "New baseline" }));
     const form = screen.getByRole("form", { name: "New baseline" });

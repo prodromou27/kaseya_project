@@ -1,6 +1,6 @@
 """VSA4-01/02 API: ``/customers/{id}/device-health/`` (read) and ``/customers/{id}/health-thresholds/``.
 
-Thresholds: propose/approve/reject need ``customer.manage_exceptions``; approval must come from a different user
+Thresholds: propose/approve/reject need ``customer.devices.manage``; approval must come from a different user
 (``CATALOG_REQUIRE_SEPARATE_REVIEWER``). Approval supersedes the previously approved row (history retained).
 """
 
@@ -107,7 +107,7 @@ class HealthThresholdsViewSet(
 
     def get_customer(self) -> Any:
         self.customer_capability = (
-            Cap.CUSTOMER_READ if self.action in ("list", "effective") else Cap.CUSTOMER_MANAGE_EXCEPTIONS
+            Cap.CUSTOMER_READ if self.action in ("list", "effective") else Cap.CUSTOMER_DEVICES_MANAGE
         )
         return super().get_customer()
 

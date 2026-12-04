@@ -16,7 +16,11 @@ class Cap:
     CUSTOMER_AUDIT_READ: Final = "customer.audit.read"
     CUSTOMER_MANAGE_MEMBERS: Final = "customer.manage_members"
     CUSTOMER_PROPOSE_MAPPINGS: Final = "customer.propose_mappings"
-    CUSTOMER_MANAGE_EXCEPTIONS: Final = "customer.manage_exceptions"
+    # USR-01: per-area settings (was one "manage exceptions" capability).
+    CUSTOMER_PATCHING_MANAGE: Final = "customer.patching.manage"
+    CUSTOMER_DEVICES_MANAGE: Final = "customer.devices.manage"
+    CUSTOMER_SITES_MANAGE: Final = "customer.sites.manage"
+    CUSTOMER_NETWORKS_MANAGE: Final = "customer.networks.manage"
     CUSTOMER_PROPOSE_MOVE: Final = "customer.group_move.propose"
     CUSTOMER_APPROVE_MOVE: Final = "customer.group_move.approve"
     # CFA: VSA X custom field assignment (ADR-031).
@@ -47,7 +51,10 @@ ROLE_DEFINITIONS: Final[dict[str, dict[str, object]]] = {
                 Cap.CUSTOMER_AUDIT_READ,
                 Cap.CUSTOMER_MANAGE_MEMBERS,
                 Cap.CUSTOMER_PROPOSE_MAPPINGS,
-                Cap.CUSTOMER_MANAGE_EXCEPTIONS,
+                Cap.CUSTOMER_PATCHING_MANAGE,
+                Cap.CUSTOMER_DEVICES_MANAGE,
+                Cap.CUSTOMER_SITES_MANAGE,
+                Cap.CUSTOMER_NETWORKS_MANAGE,
                 Cap.CUSTOMER_PROPOSE_MOVE,
                 Cap.CUSTOMER_APPROVE_MOVE,
                 Cap.CUSTOMER_CF_ASSIGN,
@@ -71,7 +78,10 @@ ROLE_DEFINITIONS: Final[dict[str, dict[str, object]]] = {
                 Cap.CUSTOMER_AUDIT_READ,
                 Cap.CUSTOMER_MANAGE_MEMBERS,
                 Cap.CUSTOMER_PROPOSE_MAPPINGS,
-                Cap.CUSTOMER_MANAGE_EXCEPTIONS,
+                Cap.CUSTOMER_PATCHING_MANAGE,
+                Cap.CUSTOMER_DEVICES_MANAGE,
+                Cap.CUSTOMER_SITES_MANAGE,
+                Cap.CUSTOMER_NETWORKS_MANAGE,
                 Cap.CUSTOMER_PROPOSE_MOVE,
                 Cap.CUSTOMER_APPROVE_MOVE,
                 Cap.CUSTOMER_CF_ASSIGN,

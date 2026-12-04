@@ -267,3 +267,9 @@ Plan: [superpowers/plans/2026-12-04-redesign-stage4-patching.md](superpowers/pla
 - [x] **REV-01** Resolve the seven source-review findings: live move preflight and per-device exclusion; custom-field freshness; explicit bulk mapping acceptance; software tab/saved-view separation; durable cancellable group batches; export scope identity; source-specific placement availability. Additive migration 0022; 930 full backend tests, 16 permission/safety checks, 34 final retention/safety checks, 187 frontend tests, 52 functional browser scenarios plus two final all-page accessibility scenarios. Type/lint/format/schema/build gates pass. Fixture-only; real worker/live/deployment gates remain open. See [REVIEW_FIXES.md](REVIEW_FIXES.md) and its retained evidence.
 
 Plan/dependencies: preserve existing approved VSA write gates, audited move workflow and tenant scopes. Reuse Celery with persistent batch/item records and re-check permissions at execution; replace browser-owned move loops and expose recoverable progress/cancellation. Add a compatibility-safe migration for jobs, retain legacy software URLs, and distinguish stale field evidence using original collection time. Validate fixtures only: no live vendor calls or customer credentials. Stop after all seven defects and their regression gates pass; broad visual redesign stays separate. Historical deployment/live gates remain open.
+
+## Redesign stage 5 - users and permissions (2026-12-04)
+
+Plan: [superpowers/plans/2026-12-04-redesign-stage5-users.md](superpowers/plans/2026-12-04-redesign-stage5-users.md)
+
+- [x] **USR-01** Per-area settings capabilities: `customer.manage_exceptions` split into patching, devices, sites and networks `*.manage` (same holders as before).

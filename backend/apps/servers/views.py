@@ -20,7 +20,7 @@ from apps.customers.views import CustomerScopedMixin
 from . import status as server_status
 from .models import ServerDesignation, ServerOwnerGroup
 
-WRITE = Cap.CUSTOMER_MANAGE_EXCEPTIONS
+WRITE = Cap.CUSTOMER_DEVICES_MANAGE
 
 
 class OwnerGroupSerializer(serializers.ModelSerializer):

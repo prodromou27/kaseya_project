@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { PatchBaseline, PolicyDeviceRow, PolicySummary } from "../lib/types";
 import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
 
-const admin = { ...customerA, my_capabilities: [...customerA.my_capabilities, "customer.manage_exceptions"] };
+const admin = { ...customerA, my_capabilities: [...customerA.my_capabilities, "customer.patching.manage"] };
 const base = `/api/v1/customers/${customerA.id}`;
 
 const summary: PolicySummary = {

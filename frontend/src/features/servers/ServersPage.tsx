@@ -134,7 +134,7 @@ function ServersTab({ customer, groups }: { customer: Customer; groups: OwnerGro
   const [page, setPage] = useState(1);
   const devices = useDeviceFilters();
   useEffect(() => setPage(1), [devices.key]);
-  const canManage = customer.my_capabilities.includes("customer.manage_exceptions");
+  const canManage = customer.my_capabilities.includes("customer.devices.manage");
   const query = useQuery({
     queryKey: ["servers", customer.id, filters.scope, filters.owner, filters.attention, filters.search, devices.key],
     queryFn: ({ signal }) => api.get<ServerList>(`/customers/${customer.id}/servers/`, {
@@ -255,7 +255,7 @@ function GroupForm({ customer, group, onDone }: { customer: Customer; group?: Ow
 
 function OwnersTab({ customer, groups }: { customer: Customer; groups: OwnerGroup[] }) {
   const qc = useQueryClient();
-  const canManage = customer.my_capabilities.includes("customer.manage_exceptions");
+  const canManage = customer.my_capabilities.includes("customer.devices.manage");
   const canExport = customer.my_capabilities.includes("customer.export");
   const [editing, setEditing] = useState<string | null>(null);
   const report = useReport(customer);

@@ -1,5 +1,10 @@
 # Changelog
 
+## USR-01 - 2026-12-04 - Per-area settings capabilities
+
+- The single "manage exceptions" capability is split into four: `customer.patching.manage` (compliance baselines, expected patch policies), `customer.devices.manage` (health thresholds, custom-field allowlist, servers, software exceptions), `customer.sites.manage` (group settings such as the onboarding group) and `customer.networks.manage` (expected subnets).
+- Super administrators and customer administrators hold all four, so nobody gains or loses access.
+
 ## PAT-07 - 2026-12-04 - Stage 4 review fixes
 
 - **Show failures** on an error group uses the same filters as the groups (device filters, type, KB, code, period) and pages through all of the group's failures.

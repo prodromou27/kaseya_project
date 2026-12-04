@@ -114,7 +114,7 @@ class CustomFieldAllowlistViewSet(
     pagination_class = None
 
     def get_customer(self) -> Any:
-        self.customer_capability = Cap.CUSTOMER_READ if self.action == "list" else Cap.CUSTOMER_MANAGE_EXCEPTIONS
+        self.customer_capability = Cap.CUSTOMER_READ if self.action == "list" else Cap.CUSTOMER_DEVICES_MANAGE
         return super().get_customer()
 
     def get_queryset(self) -> QuerySet[CustomFieldAllowlist]:

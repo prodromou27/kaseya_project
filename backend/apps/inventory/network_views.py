@@ -1,6 +1,6 @@
 """VSA2-05 API: ``/customers/{id}/expected-subnets/`` — reviewed expected subnets per site/group.
 
-Propose/approve/reject/retire require ``customer.manage_exceptions``; approval by a different user than the proposer.
+Propose/approve/reject/retire require ``customer.networks.manage``; approval by a different user than the proposer.
 """
 
 from __future__ import annotations
@@ -79,7 +79,7 @@ class ExpectedSubnetViewSet(
     pagination_class = None
 
     def get_customer(self) -> Any:
-        self.customer_capability = Cap.CUSTOMER_READ if self.action == "list" else Cap.CUSTOMER_MANAGE_EXCEPTIONS
+        self.customer_capability = Cap.CUSTOMER_READ if self.action == "list" else Cap.CUSTOMER_NETWORKS_MANAGE
         return super().get_customer()
 
     def get_queryset(self) -> QuerySet[ExpectedSubnet]:

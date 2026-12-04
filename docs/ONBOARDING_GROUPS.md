@@ -11,7 +11,7 @@ A generic workstation/server installation may intentionally enter a temporary on
 3. Device Operations compares reported relevant addresses against active destinations in the same customer, current source snapshot and organization. Each candidate explains the matched IP/CIDR. Onboarding groups are excluded as suggested final destinations. Multiple matching groups are explicitly ambiguous, with no automatic ranking/selection. Unknown/absent evidence produces no placement verdict. VPN/multiple-adapter and shared-subnet caveats remain visible.
 4. **Use [group]** fills the target only. Submitting a proposal still requires a reason and independent administrator review. Neither selection nor approval moves the device. Administrators perform any transfer manually in VSA.
 
-Purpose updates require customer.manage_exceptions, validate a current approved source/group and produce an audit event. Other customers, revoked mappings and foreign instances cannot configure groups. New subnet rules infer the source only when exactly one source owns that scope; colliding IDs require explicit source identity. Customer/source is checked server-side, not taken from names.
+Purpose updates require customer.sites.manage, validate a current approved source/group and produce an audit event. Other customers, revoked mappings and foreign instances cannot configure groups. New subnet rules infer the source only when exactly one source owns that scope; colliding IDs require explicit source identity. Customer/source is checked server-side, not taken from names.
 
 ## Schema, compatibility and rollback
 

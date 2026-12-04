@@ -221,7 +221,7 @@ function Drilldown({ customer, products }: { customer: Customer; products: Produ
 
 function Exceptions({ customer, products }: { customer: Customer; products: ProductSummary[] }) {
   const queryClient = useQueryClient();
-  const canManage = customer.my_capabilities.includes(CAP.manageExceptions);
+  const canManage = customer.my_capabilities.includes(CAP.devicesManage);
   const url = `/customers/${customer.id}/software-exceptions/`;
   const { page, setPage } = useUrlFilters({});
   const list = useQuery({ queryKey: ["exceptions", customer.id, page], queryFn: () => api.get<Paginated<SoftwareExceptionRow>>(url, { page }) });

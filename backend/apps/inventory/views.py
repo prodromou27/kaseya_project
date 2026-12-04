@@ -596,9 +596,7 @@ class CustomerGroupViewSet(CustomerScopedMixin, viewsets.GenericViewSet):
     lookup_value_regex = "[0-9]{1,18}"
 
     def get_customer(self) -> Any:
-        self.customer_capability = (
-            Cap.CUSTOMER_MANAGE_EXCEPTIONS if self.request.method == "POST" else Cap.CUSTOMER_READ
-        )
+        self.customer_capability = Cap.CUSTOMER_SITES_MANAGE if self.request.method == "POST" else Cap.CUSTOMER_READ
         return super().get_customer()
 
     @extend_schema(

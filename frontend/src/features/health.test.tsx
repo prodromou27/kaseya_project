@@ -74,7 +74,7 @@ describe("device health", () => {
   });
 
   it("customer admin can propose thresholds", async () => {
-    const { calls } = routes({ ...customerA, my_capabilities: [...customerA.my_capabilities, "customer.manage_exceptions"] });
+    const { calls } = routes({ ...customerA, my_capabilities: [...customerA.my_capabilities, "customer.devices.manage"] });
     renderApp("/device-health");
     await userEvent.type(await screen.findByLabelText("Minimum agent version"), "5.1");
     await userEvent.type(screen.getByLabelText("Reason"), "Agent baseline");

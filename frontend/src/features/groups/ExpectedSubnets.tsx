@@ -24,7 +24,7 @@ export function NetworkReview({ customer, groupId, net }: { customer: Customer; 
   const qc = useQueryClient();
   const siteId = net.group?.site_external_id ?? "";
   const base = `/customers/${customer.id}/expected-subnets/`;
-  const canManage = customer.my_capabilities.includes(CAP.manageExceptions);
+  const canManage = customer.my_capabilities.includes(CAP.networksManage);
   const list = useQuery({
     queryKey: ["expected-subnets", customer.id],
     queryFn: ({ signal }) => api.get<ExpectedSubnet[]>(base, undefined, signal),

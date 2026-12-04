@@ -57,7 +57,7 @@ function SubnetDevices({ customer, subnet, onClose }: { customer: Customer; subn
 /** Every subnet observed on the customer's devices, how it spreads across groups, and its approved-subnet match. */
 export function SubnetInventory({ customer }: { customer: Customer }) {
   const qc = useQueryClient();
-  const canPropose = customer.my_capabilities.includes(CAP.manageExceptions);
+  const canPropose = customer.my_capabilities.includes(CAP.networksManage);
   const oneStep = useOneStep();
   const propose = useMutation({
     mutationFn: (s: Subnet) => api.post(`/customers/${customer.id}/expected-subnets/`, {

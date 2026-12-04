@@ -47,7 +47,7 @@ function routes(caps: string[] = customerA.my_capabilities, n: GroupNetwork = ne
 
 describe("network review", () => {
   it("an administrator marks a temporary onboarding group without vendor changes", async () => {
-    const { calls } = routes([...customerA.my_capabilities, "customer.manage_exceptions"]);
+    const { calls } = routes([...customerA.my_capabilities, "customer.networks.manage", "customer.sites.manage"]);
     renderApp("/groups/51");
     await userEvent.click(await screen.findByLabelText("Use as an onboarding group"));
     const post = calls.find((c) => c.method === "POST" && c.url.includes("/settings/?instance=source-1"));
@@ -78,7 +78,7 @@ describe("network review", () => {
   });
 
   it("customer admin proposes a group subnet", async () => {
-    const { calls } = routes([...customerA.my_capabilities, "customer.manage_exceptions"]);
+    const { calls } = routes([...customerA.my_capabilities, "customer.networks.manage", "customer.sites.manage"]);
     renderApp("/groups/51");
     await userEvent.type(await screen.findByLabelText("Subnet (CIDR)"), "10.0.2.0/24");
     await userEvent.type(screen.getByLabelText("Reason"), "Second floor");

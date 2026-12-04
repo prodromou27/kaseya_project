@@ -151,7 +151,7 @@ function BaselineForm({ customer, initial, kinds, onDone }: {
 // ------------------------------------------------------------------------------------------------ overview
 
 function OverviewView({ customer }: { customer: Customer }) {
-  const canManage = customer.my_capabilities.includes(CAP.manageExceptions);
+  const canManage = customer.my_capabilities.includes(CAP.patchingManage);
   const [creating, setCreating] = useState(false);
   const navigate = useNavigate();
   const overview = useQuery({ queryKey: ["compliance", customer.id, "overview"], queryFn: ({ signal }) => api.get<Overview>(`${base(customer)}overview/`, undefined, signal) });
@@ -195,7 +195,7 @@ function OverviewView({ customer }: { customer: Customer }) {
 function DetailView({ customer, id }: { customer: Customer; id: string }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const canManage = customer.my_capabilities.includes(CAP.manageExceptions);
+  const canManage = customer.my_capabilities.includes(CAP.patchingManage);
   const [editing, setEditing] = useState(false);
   const [status, setStatus] = useState<"" | RuleState>("");
   const [rule, setRule] = useState("");

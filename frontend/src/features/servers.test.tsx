@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
 import { ownerEmail, type OwnerGroup, type ServerRow } from "./servers/ServersPage";
 
-const admin = { ...customerA, my_capabilities: ["customer.read", "customer.export", "customer.manage_exceptions"] };
+const admin = { ...customerA, my_capabilities: ["customer.read", "customer.export", "customer.devices.manage"] };
 const group: OwnerGroup = { id: "g1", name: "Finance servers", owner_name: "Maria", owner_email: "maria@example.test", notes: "", servers: 1 };
 const base: ServerRow = {
   asset_id: "a1", hostname: "FIN-SRV01", os_name: "Windows Server 2016 Standard", os_version: "10.0.14393", site: "HQ", vsa_group: "Servers",

@@ -12,7 +12,7 @@ import { useOneStep } from "../../lib/auth";
 export function CustomFieldsPanel({ customer }: { customer: Customer }) {
   const qc = useQueryClient();
   const base = `/customers/${customer.id}/custom-field-allowlist/`;
-  const canManage = customer.my_capabilities.includes(CAP.manageExceptions);
+  const canManage = customer.my_capabilities.includes(CAP.devicesManage);
   const list = useQuery({ queryKey: ["custom-field-allowlist", customer.id], queryFn: ({ signal }) => api.get<CustomFieldAllow[]>(base, undefined, signal) });
   const [name, setName] = useState("");
   const [reason, setReason] = useState("");

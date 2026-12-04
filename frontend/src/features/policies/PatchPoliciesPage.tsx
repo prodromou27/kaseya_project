@@ -50,7 +50,7 @@ function Tile({ label, value, hint }: { label: string; value: string | number; h
 function Baselines({ customer, summary }: { customer: Customer; summary: PolicySummary }) {
   const qc = useQueryClient();
   const base = `/customers/${customer.id}/patch-policy-baselines/`;
-  const canManage = customer.my_capabilities.includes(CAP.manageExceptions);
+  const canManage = customer.my_capabilities.includes(CAP.patchingManage);
   const query = useQuery({ queryKey: ["patch-baselines", customer.id], queryFn: ({ signal }) => api.get<PatchBaseline[]>(base, undefined, signal) });
   const [scopeType, setScopeType] = useState<"organization" | "site" | "group">("group");
   const [scopeId, setScopeId] = useState("");

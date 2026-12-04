@@ -88,7 +88,7 @@ function Partition({ dim, summary, onPick }: { dim: HealthDimension; summary: He
 function Thresholds({ customer, summary }: { customer: Customer; summary: HealthSummary }) {
   const qc = useQueryClient();
   const base = `/customers/${customer.id}/health-thresholds/`;
-  const canManage = customer.my_capabilities.includes(CAP.manageExceptions);
+  const canManage = customer.my_capabilities.includes(CAP.devicesManage);
   const history = useQuery({ queryKey: ["health-thresholds", customer.id], queryFn: ({ signal }) => api.get<HealthThresholdsRow[]>(base, undefined, signal) });
   const t = summary.thresholds;
   const pending = history.data?.some((r) => r.state === "proposed") ?? false;

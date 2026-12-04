@@ -1,6 +1,6 @@
 """VSA3-04 API: ``/customers/{id}/patch-policies/`` (read) and ``/customers/{id}/patch-policy-baselines/``.
 
-Baselines: propose/approve/reject/retire need ``customer.manage_exceptions``; approval must come from a different
+Baselines: propose/approve/reject/retire need ``customer.patching.manage``; approval must come from a different
 user than the proposer (same rule as the software catalog, ``CATALOG_REQUIRE_SEPARATE_REVIEWER``).
 """
 
@@ -131,7 +131,7 @@ class ExpectedPatchPolicyViewSet(
     pagination_class = None
 
     def get_customer(self) -> Any:
-        self.customer_capability = Cap.CUSTOMER_READ if self.action == "list" else Cap.CUSTOMER_MANAGE_EXCEPTIONS
+        self.customer_capability = Cap.CUSTOMER_READ if self.action == "list" else Cap.CUSTOMER_PATCHING_MANAGE
         return super().get_customer()
 
     def get_queryset(self) -> QuerySet[ExpectedPatchPolicy]:

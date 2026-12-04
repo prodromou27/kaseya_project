@@ -128,7 +128,7 @@ class ComplianceBaselineViewSet(CustomerScopedMixin, viewsets.ModelViewSet):
 
     def get_customer(self) -> Any:
         self.customer_capability = (
-            Cap.CUSTOMER_READ if self.request.method in ("GET", "HEAD", "OPTIONS") else Cap.CUSTOMER_MANAGE_EXCEPTIONS
+            Cap.CUSTOMER_READ if self.request.method in ("GET", "HEAD", "OPTIONS") else Cap.CUSTOMER_PATCHING_MANAGE
         )
         return super().get_customer()
 

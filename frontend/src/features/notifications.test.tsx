@@ -49,7 +49,7 @@ describe("notifications", () => {
   });
 
   it("refuses credential-like custom field names with a clear message", async () => {
-    routes([...customerA.my_capabilities, "customer.manage_exceptions"]);
+    routes([...customerA.my_capabilities, "customer.devices.manage"]);
     renderApp(`/customers/${customerA.id}`);
     await userEvent.click(await screen.findByRole("tab", { name: "Custom fields" }));
     expect(await screen.findByText(/No custom fields approved: none are collected/)).toBeInTheDocument();
