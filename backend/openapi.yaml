@@ -1211,6 +1211,29 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/{customer_pk}/assets/issues/:
+    get:
+      operationId: customers_assets_issues_retrieve
+      description: 'DEV-01: how many current devices have each issue (same rules as
+        the ``issue`` filter).'
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/customers/{customer_pk}/audit-events/:
     get:
       operationId: customers_audit_events_list

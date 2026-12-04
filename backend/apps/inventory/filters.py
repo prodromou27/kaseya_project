@@ -56,6 +56,14 @@ TEXT_FIELDS = {
     "domain": "domain__iexact",
 }
 MISSING_UPDATES = ("critical", "important", "any", "none")
+# DEV-01: device issue presets (spec §8.3). Pending reboot is not collected, so it is not offered.
+ISSUES = {
+    "low_disk": "Low disk space",
+    "offline": "Offline or never seen",
+    "no_agent": "Agent not installed",
+    "no_group": "No agent group",
+    "missing_data": "Missing data",
+}
 NO_POLICY, UNKNOWN_POLICY = "__none__", "__unknown__"
 
 
@@ -100,6 +108,7 @@ class AssetFilters(serializers.Serializer):
     # SCP-01: a portal device scope (mirror of a VSA X scope such as _Ring0) of this customer.
     device_scope = serializers.UUIDField(required=False)
     # PFL-01: devices with patch-failure notifications (any / OS / third-party), or "none" (collected, no failures).
+    issue = serializers.ChoiceField(choices=list(ISSUES), required=False, help_text="DEV-01 device issue preset.")
     patch_failure = serializers.ChoiceField(choices=["any", "os", "third_party", "none"], required=False)
     asset_ids = serializers.CharField(
         required=False, max_length=19000, help_text="Comma-separated device UUIDs, at most 500."
@@ -128,6 +137,10 @@ class AssetFilters(serializers.Serializer):
         return attrs
 
     def validate_for_customer(self, customer: Any, data: dict[str, Any]) -> None:
+        if data.get("issue") == "low_disk":
+            from .health import effective_thresholds
+
+            data["_disk_warning_pct"] = effective_thresholds(customer.id).disk_warning_free_pct
         from .models import Asset, CustomFieldAllowlist
 
         for sfx in CF_SUFFIXES:
@@ -181,11 +194,40 @@ def filter_inventory(qs: QuerySet, filters: dict[str, Any], *, as_of: datetime |
     if role := filters.get("role"):
         qs = qs.filter(_server_q()) if role == "server" else qs.exclude(_server_q())
     qs = _software_and_patching(qs, filters)
+    if issue := filters.get("issue"):
+        qs = qs.filter(issue_q(issue, filters, as_of=as_of))
     if "offline" in filters:
         cutoff = (as_of or timezone.now()) - timedelta(days=filters.get("offline_days", 7))
         cond = Q(last_seen_online__lt=cutoff) | Q(last_seen_online__isnull=True)
         qs = qs.filter(cond) if filters["offline"] else qs.exclude(cond)
     return qs.order_by(filters.get("ordering", "hostname"), "asset_id")
+
+
+def issue_q(issue: str, filters: dict[str, Any], *, as_of: datetime | None = None) -> Q:
+    """DEV-01 issue presets. Each one only flags what was reported: a device with no disk data is never low disk."""
+    from .health import Thresholds
+    from .models import DiskObservation, GroupNode
+
+    if issue == "low_disk":
+        warn = filters.get("_disk_warning_pct", Thresholds().disk_warning_free_pct)
+        disks = DiskObservation.objects.filter(observation=OuterRef("pk"))
+        system = disks.filter(is_system=True)
+        # Same rule as the health page: the worst free % of the system disks, or of all disks when none is flagged.
+        return Q(disks_status="collected") & (
+            (Exists(system) & Exists(system.filter(free_percentage__lt=warn)))
+            | (~Exists(system) & Exists(disks.filter(free_percentage__lt=warn)))
+        )
+    if issue == "offline":
+        cutoff = (as_of or timezone.now()) - timedelta(days=filters.get("offline_days", 7))
+        return Q(last_seen_online__lt=cutoff) | Q(last_seen_online__isnull=True)
+    if issue == "no_agent":
+        return Q(is_agent_installed=False)
+    if issue == "no_group":
+        known = GroupNode.objects.filter(generation=OuterRef("generation"), external_id=OuterRef("group_external_id"))
+        return Q(group_external_id="") | ~Exists(known)
+    if issue == "missing_data":
+        return Q(software_status="not_collected") | ~Q(patch_observation__available_status="collected")
+    raise ValueError(issue)
 
 
 def _server_q() -> Q:

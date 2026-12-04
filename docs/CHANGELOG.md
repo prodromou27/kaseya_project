@@ -1,5 +1,10 @@
 # Changelog
 
+## DEV-01 - 2026-12-04 - Device issue filters and counts
+
+- The device list accepts `issue=low_disk|offline|no_agent|no_group|missing_data`, and `GET /customers/{id}/assets/issues/` counts each one with the same rules. Low disk uses the approved health thresholds (system disks, or all disks when none is flagged); a device with no disk data is never counted as low disk. Pending reboot is not collected from VSA X and is reported as not available.
+- Fixture-based tests only.
+
 ## USR-07 - 2026-12-04 - Stage 5 review fixes
 
 - Customer administrators can no longer give customer access to (or change) a user whose permission set exceeds what they may grant.

@@ -119,6 +119,31 @@ class CustomerAssetViewSet(CustomerScopedMixin, mixins.ListModelMixin, viewsets.
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=["get"])
+    def issues(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """DEV-01: how many current devices have each issue (same rules as the ``issue`` filter)."""
+        from .filters import ISSUES, issue_q
+        from .health import effective_thresholds
+
+        customer = self.get_customer()
+        params = {
+            "offline_days": self._offline_days(),
+            "_disk_warning_pct": effective_thresholds(customer.id).disk_warning_free_pct,
+        }
+        qs = current_observations(customer.id)
+        return Response(
+            {
+                "issues": [
+                    {"key": key, "label": label, "count": qs.filter(issue_q(key, params)).distinct().count()}
+                    for key, label in ISSUES.items()
+                ],
+                "pending_reboot": None,
+                "note": "Pending reboot is not collected from VSA X, so it cannot be counted.",
+                "offline_days": params["offline_days"],
+            }
+        )
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=["get"])
     def facets(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         qs = current_observations(self.get_customer().id)
 
