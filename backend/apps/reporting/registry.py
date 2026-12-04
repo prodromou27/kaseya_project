@@ -899,17 +899,36 @@ class CustomReportFilters(serializers.Serializer):
     sort = serializers.CharField(max_length=64, required=False, allow_blank=True)
     descending = serializers.BooleanField(required=False)
     title = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    # RPB-02 (validated in custom.clean_spec): FLT-02 device filters, time range, grouping and chart.
+    device_filters = serializers.JSONField(required=False)
+    days = serializers.JSONField(required=False)
+    group_by = serializers.CharField(max_length=64, required=False, allow_blank=True)
+    chart = serializers.CharField(max_length=8, required=False, allow_blank=True)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         from . import custom
 
         return custom.clean_spec(attrs)
 
+    def validate_for_customer(self, customer: Any, data: dict[str, Any]) -> None:
+        if data.get("device_filters"):
+            from apps.inventory.population import asset_ids
+
+            try:
+                asset_ids(customer, data["device_filters"])
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({"device_filters": exc.detail}) from exc
+
 
 def _custom_rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any]) -> Iterator[list[Any]]:
     from . import custom
 
     columns, rows = custom.execute(customer, filters, pins)
+    if filters.get("group_by"):
+        groups, _ = custom.grouped(filters, rows)
+        for g in groups:
+            yield [g["value"], g["count"]]
+        return
     for r in rows:
         yield [custom.cell(r.get(c)) for c in columns]
 
@@ -923,7 +942,11 @@ def _custom_columns(filters: dict[str, Any]) -> tuple[str, ...]:
 def _custom_title(filters: dict[str, Any]) -> str:
     from . import custom
 
-    return filters.get("title") or f"Custom report: {custom.SOURCES[filters['source']].label}"
+    source = custom.SOURCES[filters["source"]]
+    title = filters.get("title") or f"Custom report: {source.label}"
+    if filters.get("group_by"):
+        title += f" — grouped by {source.fields[filters['group_by']].label}"
+    return title
 
 
 def _custom_limitations(filters: dict[str, Any]) -> str:

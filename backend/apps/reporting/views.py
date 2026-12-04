@@ -670,14 +670,5 @@ class CustomReportPreviewViewSet(CustomerScopedMixin, viewsets.GenericViewSet):
         serializer = CustomReportFilters(data=request.data if isinstance(request.data, dict) else {})
         serializer.is_valid(raise_exception=True)
         spec = serializer.validated_data
-        columns, rows = custom.execute(customer, spec, _pin_generations(customer, None))
-        source = custom.SOURCES[spec["source"]]
-        return Response(
-            {
-                "spec": spec,
-                "columns": [{"key": c, "label": source.fields[c].label} for c in columns],
-                "count": len(rows),
-                "rows": [[custom.cell(r.get(c)) for c in columns] for r in rows[: self.PREVIEW_ROWS]],
-                "note": source.note,
-            }
-        )
+        serializer.validate_for_customer(customer, spec)
+        return Response(custom.preview_payload(customer, spec, _pin_generations(customer, None), self.PREVIEW_ROWS))

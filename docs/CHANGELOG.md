@@ -1,5 +1,10 @@
 # Changelog
 
+## RPB-02 - 2026-12-04 - Report builder: device filters, time range, grouping and charts
+
+- A custom report specification accepts `device_filters` (the Devices page filters, same names and checks; only for data sets with one row per device or per device item; 400 otherwise), `days` (1-365, only for data sets with a date such as Patch errors), `group_by` (any field) and `chart` (`table`, `bar`, `line` by day, or `donut`; a chart needs a group).
+- Grouped reports count rows per value (empty values as "(empty)", at most 50 groups, the rest as "Other"). The preview returns `groups`, `chart` and `group_label`; a grouped export contains the value and row count table, titled "... — grouped by <field>".
+
 ## RPB-01 - 2026-12-04 - Report builder: every data set
 
 - The custom report builder gains seven data sets: **Patch status** (per device), **Patch errors** (per failure, with error code, documented meaning and KB), **Patch policies** (per policy), **Device custom fields**, **Sites & groups** (health counts per group), **Alerts** and **Inventory changes**. Each reads the same stored data as its page, scoped to the customer; no new VSA X calls. Fixture-based tests only.

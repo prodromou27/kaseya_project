@@ -17,6 +17,9 @@ from rest_framework import serializers
 
 MAX_COLUMNS = 40
 MAX_CONDITIONS = 20
+MAX_GROUPS = 50  # RPB-02: the rest is summed into "Other"
+CHARTS = ("table", "bar", "line", "donut")
+EMPTY_GROUP = "(empty)"
 
 TEXT_OPS = ("contains", "not_contains", "equals", "not_equals", "starts_with", "is_empty", "not_empty")
 NUMBER_OPS = ("eq", "ne", "gt", "gte", "lt", "lte", "is_empty", "not_empty")
@@ -939,6 +942,7 @@ def clean_spec(spec: dict[str, Any]) -> dict[str, Any]:
         raise serializers.ValidationError({"match": "Use all or any."})
     title = str(spec.get("title") or "").strip()[:120]
     return {
+        **_clean_view(source, spec),
         "source": spec["source"],
         "columns": columns,
         "conditions": cleaned,
@@ -946,6 +950,59 @@ def clean_spec(spec: dict[str, Any]) -> dict[str, Any]:
         "sort": sort,
         "descending": bool(spec.get("descending")),
         "title": title,
+    }
+
+
+def _clean_device_filters(source: Source, raw: Any) -> dict[str, str]:
+    """RPB-02: the FLT-02 device filters (same names and validation as the Devices page). The customer-specific
+    checks (approved custom fields, own scopes) run in ``validate_for_customer`` / ``execute``."""
+    from apps.inventory.filters import AssetFilters
+    from apps.inventory.population import DEVICE_KEYS
+
+    if raw in (None, ""):
+        return {}
+    if not isinstance(raw, dict):
+        raise serializers.ValidationError({"device_filters": "Device filters must be an object."})
+    out = {str(k): str(v).lower() if isinstance(v, bool) else str(v) for k, v in raw.items() if v not in (None, "")}
+    if not out:
+        return {}
+    if not source.device_based:
+        raise serializers.ValidationError({"device_filters": f"{source.label} has no devices to filter."})
+    unknown = sorted(set(out) - DEVICE_KEYS)
+    if unknown:
+        raise serializers.ValidationError({"device_filters": f"Unknown device filter: {', '.join(unknown)}."})
+    if any(len(v) > 255 for v in out.values()):
+        raise serializers.ValidationError({"device_filters": "A device filter value is too long."})
+    check = AssetFilters(data=out)
+    if not check.is_valid():
+        raise serializers.ValidationError({"device_filters": check.errors})
+    return dict(sorted(out.items()))
+
+
+def _clean_view(source: Source, spec: dict[str, Any]) -> dict[str, Any]:
+    """RPB-02: device filters, time range, grouping and chart."""
+    days = spec.get("days")
+    if days in (None, ""):
+        days = None
+    elif not source.time_field:
+        raise serializers.ValidationError({"days": f"{source.label} has no date to apply a time range to."})
+    elif isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 365:
+        raise serializers.ValidationError({"days": "Use a number of days from 1 to 365."})
+    group_by = spec.get("group_by") or ""
+    if group_by and group_by not in source.fields:
+        raise serializers.ValidationError({"group_by": "Unknown field to group by."})
+    chart = spec.get("chart") or "table"
+    if chart not in CHARTS:
+        raise serializers.ValidationError({"chart": "Use table, bar, line or donut."})
+    if chart != "table" and not group_by:
+        raise serializers.ValidationError({"chart": "A chart needs a field to group by."})
+    if chart == "line" and source.fields[group_by].type != "date":
+        raise serializers.ValidationError({"chart": "A line chart needs a date to group by."})
+    return {
+        "device_filters": _clean_device_filters(source, spec.get("device_filters")),
+        "days": days,
+        "group_by": group_by,
+        "chart": chart,
     }
 
 
@@ -1007,9 +1064,16 @@ def _test(f: F, op: str, actual: Any, value: Any, now: datetime) -> bool:
 
 
 def execute(customer: Any, spec: dict[str, Any], pins: dict[str, Any]) -> tuple[list[str], list[dict[str, Any]]]:
+    from apps.inventory.population import narrow_rows
+
     source = SOURCES[spec["source"]]
     rows = source.load(customer, pins)
     now = timezone.now()
+    if spec.get("device_filters"):
+        rows = narrow_rows(customer, spec["device_filters"], rows)
+    if spec.get("days") and source.time_field:
+        since = now - timedelta(days=spec["days"])
+        rows = [r for r in rows if (d := _as_dt(r.get(source.time_field))) is not None and d >= since]
     conds = spec["conditions"]
     if conds:
         check = all if spec["match"] == "all" else any
@@ -1025,6 +1089,35 @@ def execute(customer: Any, spec: dict[str, Any], pins: dict[str, Any]) -> tuple[
     return spec["columns"], present + missing
 
 
+def _group_value(f: F, v: Any) -> str:
+    if v is None or v == "":
+        return EMPTY_GROUP
+    if v is True or v is False:
+        return "yes" if v else "no"
+    if f.type == "date":
+        d = _as_dt(v)
+        return d.date().isoformat() if d else str(v)[:10]
+    return str(v)
+
+
+def grouped(spec: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], bool]:
+    """RPB-02: ``([{value, count}], truncated)`` for ``group_by``. Counts add up to the number of rows; a line chart
+    is ordered by day, everything else by count (largest first). Past ``MAX_GROUPS`` the rest is one "Other"."""
+    f = SOURCES[spec["source"]].fields[spec["group_by"]]
+    counts: dict[str, int] = {}
+    for r in rows:
+        key = _group_value(f, r.get(spec["group_by"]))
+        counts[key] = counts.get(key, 0) + 1
+    if spec.get("chart") == "line":
+        items = sorted(counts.items(), key=lambda kv: (kv[0] == EMPTY_GROUP, kv[0]))
+    else:
+        items = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].casefold()))
+    truncated = len(items) > MAX_GROUPS
+    if truncated:
+        items = [*items[: MAX_GROUPS - 1], ("Other", sum(n for _, n in items[MAX_GROUPS - 1 :]))]
+    return [{"value": k, "count": n} for k, n in items], truncated
+
+
 def cell(v: Any) -> Any:
     if isinstance(v, datetime):
         return v.isoformat()
@@ -1037,4 +1130,24 @@ def cell(v: Any) -> Any:
 
 def labels(spec: dict[str, Any]) -> tuple[str, ...]:
     source = SOURCES[spec["source"]]
+    if spec.get("group_by"):
+        return (source.fields[spec["group_by"]].label, "Rows")
     return tuple(source.fields[c].label for c in spec["columns"])
+
+
+def preview_payload(customer: Any, spec: dict[str, Any], pins: dict[str, Any], limit: int) -> dict[str, Any]:
+    """Preview / dashboard widget data: the first ``limit`` rows, the total, and the groups when grouped."""
+    columns, rows = execute(customer, spec, pins)
+    source = SOURCES[spec["source"]]
+    groups, truncated = grouped(spec, rows) if spec.get("group_by") else (None, False)
+    return {
+        "spec": spec,
+        "columns": [{"key": c, "label": source.fields[c].label} for c in columns],
+        "count": len(rows),
+        "rows": [[cell(r.get(c)) for c in columns] for r in rows[:limit]],
+        "note": source.note,
+        "groups": groups,
+        "groups_truncated": truncated,
+        "chart": spec.get("chart") or "table",
+        "group_label": source.fields[spec["group_by"]].label if spec.get("group_by") else "",
+    }
