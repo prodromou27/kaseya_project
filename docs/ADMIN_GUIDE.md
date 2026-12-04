@@ -381,3 +381,15 @@ customer has been deleted — a tombstone row would no longer be valid).
 | Customer settings | — | `customer.manage_members` |
 
 View of any feature grants `customer.read`. Users & permissions and customer delete stay super-administrator only.
+
+### Stage 5 safeguards (USR-07)
+
+- A customer administrator cannot add, change or revoke the membership of a user whose permission set gives more
+  than an engineer or viewer could have (for example Customer administrator or Senior technician). Ask a super
+  administrator.
+- While a customer delete is queued or running, the customer's status cannot be changed. The job itself checks again
+  that the customer is still archived, and waits (fails with `SyncInProgress`) while a sync for it is running —
+  request the delete again once the sync has finished. After the last step it re-checks that no rows are left.
+- Only one worker can run a delete job. A job that never started (10 minutes) or stopped making progress (1 hour)
+  can be requested again from the same screen; it continues where it left off. Migration
+  `customers 0003_deletion_updated_at` adds the progress timestamp (rollback: `manage.py migrate customers 0002`).

@@ -278,3 +278,4 @@ Plan: [superpowers/plans/2026-12-04-redesign-stage5-users.md](superpowers/plans/
 - [x] **USR-04** Permanent customer delete: archived + typed code, purge job (every customer-owned model, stored files), hidden tombstone, purge-only group-move guard exception, progress endpoint.
 - [x] **USR-05** Users & permissions screens: users table (set, customers, status), per-user set and feature changes, disable/enable, delete with typed confirmation; permission sets list/create/edit/delete with the feature matrix.
 - [x] **USR-06** Customer delete screen: archived + super admin only, typed code, progress until deleted or failed; user and admin guides.
+- [x] **USR-07** Stage 5 review fixes (delegation checks the permission set; delete job: status frozen and re-checked, waits for running syncs, verification pass, single claim, stale jobs can be re-requested).

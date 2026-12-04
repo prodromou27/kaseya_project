@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from django.db import IntegrityError, transaction
@@ -50,6 +51,17 @@ class CustomerScopedMixin:
         super().initial(request, *args, **kwargs)  # type: ignore[misc]  # authentication, permissions, throttling
         if "customer_pk" in self.kwargs and not getattr(self, "swagger_fake_view", False):
             self.get_customer()
+
+
+def _within_delegable(person: Any) -> bool:
+    """True when the user's permission set (if any) grants no more than a delegable role (+ export) would."""
+    from apps.accounts import features, roles
+
+    levels = features.effective_levels(person)
+    if levels is None:
+        return True
+    ceiling = {Cap.CUSTOMER_EXPORT}.union(*(roles.capabilities_for_role(k) for k in DELEGABLE_ROLES))
+    return features.capabilities(levels) <= ceiling
 
 
 class CustomerDeletionSerializer(serializers.ModelSerializer):
@@ -113,6 +125,13 @@ class CustomerViewSet(viewsets.ModelViewSet):
         )
 
     def perform_update(self, serializer: CustomerSerializer) -> None:
+        if (
+            "status" in serializer.validated_data
+            and CustomerDeletion.objects.filter(
+                customer=serializer.instance, state__in=CustomerDeletion.ACTIVE_STATES
+            ).exists()
+        ):
+            raise ValidationError({"status": "The customer is being deleted; its status cannot change."})
         changed = sorted(serializer.validated_data.keys())
         customer = serializer.save()
         record_event(
@@ -161,6 +180,10 @@ class CustomerViewSet(viewsets.ModelViewSet):
         return Response(CustomerSerializer(customer, context={"request": request}).data)
 
 
+STALE_QUEUED = timedelta(minutes=10)
+STALE_RUNNING = timedelta(hours=1)
+
+
 def _delete_customer_view(view: CustomerViewSet, request: Request) -> Response:
     from .tasks import delete_customer
 
@@ -169,11 +192,22 @@ def _delete_customer_view(view: CustomerViewSet, request: Request) -> Response:
         raise ValidationError({"detail": "Archive the customer before deleting it."})
     if str(request.data.get("confirm_code", "")) != customer.code:
         raise ValidationError({"confirm_code": "Type the customer code exactly to confirm."})
-    try:
-        with transaction.atomic():
-            deletion = CustomerDeletion.objects.create(customer=customer, requested_by=request.user)
-    except IntegrityError as exc:
-        raise ValidationError({"detail": "A deletion of this customer is already running."}) from exc
+    active = CustomerDeletion.objects.filter(customer=customer, state__in=CustomerDeletion.ACTIVE_STATES).first()
+    if active is not None:
+        # A job that never reached a worker, or whose worker died (no progress for a long time), is sent again.
+        stale_after = STALE_QUEUED if active.state == CustomerDeletion.State.QUEUED else STALE_RUNNING
+        if timezone.now() - active.updated_at < stale_after:
+            raise ValidationError({"detail": "A deletion of this customer is already running."})
+        CustomerDeletion.objects.filter(pk=active.pk).update(
+            state=CustomerDeletion.State.QUEUED, updated_at=timezone.now()
+        )
+        deletion = active
+    else:
+        try:
+            with transaction.atomic():
+                deletion = CustomerDeletion.objects.create(customer=customer, requested_by=request.user)
+        except IntegrityError as exc:
+            raise ValidationError({"detail": "A deletion of this customer is already running."}) from exc
     record_event(
         action="customer.delete_requested",
         outcome="success",
@@ -185,6 +219,7 @@ def _delete_customer_view(view: CustomerViewSet, request: Request) -> Response:
         metadata={"code": customer.code},
     )
     transaction.on_commit(lambda: delete_customer.delay(str(deletion.id)), robust=True)
+    deletion.refresh_from_db()
     return Response(CustomerDeletionSerializer(deletion).data, status=status.HTTP_202_ACCEPTED)
 
 
@@ -210,7 +245,7 @@ class MembershipViewSet(
             qs = qs.filter(is_active=True)
         return qs
 
-    def _check_delegation(self, role_key: str | None, target: CustomerMembership | None) -> None:
+    def _check_delegation(self, role_key: str | None, target: CustomerMembership | None, member: Any = None) -> None:
         user = self.request.user
         if target is not None and target.user_id == user.pk:
             raise PermissionDenied("You cannot change your own membership.")
@@ -220,11 +255,17 @@ class MembershipViewSet(
             raise PermissionDenied("Only a super administrator can grant this role.")
         if target is not None and target.role.key not in DELEGABLE_ROLES:
             raise PermissionDenied("Only a super administrator can change this membership.")
+        # USR-02: a permission set replaces the membership role, so judge the set, not only the role key.
+        person = member if member is not None else (target.user if target is not None else None)
+        if person is not None and not _within_delegable(person):
+            raise PermissionDenied(
+                "This user's permission set goes beyond what you can grant; ask a super administrator."
+            )
 
     def perform_create(self, serializer: MembershipSerializer) -> None:
         customer = self.get_customer()
         data = serializer.validated_data
-        self._check_delegation(data["role"].key, None)
+        self._check_delegation(data["role"].key, None, data["user"])
         if data["user"].pk == self.request.user.pk:
             raise PermissionDenied("You cannot grant yourself a membership.")
         existing = CustomerMembership.objects.filter(customer=customer, user=data["user"]).first()

@@ -98,25 +98,69 @@ def _stored_files(customer_id: str) -> list[Path]:
     return paths
 
 
+class NotArchiveError(Exception):
+    pass
+
+
+class SyncInProgressError(Exception):
+    pass
+
+
+class PurgeIncompleteError(Exception):
+    pass
+
+
+_ERROR_CODES = {
+    NotArchiveError: "NotArchived",
+    SyncInProgressError: "SyncInProgress",
+    PurgeIncompleteError: "PurgeIncomplete",
+}
+_ROUNDS = 3
+
+
+def _remaining(targets: list[type[models.Model]], customer_id: str) -> list[type[models.Model]]:
+    return [m for m in targets if m._default_manager.filter(customer_filter(m, customer_id)).exists()]
+
+
+def _preconditions(customer_id: str) -> None:
+    """The customer must still be archived and no sync may be writing for it (queued runs re-check and refuse)."""
+    from apps.integrations.models import SyncRun
+
+    from .models import Customer
+
+    with transaction.atomic():
+        customer = Customer.objects.select_for_update().get(pk=customer_id)
+        if customer.status != Customer.Status.ARCHIVED:
+            raise NotArchiveError()
+    if SyncRun.objects.filter(customer_id=customer_id, state=SyncRun.State.RUNNING).exists():
+        raise SyncInProgressError()
+
+
 def purge(deletion_id: str) -> None:
     from apps.audit.services import record_event
 
     from .models import Customer, CustomerDeletion
 
-    deletion = CustomerDeletion.objects.select_related("customer", "requested_by").get(pk=deletion_id)
-    if deletion.state not in CustomerDeletion.ACTIVE_STATES:
-        return
-    customer = deletion.customer
-    cid = str(customer.pk)
     targets = customer_models()
     owned = set(targets)
-    deletion.state = CustomerDeletion.State.RUNNING
-    deletion.total_models = len(targets)
-    deletion.done_models = 0
-    deletion.save(update_fields=["state", "total_models", "done_models"])
+    # Claim the job: only one worker moves it from queued to running (redelivery or a second send does nothing).
+    claimed = CustomerDeletion.objects.filter(pk=deletion_id, state=CustomerDeletion.State.QUEUED).update(
+        state=CustomerDeletion.State.RUNNING,
+        total_models=len(targets),
+        done_models=0,
+        step="",
+        updated_at=timezone.now(),
+    )
+    if not claimed:
+        return
+    deletion = CustomerDeletion.objects.select_related("customer", "requested_by").get(pk=deletion_id)
+    customer = deletion.customer
+    cid = str(customer.pk)
     try:
+        _preconditions(cid)
         files = _stored_files(cid)
         remaining = list(targets)
+        rounds = 0
         while remaining:
             blocked = []
             for model in remaining:
@@ -125,15 +169,23 @@ def purge(deletion_id: str) -> None:
                 except (ProtectedError, RestrictedError):
                     blocked.append(model)
                     continue
-                deletion.done_models += 1
+                deletion.done_models = min(deletion.done_models + 1, deletion.total_models)
                 deletion.step = model._meta.verbose_name_plural[:120]
-                deletion.save(update_fields=["done_models", "step"])
+                deletion.save(update_fields=["done_models", "step", "updated_at"])
             if len(blocked) == len(remaining):
                 raise RuntimeError("Purge blocked by: " + ", ".join(m._meta.label for m in blocked))
             remaining = blocked
+            if not remaining:
+                # Verify: rows written meanwhile (e.g. by a job that started before the archive) are purged again.
+                remaining = _remaining(targets, cid)
+                rounds += 1
+                if remaining and rounds >= _ROUNDS:
+                    raise PurgeIncompleteError()
         for path in files:
             path.unlink(missing_ok=True)
         with transaction.atomic():
+            if Customer.objects.select_for_update().get(pk=customer.pk).status != Customer.Status.ARCHIVED:
+                raise NotArchiveError()
             Customer.objects.filter(pk=customer.pk).update(
                 status=Customer.Status.DELETED,
                 deleted_at=timezone.now(),
@@ -144,7 +196,7 @@ def purge(deletion_id: str) -> None:
             deletion.state = CustomerDeletion.State.DONE
             deletion.step = ""
             deletion.finished_at = timezone.now()
-            deletion.save(update_fields=["state", "step", "finished_at"])
+            deletion.save(update_fields=["state", "step", "finished_at", "updated_at"])
             record_event(
                 action="customer.deleted",
                 outcome="success",
@@ -157,9 +209,9 @@ def purge(deletion_id: str) -> None:
     except Exception as exc:
         logger.exception("customer purge failed", extra={"deletion_id": str(deletion.pk)})
         deletion.state = CustomerDeletion.State.FAILED
-        deletion.error = type(exc).__name__[:120]
+        deletion.error = _ERROR_CODES.get(type(exc), type(exc).__name__)[:120]
         deletion.finished_at = timezone.now()
-        deletion.save(update_fields=["state", "error", "finished_at"])
+        deletion.save(update_fields=["state", "error", "finished_at", "updated_at"])
         record_event(
             action="customer.delete_failed",
             outcome="failure",

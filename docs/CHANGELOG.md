@@ -1,5 +1,10 @@
 # Changelog
 
+## USR-07 - 2026-12-04 - Stage 5 review fixes
+
+- Customer administrators can no longer give customer access to (or change) a user whose permission set exceeds what they may grant.
+- Customer delete: the status is frozen while a delete is pending, the job re-checks that the customer is archived and that no sync is running, verifies nothing is left before marking it deleted, runs on one worker only, and a stuck job can be requested again.
+
 ## USR-06 - 2026-12-04 - Customer delete screen
 
 - An archived customer's **Details** tab offers **Delete permanently** to super administrators: type the code to confirm, then a progress bar follows the background job until the customer is deleted (or shows why it stopped).
