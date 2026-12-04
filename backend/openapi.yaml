@@ -7331,6 +7331,103 @@ paths:
               schema:
                 $ref: '#/components/schemas/SourceMapping'
           description: ''
+  /api/v1/patch-error-causes/:
+    get:
+      operationId: patch_error_causes_list
+      tags:
+      - patch-error-causes
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PatchErrorCause'
+          description: ''
+    post:
+      operationId: patch_error_causes_create
+      tags:
+      - patch-error-causes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchErrorCause'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatchErrorCause'
+          description: ''
+  /api/v1/patch-error-causes/{code}/:
+    get:
+      operationId: patch_error_causes_retrieve
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+          description: 0x + 8 lowercase hex digits.
+        required: true
+      tags:
+      - patch-error-causes
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatchErrorCause'
+          description: ''
+    patch:
+      operationId: patch_error_causes_partial_update
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+          description: 0x + 8 lowercase hex digits.
+        required: true
+      tags:
+      - patch-error-causes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPatchErrorCause'
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatchErrorCause'
+          description: ''
+    delete:
+      operationId: patch_error_causes_destroy
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+          description: 0x + 8 lowercase hex digits.
+        required: true
+      tags:
+      - patch-error-causes
+      security:
+      - sessionAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/report-branding/:
     get:
       operationId: report_branding_retrieve
@@ -11538,6 +11635,46 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/User'
+    PatchErrorCause:
+      type: object
+      properties:
+        code:
+          type: string
+          description: 0x + 8 lowercase hex digits.
+          maxLength: 10
+        meaning:
+          type: string
+          maxLength: 255
+        likely_cause:
+          type: string
+          maxLength: 1000
+        fix:
+          type: string
+          maxLength: 1000
+        reference_url:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        seeded:
+          type: boolean
+          readOnly: true
+          description: True until an administrator edits the row.
+        updated_by:
+          type: string
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - meaning
+      - seeded
+      - updated_at
+      - updated_by
     PatchFailure:
       type: object
       properties:
@@ -12063,6 +12200,40 @@ components:
         created_at:
           type: string
           format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedPatchErrorCause:
+      type: object
+      properties:
+        code:
+          type: string
+          description: 0x + 8 lowercase hex digits.
+          maxLength: 10
+        meaning:
+          type: string
+          maxLength: 255
+        likely_cause:
+          type: string
+          maxLength: 1000
+        fix:
+          type: string
+          maxLength: 1000
+        reference_url:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        seeded:
+          type: boolean
+          readOnly: true
+          description: True until an administrator edits the row.
+        updated_by:
+          type: string
           readOnly: true
         updated_at:
           type: string
