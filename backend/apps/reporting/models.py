@@ -140,6 +140,9 @@ class ReportDefinition(models.Model):
     format = models.CharField(max_length=8, default="csv")
     filters = models.JSONField(default=dict)
     options = models.JSONField(default=dict, blank=True, help_text="RPT-02: see ReportRun.options")
+    shared = models.BooleanField(
+        default=False, help_text="RPB-03: visible to everyone with export on this customer; only the owner edits it."
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -5645,9 +5645,9 @@ paths:
     get:
       operationId: customers_report_definitions_list
       description: |-
-        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+        Saved reports. RPB-03: the caller's own plus the customer's shared ones; only the owner changes one.
 
-        The customer always comes from the URL + database + policy, never from request bodies.
+        ``data`` (dashboard widgets) needs only read access: the customer's own data as on its pages, never a file.
       parameters:
       - in: path
         name: customer_pk
@@ -5680,9 +5680,9 @@ paths:
     post:
       operationId: customers_report_definitions_create
       description: |-
-        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+        Saved reports. RPB-03: the caller's own plus the customer's shared ones; only the owner changes one.
 
-        The customer always comes from the URL + database + policy, never from request bodies.
+        ``data`` (dashboard widgets) needs only read access: the customer's own data as on its pages, never a file.
       parameters:
       - in: path
         name: customer_pk
@@ -5710,9 +5710,9 @@ paths:
     get:
       operationId: customers_report_definitions_retrieve
       description: |-
-        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+        Saved reports. RPB-03: the caller's own plus the customer's shared ones; only the owner changes one.
 
-        The customer always comes from the URL + database + policy, never from request bodies.
+        ``data`` (dashboard widgets) needs only read access: the customer's own data as on its pages, never a file.
       parameters:
       - in: path
         name: customer_pk
@@ -5740,9 +5740,9 @@ paths:
     patch:
       operationId: customers_report_definitions_partial_update
       description: |-
-        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+        Saved reports. RPB-03: the caller's own plus the customer's shared ones; only the owner changes one.
 
-        The customer always comes from the URL + database + policy, never from request bodies.
+        ``data`` (dashboard widgets) needs only read access: the customer's own data as on its pages, never a file.
       parameters:
       - in: path
         name: customer_pk
@@ -5775,9 +5775,9 @@ paths:
     delete:
       operationId: customers_report_definitions_destroy
       description: |-
-        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+        Saved reports. RPB-03: the caller's own plus the customer's shared ones; only the owner changes one.
 
-        The customer always comes from the URL + database + policy, never from request bodies.
+        ``data`` (dashboard widgets) needs only read access: the customer's own data as on its pages, never a file.
       parameters:
       - in: path
         name: customer_pk
@@ -5798,6 +5798,39 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/customers/{customer_pk}/report-definitions/{id}/data/:
+    get:
+      operationId: customers_report_definitions_data_retrieve
+      description: |-
+        Widget data of a saved custom report: the first rows, the total and the groups (nothing stored).
+
+        Dashboard filters in the query string (device filters, ``days``) narrow it further where the data set has
+        devices or a date; ``filters_applied`` says which ones were used.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report definition.
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/customers/{customer_pk}/report-logo/:
     get:
       operationId: customers_report_logo_retrieve
@@ -12824,6 +12857,13 @@ components:
         filters: {}
         options:
           description: 'RPT-02: see ReportRun.options'
+        shared:
+          type: boolean
+          description: 'RPB-03: visible to everyone with export on this customer;
+            only the owner edits it.'
+        is_mine:
+          type: boolean
+          readOnly: true
         owner:
           type: string
           format: email
@@ -13591,6 +13631,13 @@ components:
         filters: {}
         options:
           description: 'RPT-02: see ReportRun.options'
+        shared:
+          type: boolean
+          description: 'RPB-03: visible to everyone with export on this customer;
+            only the owner edits it.'
+        is_mine:
+          type: boolean
+          readOnly: true
         owner:
           type: string
           format: email
@@ -13606,6 +13653,7 @@ components:
       required:
       - created_at
       - id
+      - is_mine
       - name
       - owner
       - report_type

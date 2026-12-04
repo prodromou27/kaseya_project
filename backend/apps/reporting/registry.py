@@ -900,8 +900,8 @@ class CustomReportFilters(serializers.Serializer):
     descending = serializers.BooleanField(required=False)
     title = serializers.CharField(max_length=120, required=False, allow_blank=True)
     # RPB-02 (validated in custom.clean_spec): FLT-02 device filters, time range, grouping and chart.
-    device_filters = serializers.JSONField(required=False)
-    days = serializers.JSONField(required=False)
+    device_filters = serializers.JSONField(required=False, allow_null=True)
+    days = serializers.JSONField(required=False, allow_null=True)
     group_by = serializers.CharField(max_length=64, required=False, allow_blank=True)
     chart = serializers.CharField(max_length=8, required=False, allow_blank=True)
 

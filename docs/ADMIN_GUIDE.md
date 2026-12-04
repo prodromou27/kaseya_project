@@ -403,3 +403,19 @@ Old URLs keep working: `/groups?view=subnets` redirects to `/networks`, `/custom
 fields), the Group moves tabs are `?tab=list|prefix|placement|results` links. Hierarchy *wrong placement* runs the
 placement plan for the customer when a placement rule is saved; the result is cached for 5 minutes per customer (keyed on the current snapshot, rule, mappings and latest custom-field collection), so the first load after a change pays that cost.
 Expected subnets are reviewed on Networks → Expected subnets by users with the networks permission.
+
+## Stage 7 reports and dashboards (RPB, DSH)
+
+- **Report builder (RPB-01/02):** no migration. The custom report builder covers every data set the portal reads
+  (devices, health, patch status, Windows updates, patch errors, patch policies, software, third-party, compliance,
+  device custom fields, sites & groups, subnets, VSA scope fields, alerts, inventory changes, script results). A
+  specification may add the Devices page filters (`device_filters`), a time range (`days`), `group_by` and `chart`.
+- **Saved reports (RPB-03):** migration `reporting 0007_report_definition_shared` adds `ReportDefinition.shared`
+  (default false, so every existing definition stays private). A shared definition is listed for everyone with export
+  on the customer; only its owner can change or delete it, and schedules still use only the owner's definitions.
+  Sharing and unsharing are audited (`report_definition.shared` / `.unshared`). `GET
+  /customers/{id}/report-definitions/{id}/data/` returns up to 100 rows and the groups of a saved *custom* report for
+  dashboard widgets; it needs only read access, stores nothing and accepts the dashboard filters. Rollback:
+  `manage.py migrate reporting 0006`.
+- **Templates:** `GET /report-templates/` entries carry `builder_preset` (a builder specification) for the fixed
+  reports the builder can express. The fixed reports remain available because saved definitions and schedules use them.

@@ -135,6 +135,7 @@ modules below are read-only toward VSA X, customer-scoped, audited where they ch
 fixture-verified only (no live VSA X validation).
 
 - [x] **OPS-01** `vsa_probe` read-only command: which VSA X sections return data (field names/counts only). Commit d8a955e.
+- [x] **RPB-03** Shared saved reports, widget data endpoint, builder presets (`test_saved_reports.py`).
 - [x] **RPB-02** Builder device filters, time range, grouping and chart (`test_report_builder_spec.py`).
 - [x] **RPB-01** Report builder data sets: patch status, patch errors, policies, device custom fields, sites & groups, alerts, inventory changes (`test_report_builder_sources.py`).
 - [x] **POL-06** Devices per patch policy counted by policy ID (a renamed policy's devices that still report the old name are included in counts and in the Patch policy filters); `test_patch_policy_counts.py`.

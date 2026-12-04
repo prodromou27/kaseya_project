@@ -1,5 +1,12 @@
 # Changelog
 
+## RPB-03 - 2026-12-04 - Shared saved reports, widget data and builder templates
+
+- Saved reports can be **shared with the team** (`shared` on report definitions): everyone with export on the customer sees them; only the owner edits or deletes them. Sharing is audited.
+- New `GET /customers/{id}/report-definitions/{id}/data/`: the first 100 rows, total and groups of a saved custom report, for dashboard widgets. Read access is enough; owner-private reports stay private. Dashboard filters (device filters, `days`) apply where the data set has devices or a date (`filters_applied` says which).
+- Fixed reports the builder can express carry a `builder_preset` in `GET /report-templates/` (device inventory, stale devices, missing Windows updates, patch status, patch errors, devices per patch policy, policy status, inventory changes, device health, installed programs).
+- Fixed: changing only some fields of a saved report (for example its name) validated it as if it had no filters.
+
 ## RPB-02 - 2026-12-04 - Report builder: device filters, time range, grouping and charts
 
 - A custom report specification accepts `device_filters` (the Devices page filters, same names and checks; only for data sets with one row per device or per device item; 400 otherwise), `days` (1-365, only for data sets with a date such as Patch errors), `group_by` (any field) and `chart` (`table`, `bar`, `line` by day, or `donut`; a chart needs a group).

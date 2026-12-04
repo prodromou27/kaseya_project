@@ -23,6 +23,7 @@ from apps.audit.services import record_event
 from apps.customers.views import CustomerScopedMixin
 
 from .branding import validate_options
+from .custom import BUILDER_PRESETS
 from .models import ReportDefinition, ReportRun, ReportSchedule, SavedView
 from .registry import REPORT_TYPES, validate_filters
 from .renderers import CONTENT_TYPES
@@ -256,6 +257,7 @@ class ReportTemplatesView(APIView):
                     "filters": fields,
                     "limitations": rt.limitations,
                     "builder": bool(rt.extra.get("builder")),
+                    "builder_preset": BUILDER_PRESETS.get(rt.key),
                 }
             )
         return Response(out)
@@ -458,15 +460,34 @@ class ReportDefinitionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ReportDefinition
-        fields = ["id", "name", "report_type", "format", "filters", "options", "owner", "created_at", "updated_at"]
-        read_only_fields = ["id", "owner", "created_at", "updated_at"]
+        fields = [
+            "id",
+            "name",
+            "report_type",
+            "format",
+            "filters",
+            "options",
+            "shared",
+            "is_mine",
+            "owner",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "owner", "is_mine", "created_at", "updated_at"]
+
+    is_mine = serializers.SerializerMethodField()
+
+    def get_is_mine(self, obj: ReportDefinition) -> bool:
+        return obj.owner_id == self.context["request"].user.pk
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         rt = REPORT_TYPES[attrs.get("report_type") or self.instance.report_type]
         fmt = attrs.get("format") or getattr(self.instance, "format", "csv")
         if fmt not in rt.formats:
             raise ValidationError({"format": f"Supported: {', '.join(rt.formats)}"})
-        attrs["filters"] = validate_filters(rt, self.context["customer"], attrs.get("filters", {}) or {})
+        # RPB-03: a partial update (e.g. only ``shared``) keeps and re-checks the saved filters.
+        current = self.instance.filters if self.instance is not None else {}
+        attrs["filters"] = validate_filters(rt, self.context["customer"], attrs.get("filters", current) or {})
         if "options" in attrs or self.instance is None:
             attrs["options"] = validate_options(rt, attrs["filters"], attrs.get("options") or {})
         _require_report_caps(self.context["request"].user, self.context["customer"], rt.key)
@@ -485,12 +506,47 @@ class _OwnedCustomerViewSet(CustomerScopedMixin, viewsets.ModelViewSet):
 
 
 class CustomerReportDefinitionViewSet(_OwnedCustomerViewSet):
+    """Saved reports. RPB-03: the caller's own plus the customer's shared ones; only the owner changes one.
+
+    ``data`` (dashboard widgets) needs only read access: the customer's own data as on its pages, never a file."""
+
     serializer_class = ReportDefinitionSerializer
+    WIDGET_ROWS = 100
+
+    @property
+    def customer_capability(self) -> str:  # type: ignore[override]
+        return Cap.CUSTOMER_READ if getattr(self, "action", None) == "data" else Cap.CUSTOMER_EXPORT
 
     def get_queryset(self) -> QuerySet[ReportDefinition]:
         if getattr(self, "swagger_fake_view", False):
             return ReportDefinition.objects.none()
-        return ReportDefinition.objects.filter(customer=self.get_customer(), owner=self.request.user)
+        qs = ReportDefinition.objects.filter(customer=self.get_customer()).filter(
+            Q(owner=self.request.user) | Q(shared=True)
+        )
+        if self.action == "data":
+            qs = qs.filter(report_type="custom")
+        return qs.order_by("name", "id")
+
+    def get_object(self) -> ReportDefinition:
+        obj = super().get_object()
+        if self.action in ("update", "partial_update", "destroy"):
+            self._owner_only(obj)  # before any input validation: a shared report is read-only for others
+        return obj
+
+    def _owner_only(self, instance: ReportDefinition) -> None:
+        if instance.owner_id != self.request.user.pk:
+            raise PermissionDenied("Only the owner can change a shared report.")
+
+    def _audit_share(self, d: ReportDefinition) -> None:
+        record_event(
+            action="report_definition.shared" if d.shared else "report_definition.unshared",
+            outcome="success",
+            actor=self.request.user,
+            customer=d.customer,
+            target_type="report_definition",
+            target_id=str(d.id),
+            request=self.request,
+        )
 
     def perform_create(self, serializer: ReportDefinitionSerializer) -> None:
         d = serializer.save(customer=self.get_customer(), owner=self.request.user)
@@ -503,11 +559,63 @@ class CustomerReportDefinitionViewSet(_OwnedCustomerViewSet):
             target_id=str(d.id),
             request=self.request,
         )
+        if d.shared:
+            self._audit_share(d)
+
+    def perform_update(self, serializer: ReportDefinitionSerializer) -> None:
+        self._owner_only(serializer.instance)
+        was = serializer.instance.shared
+        d = serializer.save()
+        if d.shared != was:
+            self._audit_share(d)
 
     def perform_destroy(self, instance: ReportDefinition) -> None:
+        self._owner_only(instance)
         if instance.schedules.exists():
             raise ValidationError({"detail": "Delete the schedules first."})
         instance.delete()
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=True, methods=["get"])
+    def data(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """Widget data of a saved custom report: the first rows, the total and the groups (nothing stored).
+
+        Dashboard filters in the query string (device filters, ``days``) narrow it further where the data set has
+        devices or a date; ``filters_applied`` says which ones were used."""
+        from apps.inventory.population import device_params
+
+        from . import custom
+        from .registry import CustomReportFilters, _pin_generations
+
+        d = self.get_object()
+        customer = self.get_customer()
+        spec = dict(d.filters)
+        source = custom.SOURCES[spec["source"]]
+        extra = device_params(request.query_params)
+        applied = {"devices": bool(extra) and source.device_based, "days": False}
+        if applied["devices"]:
+            spec["device_filters"] = {**(spec.get("device_filters") or {}), **extra}
+        days = request.query_params.get("days", "")
+        if days and source.time_field:
+            if not days.isdigit():
+                raise ValidationError({"days": "Use a number of days from 1 to 365."})
+            spec["days"] = int(days)
+            applied["days"] = True
+        serializer = CustomReportFilters(data=spec)
+        serializer.is_valid(raise_exception=True)
+        spec = serializer.validated_data
+        serializer.validate_for_customer(customer, spec)
+        pins = _pin_generations(customer, None)
+        payload = custom.preview_payload(customer, spec, pins, self.WIDGET_ROWS)
+        return Response(
+            {
+                **payload,
+                "name": d.name,
+                "as_of": pins["provenance"]["Source last successful sync"],
+                "data_basis": pins["data_basis"],
+                "filters_applied": applied,
+            }
+        )
 
 
 class ReportScheduleSerializer(serializers.ModelSerializer):

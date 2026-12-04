@@ -1151,3 +1151,39 @@ def preview_payload(customer: Any, spec: dict[str, Any], pins: dict[str, Any], l
         "chart": spec.get("chart") or "table",
         "group_label": source.fields[spec["group_by"]].label if spec.get("group_by") else "",
     }
+
+
+# RPB-03: fixed report types the builder can express, offered as builder templates (key = fixed report type).
+# The fixed types stay available: saved definitions and schedules reference them.
+BUILDER_PRESETS: dict[str, dict[str, Any]] = {
+    "asset_inventory": {"source": "devices", "title": "Device inventory"},
+    "stale_devices": {
+        "source": "devices",
+        "title": "Devices not seen for 30 days",
+        "conditions": [{"field": "days_since_seen", "op": "gte", "value": 30}],
+        "sort": "days_since_seen",
+        "descending": True,
+    },
+    "os_updates": {
+        "source": "os_updates",
+        "title": "Missing Windows updates",
+        "conditions": [{"field": "state", "op": "in", "value": ["available"]}],
+    },
+    "patch_status": {"source": "patch_status", "title": "Patch status per device"},
+    "patch_failures": {"source": "patch_errors", "title": "Patch errors", "days": 30},
+    "patch_policy_coverage": {
+        "source": "patch_status",
+        "title": "Devices per patch policy",
+        "group_by": "policy",
+        "chart": "donut",
+    },
+    "patch_policy_status": {"source": "policies", "title": "Patch policy status"},
+    "inventory_changes": {"source": "changes", "title": "Inventory changes"},
+    "agent_health": {"source": "health", "title": "Device health"},
+    "software_distribution": {
+        "source": "software",
+        "title": "Installed programs",
+        "group_by": "program",
+        "chart": "bar",
+    },
+}
