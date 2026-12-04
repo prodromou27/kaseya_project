@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from typing import Any
 
@@ -19,7 +20,8 @@ from apps.accounts.roles import Cap
 from apps.customers.views import CustomerScopedMixin
 from apps.inventory.models import DeviceNotification
 
-from . import failures
+from . import error_groups, failures
+from .cause_seed import normalize_code
 
 
 class PatchFailureSerializer(serializers.ModelSerializer):
@@ -83,6 +85,24 @@ def _params(request: Request) -> dict[str, Any]:
     }
 
 
+def _group_params(request: Request) -> dict[str, Any]:
+    """PAT-02 filters: KB (``KB1234567``) and error code (``0x80070643``, normalized)."""
+    p = request.query_params
+    kb = p.get("kb", "").strip()
+    if kb and not re.fullmatch(r"(?i)kb[0-9]{6,8}", kb):
+        raise ValidationError({"kb": "A KB number such as KB5034441."})
+    code = p.get("code", "").strip()
+    if code:
+        normal = normalize_code(code)
+        if normal is None:
+            raise ValidationError({"code": "An error code such as 0x80070643."})
+        code = normal
+    fingerprint = p.get("fingerprint", "").strip()
+    if fingerprint and not re.fullmatch(r"code:0x[0-9a-f]{8}|msg:[0-9a-f]{16}", fingerprint):
+        raise ValidationError({"fingerprint": "A fingerprint from the error groups."})
+    return {"kb": kb.upper(), "code": code, "fingerprint": fingerprint}
+
+
 class CustomerPatchFailureViewSet(CustomerScopedMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
     customer_capability = Cap.CUSTOMER_READ
     serializer_class = PatchFailureSerializer
@@ -96,6 +116,13 @@ class CustomerPatchFailureViewSet(CustomerScopedMixin, mixins.ListModelMixin, vi
         qs = failures.failures(customer.id, **_params(self.request))
         if (ids := asset_ids(customer, self.request.query_params)) is not None:  # FLT-02
             qs = qs.filter(asset_id__in=ids)
+        extra = _group_params(self.request)
+        if extra["kb"]:
+            qs = qs.filter(message__icontains=extra["kb"])
+        if extra["code"]:
+            qs = qs.filter(message__icontains=extra["code"])
+        if extra["fingerprint"]:
+            qs = qs.filter(id__in=error_groups.failure_ids(customer.id, extra["fingerprint"]))
         return qs.select_related("fetch__observation").order_by("-occurred_at", "id")
 
     def get_serializer_context(self) -> dict[str, Any]:
@@ -111,7 +138,10 @@ class CustomerPatchFailureViewSet(CustomerScopedMixin, mixins.ListModelMixin, vi
         return page
 
     @extend_schema(
-        parameters=[OpenApiParameter(n, str) for n in ("kind", "q", "days", "asset", "policy", "device_scope")],
+        parameters=[
+            OpenApiParameter(n, str)
+            for n in ("kind", "q", "days", "asset", "policy", "device_scope", "kb", "code", "fingerprint")
+        ],
         responses={200: PatchFailureSerializer(many=True)},
     )
     def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
@@ -131,3 +161,29 @@ class CustomerPatchFailureViewSet(CustomerScopedMixin, mixins.ListModelMixin, vi
             except ValueError as exc:
                 raise ValidationError({"device_scope": "Not a valid ID."}) from exc
         return Response(failures.summary(self.get_customer().id, days, device_scope=scope))
+
+    @extend_schema(
+        parameters=[OpenApiParameter(n, str) for n in ("kind", "q", "days", "asset", "device_scope", "kb", "code")],
+        responses={200: OpenApiTypes.OBJECT},
+    )
+    @action(detail=False, methods=["get"])
+    def groups(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """PAT-02: failures grouped by cause (error code, else normalized message), with the cause library."""
+        from apps.inventory.population import asset_ids
+
+        customer = self.get_customer()
+        p = _params(request)
+        extra = _group_params(request)
+        return Response(
+            error_groups.groups(
+                customer.id,
+                days=p["days"] or 14,
+                kind=p["kind"],
+                q=p["q"],
+                kb=extra["kb"],
+                code=extra["code"],
+                asset=p["asset"],
+                device_scope=p["device_scope"],
+                asset_ids=asset_ids(customer, request.query_params),
+            )
+        )

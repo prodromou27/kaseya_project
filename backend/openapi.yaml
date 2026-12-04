@@ -5104,6 +5104,10 @@ paths:
         name: asset
         schema:
           type: string
+      - in: query
+        name: code
+        schema:
+          type: string
       - in: path
         name: customer_pk
         schema:
@@ -5115,6 +5119,14 @@ paths:
           type: string
       - in: query
         name: device_scope
+        schema:
+          type: string
+      - in: query
+        name: fingerprint
+        schema:
+          type: string
+      - in: query
+        name: kb
         schema:
           type: string
       - in: query
@@ -5151,6 +5163,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedPatchFailureList'
+          description: ''
+  /api/v1/customers/{customer_pk}/patch-failures/groups/:
+    get:
+      operationId: customers_patch_failures_groups_retrieve
+      description: 'PAT-02: failures grouped by cause (error code, else normalized
+        message), with the cause library.'
+      parameters:
+      - in: query
+        name: asset
+        schema:
+          type: string
+      - in: query
+        name: code
+        schema:
+          type: string
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: days
+        schema:
+          type: string
+      - in: query
+        name: device_scope
+        schema:
+          type: string
+      - in: query
+        name: kb
+        schema:
+          type: string
+      - in: query
+        name: kind
+        schema:
+          type: string
+      - in: query
+        name: q
+        schema:
+          type: string
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
   /api/v1/customers/{customer_pk}/patch-failures/summary/:
     get:

@@ -13,6 +13,7 @@ available. The exact wording VSA X uses must be confirmed on the live tenant; th
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import Counter, defaultdict
 from datetime import timedelta
@@ -132,6 +133,38 @@ _SPACE = re.compile(r"\s+")
 def message_pattern(message: str) -> str:
     """Group similar messages: quoted device/user names removed, whitespace collapsed; KB and error codes kept."""
     return _SPACE.sub(" ", _QUOTED.sub("'…'", message or "")).strip()[:200]
+
+
+_CODE = re.compile(r"0x(8[0-9a-f]{7})", re.IGNORECASE)
+_KB = re.compile(r"kb([0-9]{6,8})", re.IGNORECASE)
+_DATE = re.compile(r"[0-9]{1,4}[-/.][0-9]{1,2}[-/.][0-9]{1,4}")
+_TIME = re.compile(r"[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?")
+_DIGITS = re.compile(r"[0-9]+")
+
+
+def normalized(message: str) -> str:
+    """PAT-02: the message with device/user names (quoted), KB numbers, dates, times and other numbers removed,
+    lowercased and with whitespace collapsed. Messages that differ only in those land in one group."""
+    text = _QUOTED.sub("'…'", message or "")
+    text = _KB.sub("KB#", text)
+    text = _TIME.sub("", _DATE.sub("", text))
+    text = _DIGITS.sub("#", text)
+    return _SPACE.sub(" ", text.lower()).strip()[:200]
+
+
+def fingerprint(message: str) -> tuple[str, str]:
+    """PAT-02 (spec §8.2): ``("code:0x8…", code)`` when the message names a Windows error code (the first one),
+    otherwise ``("msg:<16 hex>", "")`` from the normalized message."""
+    m = _CODE.search(message or "")
+    if m:
+        code = f"0x{m.group(1).lower()}"
+        return f"code:{code}", code
+    return "msg:" + hashlib.sha1(normalized(message).encode(), usedforsecurity=False).hexdigest()[:16], ""
+
+
+def extract_kbs(message: str) -> list[str]:
+    """KB numbers named in the message, uppercase, in order, without repeats."""
+    return list(dict.fromkeys(f"KB{n}" for n in _KB.findall(message or "")))
 
 
 def summary(customer_id: Any, days: int, device_scope: Any = None) -> dict[str, Any]:

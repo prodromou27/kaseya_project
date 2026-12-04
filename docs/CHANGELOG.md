@@ -1,5 +1,11 @@
 # Changelog
 
+## PAT-02 - 2026-12-04 - Patch errors grouped by cause (backend)
+
+- New `GET /api/v1/customers/{id}/patch-failures/groups/` (customer read): patch failures of the last 1–30 days (default 14) grouped by a **fingerprint**: the Windows error code when the message names one (0x8xxxxxxx, any letter case), otherwise the message with device names, KB numbers, dates, times and other numbers removed. Each group has the code with its meaning, likely cause and fix from the cause library, failures, devices, sites, groups, KBs named, first and last seen, and a per-day trend. Filters: kind, KB, code, text, device, device scope and the Devices page filters.
+- `GET …/patch-failures/` also filters by `kb`, `code` and `fingerprint` (the failures of one group).
+- Fixture-based tests only.
+
 ## PAT-01 - 2026-12-04 - Patch error cause library (backend)
 
 - New `GET /api/v1/patch-error-causes/` (every signed-in user) and `POST`, `PATCH /{code}/`, `DELETE /{code}/` (super administrators, audited): one row per error code with its documented meaning, likely cause, fix and reference link.
