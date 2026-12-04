@@ -13,6 +13,7 @@ import { CustomerReports } from "../reports/CustomerReports";
 import { AuditTable } from "./AuditTable";
 import { CustomerWorkspace } from "./CustomerWorkspace";
 import { CustomFieldsPanel } from "./CustomFieldsPanel";
+import { DeleteCustomerPanel } from "./DeleteCustomerPanel";
 import { MappingsPanel } from "./MappingsPanel";
 import { MembersPanel } from "./MembersPanel";
 
@@ -56,6 +57,7 @@ function OverviewPanel({ customer }: { customer: Customer }) {
     save.mutate();
   };
   return (
+    <>
     <form onSubmit={submit} aria-label="Edit customer" className="grid max-w-xl gap-3">
       <Field label="Name">{(id) => <input id={id} className="input" value={name} onChange={(e) => setName(e.target.value)} required />}</Field>
       <Field label="Status" hint="Archived and suspended customers are hidden from customer members.">
@@ -86,6 +88,8 @@ function OverviewPanel({ customer }: { customer: Customer }) {
         ) : null}
       </div>
     </form>
+    <DeleteCustomerPanel customer={customer} />
+    </>
   );
 }
 

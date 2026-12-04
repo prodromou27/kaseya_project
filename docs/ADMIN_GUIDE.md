@@ -365,3 +365,19 @@ Migrations `customers 0002_customer_delete` (status `deleted`, `deleted_at`, `de
 `inventory 0023_purge_guard_exception` (guard function replaced). Rollback: `manage.py migrate inventory 0022`
 restores the original guard; `manage.py migrate customers 0001` removes the columns and jobs (only before any
 customer has been deleted — a tombstone row would no longer be valid).
+
+### Feature → capability map (USR-02)
+
+| Feature | Act adds | Approve adds |
+|---|---|---|
+| Patching | `customer.patching.manage` | — |
+| Devices | `customer.devices.manage` | — |
+| Sites & groups | `customer.sites.manage` | — |
+| Networks | `customer.networks.manage` | — |
+| Reports | `customer.export` | `customer.audit.read` |
+| Group moves | `customer.group_move.propose` | `customer.group_move.approve` |
+| Rings | `customer.custom_field.assign` | `customer.custom_field.bulk_assign`, `customer.custom_field.approve` |
+| Data & sync | `customer.sync` | `customer.propose_mappings` |
+| Customer settings | — | `customer.manage_members` |
+
+View of any feature grants `customer.read`. Users & permissions and customer delete stay super-administrator only.

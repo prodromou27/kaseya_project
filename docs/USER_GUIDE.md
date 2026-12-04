@@ -736,3 +736,12 @@ Excel file also lists every pending update, installed update and patch failure; 
 
 A set applies to every customer the user is a member of. Which customers a user can see is still set in each
 customer's **Members** tab.
+
+## Deleting a customer permanently (USR-06, super administrators)
+
+Open the customer, **Details** tab. First set **Status** to *archived* and **Save changes**. Then **Delete
+permanently** appears: type the customer code exactly (for example `ACME`) and choose **Delete customer**. A
+progress bar shows the delete running in the background; when it finishes the customer is gone from every list.
+All of the customer's data (devices and history, patch and policy data, reports and downloads, schedules, settings,
+source mappings and members) is removed and cannot be restored. The audit trail is kept. If the delete stops with
+an error, the data already removed stays removed and the customer stays archived; run the delete again.

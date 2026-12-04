@@ -1,5 +1,9 @@
 # Changelog
 
+## USR-06 - 2026-12-04 - Customer delete screen
+
+- An archived customer's **Details** tab offers **Delete permanently** to super administrators: type the code to confirm, then a progress bar follows the background job until the customer is deleted (or shows why it stopped).
+
 ## USR-05 - 2026-12-04 - Users & permissions screens
 
 - **Settings → People & access → Users** shows each user's permission set, customers and status, and lets super administrators change the set, adjust single features (marked *changed from set*), disable, enable and delete users (type the email to confirm; the result says whether the account was removed or anonymised).

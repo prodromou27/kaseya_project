@@ -277,3 +277,4 @@ Plan: [superpowers/plans/2026-12-04-redesign-stage5-users.md](superpowers/plans/
 - [x] **USR-03** Users & permissions API: permission-set CRUD (audited, in-use/built-in delete refused), user set/overrides/effective levels/customers, user delete or anonymise (self and last super admin refused).
 - [x] **USR-04** Permanent customer delete: archived + typed code, purge job (every customer-owned model, stored files), hidden tombstone, purge-only group-move guard exception, progress endpoint.
 - [x] **USR-05** Users & permissions screens: users table (set, customers, status), per-user set and feature changes, disable/enable, delete with typed confirmation; permission sets list/create/edit/delete with the feature matrix.
+- [x] **USR-06** Customer delete screen: archived + super admin only, typed code, progress until deleted or failed; user and admin guides.
