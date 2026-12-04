@@ -275,7 +275,10 @@ def _software_and_patching(qs: QuerySet, filters: dict[str, Any]) -> QuerySet:
         elif policy == UNKNOWN_POLICY:
             qs = qs.filter(~Exists(states.exclude(patch_state="unknown")))
         else:
-            qs = qs.filter(Exists(states.filter(patch_state="assigned", patch_policy_name__iexact=policy)))
+            from apps.patching.policies import assigned_policy_q
+
+            # POL-06: by policy ID, so devices still reporting a renamed policy's old name are included.
+            qs = qs.filter(Exists(states.filter(assigned_policy_q(qs.values("generation_id"), policy))))
     if wanted := filters.get("patch_failure"):
         qs = qs.filter(patch_failure_q(wanted))
     return qs

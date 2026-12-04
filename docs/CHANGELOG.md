@@ -1,5 +1,10 @@
 # Changelog
 
+## POL-06 - 2026-12-04 - Devices per patch policy counted by policy ID
+
+- Fixed: a patch policy's device count could be too low. Counts were keyed on the policy ID *and* name, so when a policy was renamed in VSA X, devices not re-read in that sync (they keep their last response, with the old name) were counted under a second entry, and the *Patch policies in use* card showed only one of the two numbers. Counts are now one per policy ID, shown under the collected configuration's name (otherwise the name most devices report).
+- The **Patch policy** device filter (Devices and every list that takes the device filters) and the patch-errors policy filter now match the policy's ID, so choosing either the current or an old name returns every device on that policy. Patch errors *by policy* no longer splits a renamed policy. Customer-scoped; fixture-based tests only (no live VSA X check).
+
 ## STG6-FIX - 2026-12-04 - Stage 6 review fixes
 
 - Sites & groups *Wrong placement* now opens Placement with only the devices it counted (`placement=wrong` filter on `GET /customers/{id}/group-placement/compare/`; 400 without a placement rule).

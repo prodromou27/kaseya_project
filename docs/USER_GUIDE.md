@@ -238,6 +238,9 @@ disappears when every device was read. The same line appears on Group moves for 
 * **No Patch Management entry**: VSA X reported nothing for this device. This does not mean "no policy".
 * **unknown**: the policy data was not collected.
 
+Devices are counted per policy **ID**. After a policy is renamed in VSA X, devices not read again yet still report
+the old name; they are counted under the policy's current name, and filtering devices by either name finds them all.
+
 Policy rules describe configuration, not what was installed. Drift appears only once an administrator-approved
 expectation covers the device. Each device's **Policies** tab shows its applied policies and the rules of its patch
 policy.

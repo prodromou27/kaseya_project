@@ -10,7 +10,7 @@ from apps.inventory.models import GroupNode, OrganizationNode, SiteNode
 from apps.inventory.queries import current_generations, current_observations
 
 from .models import AppliedPolicyObservation, PatchPolicyDefinition, PatchPolicyState, UpdateStatus
-from .policies import Drift, approved_baselines, baseline_for, drift
+from .policies import Drift, approved_baselines, baseline_for, drift, policy_names
 
 NOTE = (
     "Policy assignment and policy configuration come from VSA X. They describe what is configured, not what was "
@@ -120,10 +120,12 @@ def summary(customer_id: Any) -> dict[str, Any]:
     statuses = Counter(r["collection_status"] for r in rows)
     drifts = Counter(r["drift"] for r in rows)
     verified = states[PatchPolicyState.ASSIGNED] + states[PatchPolicyState.EXPLICIT_NONE]
-    by_policy: Counter[tuple[str, str]] = Counter(
-        (r["patch_policy_id"], r["patch_policy_name"]) for r in rows if r["patch_state"] == PatchPolicyState.ASSIGNED
+    # POL-06: one entry per policy ID (a renamed policy's devices may still report the old name).
+    by_policy: Counter[str] = Counter(
+        r["patch_policy_id"] for r in rows if r["patch_state"] == PatchPolicyState.ASSIGNED
     )
     gens = list(current_generations(customer_id))
+    names = policy_names(customer_id, gens)
     orgs = {
         o.external_id: o.name for o in OrganizationNode.objects.filter(customer_id=customer_id, generation__in=gens)
     }
@@ -143,7 +145,7 @@ def summary(customer_id: Any) -> dict[str, Any]:
             "unknown and not-reported devices are excluded and shown separately",
         },
         "by_policy": [
-            {"policy_id": pid, "policy_name": name, "devices": n} for (pid, name), n in by_policy.most_common()
+            {"policy_id": pid, "policy_name": names.get(pid, ""), "devices": n} for pid, n in by_policy.most_common()
         ],
         "drift": {k: drifts.get(k, 0) for k in Drift.ALL},
         "drift_labels": Drift.LABELS,

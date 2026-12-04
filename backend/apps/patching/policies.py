@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from collections.abc import Iterable
 from typing import Any
 
 from django.db import transaction
-from django.db.models import F, Max, OuterRef, Subquery
+from django.db.models import F, Max, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from apps.integrations.vsa.schema import PATCH_POLICY_TYPE, AppliedPolicyItem, PatchPolicyDefinitionData
@@ -170,6 +171,38 @@ def carry_forward(generation: Any) -> int:
             changed, ["status", "collected_at", "patch_state", "patch_policy_id", "patch_policy_name"], batch_size=1000
         )
     return len(changed)
+
+
+def assigned_policy_q(generation_ids: Any, name: str) -> Q:
+    """POL-06: ``AppliedPolicyObservation`` rows assigned to the policy called ``name`` in these generations.
+
+    Matched by policy ID: after a rename in VSA X, devices not refetched keep the old name (carried forward) but are
+    still on the same policy. ``name`` resolves to the IDs of every device row or collected definition with that name
+    (case-insensitive). ``generation_ids`` (ids or a values queryset) belong to one customer, which keeps it scoped."""
+    reported = AppliedPolicyObservation.objects.filter(
+        generation_id__in=generation_ids, patch_state=PatchPolicyState.ASSIGNED, patch_policy_name__iexact=name
+    ).values("patch_policy_id")
+    defined = PatchPolicyDefinition.objects.filter(
+        generation_id__in=generation_ids, status=PatchPolicyDefinition.Status.COLLECTED, name__iexact=name
+    ).values("policy_id")
+    return Q(patch_state=PatchPolicyState.ASSIGNED) & (Q(patch_policy_id__in=reported) | Q(patch_policy_id__in=defined))
+
+
+def policy_names(customer_id: Any, generation_ids: Any) -> dict[str, str]:
+    """POL-06: one display name per assigned policy ID: the collected definition's name, otherwise the name most
+    devices report (ties: alphabetical)."""
+    counts: dict[str, Counter[str]] = {}
+    for pid, name in AppliedPolicyObservation.objects.filter(
+        customer_id=customer_id, generation_id__in=generation_ids, patch_state=PatchPolicyState.ASSIGNED
+    ).values_list("patch_policy_id", "patch_policy_name"):
+        counts.setdefault(pid, Counter())[name] += 1
+    out = {pid: sorted(c.items(), key=lambda kv: (-kv[1], kv[0]))[0][0] for pid, c in counts.items()}
+    for pid, name in PatchPolicyDefinition.objects.filter(
+        customer_id=customer_id, generation_id__in=generation_ids, status=PatchPolicyDefinition.Status.COLLECTED
+    ).values_list("policy_id", "name"):
+        if name and pid in out:
+            out[pid] = name
+    return out
 
 
 def referenced_policy_ids(generation: Any) -> list[str]:

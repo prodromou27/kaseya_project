@@ -115,28 +115,32 @@ def assets_with_policy(customer_id: Any, policy: str) -> QuerySet[Any]:
     from apps.inventory.queries import current_generations
 
     from .models import AppliedPolicyObservation
+    from .policies import assigned_policy_q
 
-    rows = AppliedPolicyObservation.objects.filter(
-        customer_id=customer_id, generation__in=current_generations(customer_id)
-    )
+    gens = current_generations(customer_id).values("id")
+    rows = AppliedPolicyObservation.objects.filter(customer_id=customer_id, generation__in=gens)
     if policy == "__none__":
         rows = rows.exclude(patch_state="assigned")
     else:
-        rows = rows.filter(patch_state="assigned", patch_policy_name=policy)
+        rows = rows.filter(assigned_policy_q(gens, policy))  # POL-06: by ID, old names included
     return rows.values("asset_id")
 
 
 def policy_by_asset(customer_id: Any, asset_ids: list[Any]) -> dict[str, str]:
-    """Assigned patch policy name per device (current snapshot); '' when none or not collected."""
+    """Assigned patch policy name per device (current snapshot); '' when none or not collected. POL-06: one name
+    per policy ID, so a renamed policy is not split in two."""
     from apps.inventory.queries import current_generations
 
     from .models import AppliedPolicyObservation
+    from .policies import policy_names
 
+    gens = list(current_generations(customer_id).values_list("id", flat=True))
+    names = policy_names(customer_id, gens)
     return {
-        str(a): (name if state == "assigned" else "")
-        for a, name, state in AppliedPolicyObservation.objects.filter(
-            customer_id=customer_id, generation__in=current_generations(customer_id), asset_id__in=asset_ids
-        ).values_list("asset_id", "patch_policy_name", "patch_state")
+        str(a): (names.get(pid) or name if state == "assigned" else "")
+        for a, pid, name, state in AppliedPolicyObservation.objects.filter(
+            customer_id=customer_id, generation__in=gens, asset_id__in=asset_ids
+        ).values_list("asset_id", "patch_policy_id", "patch_policy_name", "patch_state")
     }
 
 
