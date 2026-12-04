@@ -42,7 +42,7 @@ def membership_capabilities(user: Any) -> dict[uuid.UUID, frozenset[str]]:
 
     memberships = CustomerMembership.objects.filter(
         user=user, is_active=True, customer__status__in=Customer.MEMBER_VISIBLE_STATUSES
-    ).select_related("role")
+    ).select_related("role", "user__permission_set")
     result = {m.customer_id: m.capabilities for m in memberships}
     setattr(user, _CACHE_ATTR, result)
     return result

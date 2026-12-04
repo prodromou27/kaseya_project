@@ -315,3 +315,19 @@ Optional: `GROUP_MOVE_EXECUTION_WINDOW_HOURS` (default 24) limits how old an app
 events: `group_move.execute_started`, `group_move.execute_succeeded|unverified|unknown|failed`, `group_move.verified`.
 Validate on one test device first (live behaviour has not been verified yet).
 
+## Feature permissions and permission sets (USR-02)
+
+Access to a customer still comes from membership: a user sees only the customers they are an active member of.
+What they can *do* there comes from feature levels — View, Act or Approve for Patching, Devices, Sites & groups,
+Networks, Reports, Group moves, Rings, Data & sync and Customer settings. View is the floor; every level includes
+the ones below it. Each level maps to fixed server-side capabilities (`apps/accounts/features.py`).
+
+A user with a **permission set** gets the set's levels (plus any per-user overrides) on every customer they are a
+member of. A user without one keeps the role on each membership, as before. Built-in sets: **Read only** (= viewer),
+**Technician** (= engineer), **Customer administrator** (= customer administrator role) and **Senior technician**
+(technician who can also approve group moves and ring changes).
+
+Migration `accounts 0004_permission_sets` seeds the built-in sets and gives a set only to users whose memberships
+all carry one role (viewers also need the same export flag everywhere; a viewer who may export gets Read only plus
+Reports = Act). Everyone else stays on per-membership roles, so nobody's capabilities change. Rollback:
+`manage.py migrate accounts 0003` removes the sets and the two user columns; users go back to their membership roles.

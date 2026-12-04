@@ -72,6 +72,11 @@ class CustomerMembership(models.Model):
 
     @property
     def capabilities(self) -> frozenset[str]:
+        from apps.accounts import features
+
+        levels = features.effective_levels(self.user)
+        if levels is not None:
+            return features.capabilities(levels)
         caps = set(roles.capabilities_for_role(self.role.key))
         if self.can_export:
             caps.add(roles.Cap.CUSTOMER_EXPORT)

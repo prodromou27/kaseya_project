@@ -273,3 +273,4 @@ Plan/dependencies: preserve existing approved VSA write gates, audited move work
 Plan: [superpowers/plans/2026-12-04-redesign-stage5-users.md](superpowers/plans/2026-12-04-redesign-stage5-users.md)
 
 - [x] **USR-01** Per-area settings capabilities: `customer.manage_exceptions` split into patching, devices, sites and networks `*.manage` (same holders as before).
+- [x] **USR-02** Feature levels and permission sets (built-in sets equal today's roles; per-user overrides; migration preserves every user's capabilities).

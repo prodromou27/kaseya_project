@@ -29,6 +29,25 @@ class Role(models.Model):
         return roles.capabilities_for_role(self.key)
 
 
+class PermissionSet(models.Model):
+    """USR-02: a saved set of feature levels ({feature: view|act|approve}); see ``accounts.features``."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=80, unique=True)
+    description = models.CharField(max_length=300, blank=True)
+    levels = models.JSONField(default=dict, blank=True)
+    builtin = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class UserManager(BaseUserManager["User"]):
     use_in_migrations = True
 
@@ -74,6 +93,11 @@ class User(AbstractBaseUser):
     date_joined = models.DateTimeField(default=timezone.now)
     # FRM-01: per-user display preferences (only known keys are stored; see accounts.views.PreferencesView).
     preferences = models.JSONField(default=dict, blank=True)
+    # USR-02: feature permissions. No set = legacy per-membership roles.
+    permission_set = models.ForeignKey(
+        PermissionSet, null=True, blank=True, on_delete=models.PROTECT, related_name="users"
+    )
+    permission_overrides = models.JSONField(default=dict, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     USERNAME_FIELD = "email"

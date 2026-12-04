@@ -1,5 +1,10 @@
 # Changelog
 
+## USR-02 - 2026-12-04 - Feature permission sets
+
+- Permissions are now feature levels (View, Act, Approve) for Patching, Devices, Sites & groups, Networks, Reports, Group moves, Rings, Data & sync and Customer settings, saved as permission sets. Built-in sets: Read only, Technician, Senior technician and Customer administrator.
+- A user with a set gets it on every customer they are a member of; per-user overrides can raise or lower single features. Users are moved onto a set only where it gives exactly the access they had; everyone else keeps their per-customer role.
+
 ## USR-01 - 2026-12-04 - Per-area settings capabilities
 
 - The single "manage exceptions" capability is split into four: `customer.patching.manage` (compliance baselines, expected patch policies), `customer.devices.manage` (health thresholds, custom-field allowlist, servers, software exceptions), `customer.sites.manage` (group settings such as the onboarding group) and `customer.networks.manage` (expected subnets).
