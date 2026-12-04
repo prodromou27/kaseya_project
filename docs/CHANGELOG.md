@@ -1,5 +1,10 @@
 # Changelog
 
+## DSH-01 - 2026-12-04 - Custom dashboards (API) and the Dashboards permission
+
+- New per-customer **dashboards** (`/customers/{id}/dashboards/`): a name, private or shared with the team, up to 24 widgets (KPI, alerts, saved report, update status, top patch errors, sites) and dashboard filters (site, group, OS, time range). Only the owner edits or deletes a dashboard; a shared dashboard can be **pinned** for everyone. All changes are audited.
+- New permission feature **Dashboards**: *Act* creates, edits and shares one's own dashboards; *Approve* also pins dashboards. Technician and Senior technician get *Act*, Customer administrator *Approve*.
+
 ## RPB-04 - 2026-12-04 - Reports area: builder with filters, grouping and charts; saved reports
 
 - **Reports** has four pages: **Report builder** (*Templates* and *Build your own*), **Saved reports**, **Schedules** and **Downloads** (generated reports and those delivered to you). Old links (`?tab=new|custom|history|scheduled|inbox`) open the matching page.

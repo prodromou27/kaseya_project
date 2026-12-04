@@ -12,7 +12,7 @@ const CUSTOM: PermissionSet = { id: "set-c", name: "Patch team", description: ""
 const user = (over: Partial<PortalUser>): PortalUser => ({
   id: "u2", email: "tech@example.test", display_name: "Tess Tech", is_active: true, auth_source: "oidc", global_role: null,
   oidc_linked: true, last_login: null, permission_set: "set-tech", permission_overrides: {},
-  effective_levels: { patching: "view", devices: "view", sites: "view", networks: "view", reports: "act", group_moves: "act", rings: "act", data_sync: "act", settings: "view" },
+  effective_levels: { dashboards: "act", patching: "view", devices: "view", sites: "view", networks: "view", reports: "act", group_moves: "act", rings: "act", data_sync: "act", settings: "view" },
   customers: [{ id: customerA.id, code: "ACME", name: "Acme Ltd", role: "engineer" }], ...over,
 });
 

@@ -419,3 +419,12 @@ Expected subnets are reviewed on Networks → Expected subnets by users with the
   `manage.py migrate reporting 0006`.
 - **Templates:** `GET /report-templates/` entries carry `builder_preset` (a builder specification) for the fixed
   reports the builder can express. The fixed reports remain available because saved definitions and schedules use them.
+- **Dashboards (DSH-01):** new app `dashboards` (migration `dashboards 0001_dashboards`) and permission feature
+  **Dashboards** (capabilities `customer.dashboards.manage` at *Act*, `customer.dashboards.pin` at *Approve*). Data
+  migration `accounts 0006_dashboards_feature` gives the built-in Technician and Senior technician sets *Act* and
+  Customer administrator *Approve*; custom permission sets start without it (View). Dashboards are customer-owned
+  (removed with the customer), private by default; only the owner edits them, a shared dashboard may be pinned, and
+  making it private unpins it. A report widget may only use a saved custom report of the same customer that the owner
+  owns or that is shared (a shared dashboard needs a shared report). Audit events: `dashboard.created`, `.updated`,
+  `.deleted`, `.pinned`, `.unpinned`. Rollback: `manage.py migrate dashboards zero` and `manage.py migrate accounts
+  0005`.

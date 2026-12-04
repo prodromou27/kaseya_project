@@ -135,6 +135,7 @@ modules below are read-only toward VSA X, customer-scoped, audited where they ch
 fixture-verified only (no live VSA X validation).
 
 - [x] **OPS-01** `vsa_probe` read-only command: which VSA X sections return data (field names/counts only). Commit d8a955e.
+- [x] **DSH-01** Custom dashboards API, widget validation, pinning, Dashboards permission feature (`test_dashboards.py`).
 - [x] **RPB-04** Reports area pages, builder filters/grouping/chart UI, saved reports (`reportsArea.test.tsx`).
 - [x] **RPB-03** Shared saved reports, widget data endpoint, builder presets (`test_saved_reports.py`).
 - [x] **RPB-02** Builder device filters, time range, grouping and chart (`test_report_builder_spec.py`).

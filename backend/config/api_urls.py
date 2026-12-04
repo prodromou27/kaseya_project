@@ -23,6 +23,7 @@ urlpatterns = [
     path("", include("apps.onboarding.urls")),
     path("", include("apps.compliance.urls")),
     path("", include("apps.alerts.urls")),
+    path("", include("apps.dashboards.urls")),
     path("", include("apps.automation.urls")),
     path("", include("apps.servers.urls")),
     path("", include("apps.customfields.urls")),

@@ -35,7 +35,7 @@ def test_levels_include_lower_levels_and_view_grants_read():
 
 def test_unknown_feature_rejected():
     with pytest.raises(ValueError):
-        features.validate_levels({"dashboards": "act"})
+        features.validate_levels({"no_such_feature": "act"})
     with pytest.raises(ValueError):
         features.validate_levels({"patching": "none"})
     with pytest.raises(ValueError):

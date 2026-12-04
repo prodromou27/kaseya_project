@@ -30,7 +30,7 @@ def test_permission_set_crud_is_audited_and_validated(world):
     assert r.status_code == 201, r.content
     sid = r.json()["id"]
     assert r.json()["builtin"] is False and r.json()["users"] == 0
-    assert c.post(SETS, {"name": "Bad", "levels": {"dashboards": "act"}}, format="json").status_code == 400
+    assert c.post(SETS, {"name": "Bad", "levels": {"no_such_feature": "act"}}, format="json").status_code == 400
     assert c.post(SETS, {"name": "Bad", "levels": {"patching": "none"}}, format="json").status_code == 400
     assert c.post(SETS, {"name": "Patch team", "levels": {}}, format="json").status_code == 400  # unique
     r = c.patch(f"{SETS}{sid}/", {"levels": {"patching": "act", "networks": "act"}}, format="json")

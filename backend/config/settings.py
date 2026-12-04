@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "apps.onboarding",
     "apps.compliance",
     "apps.alerts",
+    "apps.dashboards",
     "apps.automation",
     "apps.servers",
     "apps.customfields",

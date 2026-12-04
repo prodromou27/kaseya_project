@@ -161,10 +161,11 @@ export type PortalUser = {
 };
 
 export type FeatureLevel = "view" | "act" | "approve";
-export type FeatureKey = "patching" | "devices" | "sites" | "networks" | "reports" | "group_moves" | "rings" | "data_sync" | "settings";
+export type FeatureKey = "dashboards" | "patching" | "devices" | "sites" | "networks" | "reports" | "group_moves" | "rings" | "data_sync" | "settings";
 
 /** USR-02 feature map (mirrors backend apps/accounts/features.py). View is the floor: everyone sees the area. */
 export const FEATURES: { key: FeatureKey; label: string; act: string; approve: string }[] = [
+  { key: "dashboards", label: "Dashboards", act: "Create, edit and share their own dashboards", approve: "Pin dashboards for everyone" },
   { key: "patching", label: "Patching", act: "Edit compliance baselines and expected patch policies", approve: "—" },
   { key: "devices", label: "Devices", act: "Edit health thresholds, custom fields, servers and software exceptions", approve: "—" },
   { key: "sites", label: "Sites & groups", act: "Change group settings such as the onboarding group", approve: "—" },
@@ -245,6 +246,8 @@ export const CAP = {
   cfAssign: "customer.custom_field.assign",
   cfBulk: "customer.custom_field.bulk_assign",
   cfApprove: "customer.custom_field.approve",
+  dashboardsManage: "customer.dashboards.manage",
+  dashboardsPin: "customer.dashboards.pin",
 } as const;
 
 // ---------------------------------------------------------------- CFA: VSA X custom field assignment

@@ -27,6 +27,9 @@ class Cap:
     CUSTOMER_CF_ASSIGN: Final = "customer.custom_field.assign"
     CUSTOMER_CF_BULK: Final = "customer.custom_field.bulk_assign"
     CUSTOMER_CF_APPROVE: Final = "customer.custom_field.approve"
+    # DSH-01: custom dashboards (create / edit own / share; pin for everyone).
+    CUSTOMER_DASHBOARDS_MANAGE: Final = "customer.dashboards.manage"
+    CUSTOMER_DASHBOARDS_PIN: Final = "customer.dashboards.pin"
     # Global-only capabilities (never granted by a customer membership):
     SYSTEM_MANAGE: Final = "system.manage"  # customers, users, integrations, mapping approval
     SYSTEM_CROSS_CUSTOMER: Final = "system.cross_customer"  # multi-customer analysis
@@ -60,6 +63,8 @@ ROLE_DEFINITIONS: Final[dict[str, dict[str, object]]] = {
                 Cap.CUSTOMER_CF_ASSIGN,
                 Cap.CUSTOMER_CF_BULK,
                 Cap.CUSTOMER_CF_APPROVE,
+                Cap.CUSTOMER_DASHBOARDS_MANAGE,
+                Cap.CUSTOMER_DASHBOARDS_PIN,
                 Cap.SYSTEM_MANAGE,
                 Cap.SYSTEM_CROSS_CUSTOMER,
                 Cap.SYSTEM_AUDIT_READ,
@@ -87,6 +92,8 @@ ROLE_DEFINITIONS: Final[dict[str, dict[str, object]]] = {
                 Cap.CUSTOMER_CF_ASSIGN,
                 Cap.CUSTOMER_CF_BULK,
                 Cap.CUSTOMER_CF_APPROVE,
+                Cap.CUSTOMER_DASHBOARDS_MANAGE,
+                Cap.CUSTOMER_DASHBOARDS_PIN,
             }
         ),
     },
@@ -101,6 +108,7 @@ ROLE_DEFINITIONS: Final[dict[str, dict[str, object]]] = {
                 Cap.CUSTOMER_SYNC,
                 Cap.CUSTOMER_PROPOSE_MOVE,
                 Cap.CUSTOMER_CF_ASSIGN,
+                Cap.CUSTOMER_DASHBOARDS_MANAGE,
             }
         ),
     },

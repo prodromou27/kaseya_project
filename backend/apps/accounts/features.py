@@ -18,6 +18,7 @@ APPROVE: Final = "approve"
 LEVELS: Final = (VIEW, ACT, APPROVE)
 
 FEATURES: Final[list[tuple[str, str]]] = [
+    ("dashboards", "Dashboards"),
     ("patching", "Patching"),
     ("devices", "Devices"),
     ("sites", "Sites & groups"),
@@ -32,6 +33,7 @@ FEATURE_KEYS: Final = frozenset(k for k, _ in FEATURES)
 
 # feature -> {level: capabilities that level adds on top of the level below}
 GRANTS: Final[dict[str, dict[str, frozenset[str]]]] = {
+    "dashboards": {ACT: frozenset({Cap.CUSTOMER_DASHBOARDS_MANAGE}), APPROVE: frozenset({Cap.CUSTOMER_DASHBOARDS_PIN})},
     "patching": {ACT: frozenset({Cap.CUSTOMER_PATCHING_MANAGE})},
     "devices": {ACT: frozenset({Cap.CUSTOMER_DEVICES_MANAGE})},
     "sites": {ACT: frozenset({Cap.CUSTOMER_SITES_MANAGE})},
@@ -46,7 +48,7 @@ GRANTS: Final[dict[str, dict[str, frozenset[str]]]] = {
     "settings": {APPROVE: frozenset({Cap.CUSTOMER_MANAGE_MEMBERS})},
 }
 
-_TECH = {"reports": ACT, "data_sync": ACT, "group_moves": ACT, "rings": ACT}
+_TECH = {"dashboards": ACT, "reports": ACT, "data_sync": ACT, "group_moves": ACT, "rings": ACT}
 # Built-in sets reproduce today's roles exactly (viewer, engineer, admin) plus one new combination.
 BUILTIN_SETS: Final[dict[str, dict[str, str]]] = {
     "Read only": {},
