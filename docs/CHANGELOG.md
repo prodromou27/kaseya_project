@@ -1,5 +1,10 @@
 # Changelog
 
+## RPB-01 - 2026-12-04 - Report builder: every data set
+
+- The custom report builder gains seven data sets: **Patch status** (per device), **Patch errors** (per failure, with error code, documented meaning and KB), **Patch policies** (per policy), **Device custom fields**, **Sites & groups** (health counts per group), **Alerts** and **Inventory changes**. Each reads the same stored data as its page, scoped to the customer; no new VSA X calls. Fixture-based tests only.
+- `GET /report-sources/` entries now say whether a data set is per device (`device_based`) and which date field a time range would use (`time_field`).
+
 ## POL-06 - 2026-12-04 - Devices per patch policy counted by policy ID
 
 - Fixed: a patch policy's device count could be too low. Counts were keyed on the policy ID *and* name, so when a policy was renamed in VSA X, devices not re-read in that sync (they keep their last response, with the old name) were counted under a second entry, and the *Patch policies in use* card showed only one of the two numbers. Counts are now one per policy ID, shown under the collected configuration's name (otherwise the name most devices report).

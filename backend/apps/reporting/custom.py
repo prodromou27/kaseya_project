@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from django.utils import timezone
@@ -41,6 +41,10 @@ class Source:
     default_columns: tuple[str, ...]
     load: Callable[[Any, dict[str, Any]], list[dict[str, Any]]]
     note: str = ""
+    # RPB-01: rows carry ``asset_id`` (never a column) so the device filters apply; False for non-device data sets.
+    device_based: bool = True
+    # RPB-02: the date field the time range applies to ("" = no time range).
+    time_field: str = ""
 
 
 # ------------------------------------------------------------------------------------------------ loaders
@@ -74,6 +78,7 @@ def _load_devices(customer: Any, pins: dict[str, Any]) -> list[dict[str, Any]]:
         snapshot = o.generation.published_at or o.collected_at
         out.append(
             {
+                "asset_id": str(o.asset_id),
                 "hostname": o.hostname,
                 "description": o.description,
                 "device_type": o.device_type,
@@ -108,6 +113,7 @@ def _load_health(customer: Any, pins: dict[str, Any]) -> list[dict[str, Any]]:
 
     return [
         {
+            "asset_id": r["asset_id"],
             "hostname": r["hostname"],
             "site": r["site_name"] or r["site_external_id"],
             "group": r["group_name"],
@@ -153,6 +159,7 @@ def _load_software(customer: Any, pins: dict[str, Any]) -> list[dict[str, Any]]:
         host, group = hosts.get(str(aid), ("", ""))
         out.append(
             {
+                "asset_id": str(aid),
                 "hostname": host,
                 "group": group,
                 "program": name,
@@ -186,6 +193,7 @@ def _load_os_updates(customer: Any, pins: dict[str, Any]) -> list[dict[str, Any]
         host, group = hosts.get(str(aid), ("", ""))
         out.append(
             {
+                "asset_id": str(aid),
                 "hostname": host,
                 "group": group,
                 "kb": f"KB{kb}" if kb else "",
@@ -236,6 +244,7 @@ def _load_third_party(customer: Any, pins: dict[str, Any]) -> list[dict[str, Any
 
     return [
         {
+            "asset_id": str(r["asset_id"]),
             "hostname": r["hostname"],
             "group": r["group_name"],
             "program": r["program"],
@@ -262,6 +271,7 @@ def _load_script_values(customer: Any, pins: dict[str, Any]) -> list[dict[str, A
             continue  # device not in the pinned snapshot
         allowed = set(v.collector.allowed_variables)
         base = {
+            "asset_id": str(v.asset_id),
             "hostname": host,
             "group": group,
             "collector": v.collector.label,
@@ -326,6 +336,184 @@ def _load_subnets(customer: Any, pins: dict[str, Any]) -> list[dict[str, Any]]:
         }
         for r in subnets.collect(customer.id)
     ]
+
+
+def _load_patch_status(customer: Any, pins: dict[str, Any]) -> list[dict[str, Any]]:
+    from apps.patching.policy_status import device_facts
+
+    return [
+        {
+            "asset_id": r["asset_id"],
+            "hostname": r["hostname"],
+            "site": r["site_name"],
+            "group": r["group_name"],
+            "patch_state": r["patch_state"],
+            "policy": r["policy_name"],
+            "update_data": r["update_data"],
+            "missing_critical": r["missing_critical"],
+            "missing_important": r["missing_important"],
+            "up_to_date": r["up_to_date"] if r["missing_critical"] is not None else None,
+            "last_install": r["last_install"],
+            "failures_7d": r["failures_7d"],
+            "offline_7d": r["offline_7d"],
+        }
+        for r in device_facts(customer.id, list(pins["generation_ids"]))
+    ]
+
+
+def _load_patch_errors(customer: Any, pins: dict[str, Any]) -> list[dict[str, Any]]:
+    from apps.inventory.models import DeviceNotification
+    from apps.patching import failures
+    from apps.patching.models import PatchErrorCause
+
+    hosts = _hosts(customer, pins)
+    rows = list(
+        DeviceNotification.objects.filter(customer=customer, generation_id__in=pins["generation_ids"])
+        .filter(failures.failure_q())
+        .values_list("asset_id", "occurred_at", "message")
+    )
+    codes = {failures.fingerprint(m)[1] for _, _, m in rows} - {""}
+    causes = dict(PatchErrorCause.objects.filter(code__in=codes).values_list("code", "meaning"))
+    out = []
+    for aid, occurred, message in rows:
+        host, group = hosts.get(str(aid), ("", ""))
+        code = failures.fingerprint(message, host)[1]
+        out.append(
+            {
+                "asset_id": str(aid),
+                "hostname": host,
+                "group": group,
+                "occurred_at": occurred,
+                "kind": failures.classify(message) or "",
+                "code": code,
+                "cause": causes.get(code, ""),
+                "kb": ", ".join(failures.extract_kbs(message)),
+                "message": message,
+            }
+        )
+    out.sort(key=lambda r: (r["hostname"].casefold(), r["occurred_at"] or datetime.min.replace(tzinfo=UTC)))
+    return out
+
+
+def _load_policies(customer: Any, pins: dict[str, Any]) -> list[dict[str, Any]]:
+    from apps.patching import policy_status
+
+    gens = list(pins["generation_ids"])
+    rows = policy_status.summarize(
+        policy_status.device_facts(customer.id, gens), policy_status.definitions(customer.id, gens)
+    )
+    return [
+        {
+            "policy": r["name"],
+            "policy_id": r["policy_id"],
+            "verdict": r["verdict"],
+            "devices": r["devices"],
+            "missing_critical": r["missing_critical"],
+            "missing_important": r["missing_important"],
+            "up_to_date": r["up_to_date"],
+            "not_collected": r["not_collected"],
+            "failed_devices_7d": r["failed_devices_7d"],
+            "offline_7d": r["offline_7d"],
+        }
+        for r in rows
+    ]
+
+
+def _load_custom_fields(customer: Any, pins: dict[str, Any]) -> list[dict[str, Any]]:
+    from apps.inventory.models import DeviceCustomField
+
+    hosts = _hosts(customer, pins)
+    out = []
+    for aid, name, value, collected in DeviceCustomField.objects.filter(
+        customer=customer, generation_id__in=pins["generation_ids"]
+    ).values_list("asset_id", "name", "value", "fetch__collected_at"):
+        host, group = hosts.get(str(aid), ("", ""))
+        out.append(
+            {
+                "asset_id": str(aid),
+                "hostname": host,
+                "group": group,
+                "field": name,
+                "value": value,
+                "collected_at": collected,
+            }
+        )
+    return out
+
+
+def _load_groups(customer: Any, pins: dict[str, Any]) -> list[dict[str, Any]]:
+    from apps.inventory.hierarchy import hierarchy
+
+    out = []
+    for org in hierarchy(customer.id)["organizations"]:
+        for site in org["sites"]:
+            for g in site["groups"]:
+                c = g["counts"]
+                known = c["patch_known"]
+                out.append(
+                    {
+                        "organization": org["name"],
+                        "site": site["name"],
+                        "group": g["name"],
+                        "group_id": g["external_id"],
+                        "onboarding": g["is_onboarding"],
+                        "devices": c["devices"],
+                        "offline": c["offline"],
+                        "low_disk": c["low_disk"],
+                        "agent_not_installed": c["agent_not_installed"],
+                        "patch_failed": c["patch_failed"],
+                        "compliant_pct": round(100 * c["patch_compliant"] / known, 1) if known else None,
+                        "wrong_placement": c["wrong_placement"],
+                    }
+                )
+    return out
+
+
+def _load_alerts(customer: Any, pins: dict[str, Any]) -> list[dict[str, Any]]:
+    from apps.alerts.issues import DEFINITIONS, cached_counts
+    from apps.alerts.models import IssueState
+
+    since = dict(IssueState.objects.filter(customer=customer).values_list("key", "since"))
+    out = []
+    for key, n in cached_counts(customer).items():
+        if n <= 0 or key not in DEFINITIONS:
+            continue
+        category, title, _, _ = DEFINITIONS[key]
+        out.append({"alert": title, "category": category, "devices": n, "since": since.get(key)})
+    return out
+
+
+def _change_text(c: dict[str, Any], side: str) -> str:
+    if side in c:
+        return "" if c[side] is None else str(c[side])
+    key = "removed" if side == "from" else "added"
+    return ", ".join(str(x) if not isinstance(x, (list, tuple)) else " ".join(map(str, x)) for x in c.get(key, []))
+
+
+def _load_changes(customer: Any, pins: dict[str, Any]) -> list[dict[str, Any]]:
+    from apps.inventory import changes
+
+    out = []
+    for gen_id in pins["generation_ids"]:
+        try:
+            frm, to = changes.resolve_pair(customer.id, None, gen_id)
+        except changes.NotComparable:
+            continue
+        for dev in changes.diff(customer.id, frm, to)["devices"]:
+            for c in dev["changes"]:
+                out.append(
+                    {
+                        "asset_id": dev["asset_id"],
+                        "hostname": dev["hostname"],
+                        "group_id": dev["group_external_id"],
+                        "kind": c["kind"],
+                        "from": _change_text(c, "from"),
+                        "to": _change_text(c, "to"),
+                        "compared_from": frm.published_at,
+                        "compared_to": to.published_at,
+                    }
+                )
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ catalog
@@ -459,6 +647,7 @@ SOURCES: dict[str, Source] = {
         ("baseline", "hostname", "group", "status", "failed_rules", "failing"),
         _load_compliance,
         LIVE_NOTE,
+        device_based=False,
     ),
     "third_party": Source(
         "Third-party patching",
@@ -508,6 +697,7 @@ SOURCES: dict[str, Source] = {
         ("scope_type", "scope", "field", "value"),
         _load_scope_fields,
         "Only custom field names approved for this customer are collected.",
+        device_based=False,
     ),
     "subnets": Source(
         "Subnets",
@@ -529,6 +719,152 @@ SOURCES: dict[str, Source] = {
         ("cidr", "devices", "groups", "dominant_group", "gateways", "approved_status"),
         _load_subnets,
         LIVE_NOTE + " Derived from endpoint-reported addresses, not network topology.",
+        device_based=False,
+    ),
+    "patch_status": Source(
+        "Patch status",
+        "One row per device: patch policy, OS update data, missing updates, last install and recent failures.",
+        {
+            "hostname": F("Device"),
+            "site": F("Site"),
+            "group": F("Group"),
+            "patch_state": F("Patch policy state", "enum", ("assigned", "explicit_none", "not_reported", "unknown")),
+            "policy": F("Patch policy"),
+            "update_data": F(
+                "Update data", "enum", ("collected", "carried_forward", "not_requested", "failed", "not_collected")
+            ),
+            "missing_critical": F("Missing Critical updates", "number"),
+            "missing_important": F("Missing Important updates", "number"),
+            "up_to_date": F("Up to date", "bool"),
+            "last_install": F("Last update installed"),
+            "failures_7d": F("Patch failures (7 days)", "number"),
+            "offline_7d": F("Offline over 7 days", "bool"),
+        },
+        ("hostname", "group", "policy", "missing_critical", "missing_important", "last_install", "failures_7d"),
+        _load_patch_status,
+        "Missing and up-to-date figures are empty for devices whose OS updates were not read.",
+    ),
+    "patch_errors": Source(
+        "Patch errors",
+        "One row per patch-failure notification: device, time, error code, documented meaning and KB.",
+        {
+            "hostname": F("Device"),
+            "group": F("Group"),
+            "occurred_at": F("Occurred", "date"),
+            "kind": F("Kind", "enum", ("os", "third_party")),
+            "code": F("Error code"),
+            "cause": F("Meaning"),
+            "kb": F("KB"),
+            "message": F("Message"),
+        },
+        ("hostname", "occurred_at", "kind", "code", "cause", "kb"),
+        _load_patch_errors,
+        "From the VSA X notifications collected per device; devices whose notifications were not read are absent.",
+        time_field="occurred_at",
+    ),
+    "policies": Source(
+        "Patch policies",
+        "One row per patch policy (plus no policy / not collected): devices, missing updates and failures.",
+        {
+            "policy": F("Policy"),
+            "policy_id": F("Policy ID"),
+            "verdict": F(
+                "Status", "enum", ("at_risk", "attention", "not_enough_data", "healthy", "no_policy", "unknown")
+            ),
+            "devices": F("Devices", "number"),
+            "missing_critical": F("Devices missing Critical", "number"),
+            "missing_important": F("Devices missing Important", "number"),
+            "up_to_date": F("Devices up to date", "number"),
+            "not_collected": F("Devices without update data", "number"),
+            "failed_devices_7d": F("Devices with failures (7 days)", "number"),
+            "offline_7d": F("Devices offline over 7 days", "number"),
+        },
+        ("policy", "verdict", "devices", "missing_critical", "failed_devices_7d", "not_collected"),
+        _load_policies,
+        "Derived from what VSA X reports per device; a policy's deployment runs are not available.",
+        device_based=False,
+    ),
+    "custom_fields": Source(
+        "Device custom fields",
+        "One row per device and approved VSA X custom field.",
+        {
+            "hostname": F("Device"),
+            "group": F("Group"),
+            "field": F("Field"),
+            "value": F("Value"),
+            "collected_at": F("Read", "date"),
+        },
+        ("hostname", "group", "field", "value", "collected_at"),
+        _load_custom_fields,
+        "Only approved custom field names are read; devices whose custom fields were not read are absent.",
+    ),
+    "groups": Source(
+        "Sites & groups",
+        "One row per group: site, organisation and health counts.",
+        {
+            "organization": F("Organisation"),
+            "site": F("Site"),
+            "group": F("Group"),
+            "group_id": F("Group ID"),
+            "onboarding": F("Onboarding group", "bool"),
+            "devices": F("Devices", "number"),
+            "offline": F("Offline", "number"),
+            "low_disk": F("Low disk", "number"),
+            "agent_not_installed": F("No agent", "number"),
+            "patch_failed": F("Patch failed", "number"),
+            "compliant_pct": F("Patch compliance %", "number"),
+            "wrong_placement": F("Wrong placement", "number"),
+        },
+        ("organization", "site", "group", "devices", "offline", "low_disk", "patch_failed", "compliant_pct"),
+        _load_groups,
+        "Current snapshot. Compliance covers devices whose OS updates were read; wrong placement is empty until a "
+        "placement rule is saved.",
+        device_based=False,
+    ),
+    "alerts": Source(
+        "Alerts",
+        "One row per current alert: devices affected and since when.",
+        {
+            "alert": F("Alert"),
+            "category": F("Category", "enum", ("patching", "health", "placement")),
+            "devices": F("Devices", "number"),
+            "since": F("Since", "date"),
+        },
+        ("alert", "category", "devices", "since"),
+        _load_alerts,
+        "Current snapshot; acknowledgements are per user and not part of the report.",
+        device_based=False,
+    ),
+    "changes": Source(
+        "Inventory changes",
+        "One row per change between the report's snapshot and the complete snapshot before it.",
+        {
+            "hostname": F("Device"),
+            "group_id": F("Group ID"),
+            "kind": F(
+                "Change",
+                "enum",
+                (
+                    "device_added",
+                    "device_removed",
+                    "hostname",
+                    "group",
+                    "site",
+                    "os",
+                    "agent_version",
+                    "agent_installed",
+                    "ip_addresses",
+                    "software",
+                ),
+            ),
+            "from": F("From / removed"),
+            "to": F("To / added"),
+            "compared_from": F("Compared from", "date"),
+            "compared_to": F("Compared to", "date"),
+        },
+        ("hostname", "kind", "from", "to"),
+        _load_changes,
+        "Empty until two complete snapshots exist.",
     ),
 }
 
@@ -541,6 +877,8 @@ def catalog() -> list[dict[str, Any]]:
             "description": s.description,
             "note": s.note,
             "default_columns": list(s.default_columns),
+            "device_based": s.device_based,
+            "time_field": s.time_field,
             "fields": [
                 {"key": fk, "label": f.label, "type": f.type, "values": list(f.values), "operators": list(OPS[f.type])}
                 for fk, f in s.fields.items()
