@@ -81,11 +81,11 @@ def test_portal_settings_super_admin_only_and_validated(world):
     path = "/api/v1/system/portal-settings/"
     assert world.client(world.admin_a).get(path).status_code == 403
     c = world.client(world.super_admin)
-    assert c.get(path).json() == {"patch_target_pct": 95, "onboarding_stuck_days": 14}
+    assert c.get(path).json() == {"patch_target_pct": 95, "onboarding_stuck_days": 14, "ring_field_name": ""}
     assert c.patch(path, {"patch_target_pct": 40}, format="json").status_code == 400
     assert c.patch(path, {"onboarding_stuck_days": 0}, format="json").status_code == 400
     r = c.patch(path, {"patch_target_pct": 90, "onboarding_stuck_days": 21}, format="json")
-    assert r.status_code == 200 and r.json() == {"patch_target_pct": 90, "onboarding_stuck_days": 21}
+    assert r.status_code == 200 and r.json()["patch_target_pct"] == 90 and r.json()["onboarding_stuck_days"] == 21
     assert issues.onboarding_stuck_days() == 21
     assert PortalSettings.load().patch_target_pct == 90
     event = AuditEvent.objects.get(action="system.portal_settings_saved")

@@ -5517,6 +5517,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExpectedPatchPolicy'
           description: ''
+  /api/v1/customers/{customer_pk}/patching-overview/:
+    get:
+      operationId: customers_patching_overview_list
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      summary: Patching overview for this customer
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PatchingOverview'
+          description: ''
   /api/v1/customers/{customer_pk}/report-definitions/:
     get:
       operationId: customers_report_definitions_list
@@ -12313,6 +12340,11 @@ components:
           type: integer
           maximum: 365
           minimum: 1
+        ring_field_name:
+          type: string
+          description: 'PAT-03: the custom field whose value is a device''s patch
+            ring.'
+          maxLength: 120
     PatchedPreferencesInput:
       type: object
       properties:
@@ -12635,6 +12667,27 @@ components:
           type: string
           writeOnly: true
           maxLength: 256
+    PatchingOverview:
+      type: object
+      properties:
+        kpis:
+          $ref: '#/components/schemas/_PatchingKpis'
+        reboot_note:
+          type: string
+        trend:
+          type: array
+          items:
+            $ref: '#/components/schemas/_TrendPoint'
+        ring_field:
+          type: string
+        breakdown:
+          $ref: '#/components/schemas/_PatchingBreakdown'
+      required:
+      - breakdown
+      - kpis
+      - reboot_note
+      - ring_field
+      - trend
     PlacementAliasKindEnum:
       enum:
       - site
@@ -12656,6 +12709,11 @@ components:
           type: integer
           maximum: 365
           minimum: 1
+        ring_field_name:
+          type: string
+          description: 'PAT-03: the custom field whose value is a device''s patch
+            ring.'
+          maxLength: 120
     Product:
       type: object
       properties:
@@ -14197,6 +14255,94 @@ components:
       - missing_critical
       - missing_other
       - not_reporting
+    _PatchingBreakdown:
+      type: object
+      properties:
+        site:
+          type: array
+          items:
+            $ref: '#/components/schemas/_PatchingRow'
+        group:
+          type: array
+          items:
+            $ref: '#/components/schemas/_PatchingRow'
+        policy:
+          type: array
+          items:
+            $ref: '#/components/schemas/_PatchingRow'
+        ring:
+          type: array
+          items:
+            $ref: '#/components/schemas/_PatchingRow'
+      required:
+      - group
+      - policy
+      - ring
+      - site
+    _PatchingKpis:
+      type: object
+      properties:
+        devices:
+          type: integer
+        reporting:
+          type: integer
+        up_to_date:
+          type: integer
+        pending:
+          type: integer
+        failed:
+          type: integer
+        not_reporting:
+          type: integer
+        compliance_pct:
+          type: number
+          format: double
+          nullable: true
+        target_pct:
+          type: integer
+        reboot_required:
+          type: integer
+          nullable: true
+      required:
+      - compliance_pct
+      - devices
+      - failed
+      - not_reporting
+      - pending
+      - reboot_required
+      - reporting
+      - target_pct
+      - up_to_date
+    _PatchingRow:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        devices:
+          type: integer
+        up_to_date:
+          type: integer
+        pending:
+          type: integer
+        failed:
+          type: integer
+        not_reporting:
+          type: integer
+        compliance_pct:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - compliance_pct
+      - devices
+      - failed
+      - key
+      - label
+      - not_reporting
+      - pending
+      - up_to_date
     _Site:
       type: object
       properties:

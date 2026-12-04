@@ -51,6 +51,9 @@ class PortalSettings(models.Model):
     onboarding_stuck_days = models.PositiveSmallIntegerField(
         default=14, validators=[MinValueValidator(1), MaxValueValidator(365)]
     )
+    ring_field_name = models.CharField(
+        max_length=120, blank=True, help_text="PAT-03: the custom field whose value is a device's patch ring."
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self) -> str:

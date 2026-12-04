@@ -255,6 +255,7 @@ Plan: [superpowers/plans/2026-12-03-redesign-stage3-operations.md](superpowers/p
 Plan: [superpowers/plans/2026-12-04-redesign-stage4-patching.md](superpowers/plans/2026-12-04-redesign-stage4-patching.md); spec §8.2.
 
 - [x] **PAT-01** Patch error cause library (30 seeded Windows Update / system codes with documented meanings; super administrators edit, audited).
+- [x] **PAT-03** Patching overview API: up to date / pending / failed / not reporting, compliance against target, 30-day trend, breakdown by site, group, policy and ring (ring custom field set in Settings).
 - [x] **PAT-02** Patch errors grouped by cause: fingerprint (error code, else normalized message), cause, devices/sites/groups, KBs, first/last seen, trend; KB/code/fingerprint filters.
 
 ## REV-01 - current implementation review fixes (2026-12-03)

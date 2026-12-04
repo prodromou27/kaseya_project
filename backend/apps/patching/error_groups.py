@@ -24,7 +24,7 @@ def window(days: int) -> int:
     return max(1, min(days, settings.NOTIFICATION_WINDOW_DAYS))
 
 
-def _placement(customer_id: Any) -> dict[str, dict[str, str]]:
+def placement(customer_id: Any) -> dict[str, dict[str, str]]:
     """Site and group of each current device (current snapshot), with group names."""
     from apps.inventory.models import GroupNode
     from apps.inventory.queries import current_generations, current_observations
@@ -74,7 +74,7 @@ def groups(
     if asset_ids is not None:
         qs = qs.filter(asset_id__in=asset_ids)
     rows = list(qs.values("asset_id", "occurred_at", "message"))
-    where = _placement(customer_id)
+    where = placement(customer_id)
     today = timezone.localdate()
     day_list = [today - timedelta(days=i) for i in range(days - 1, -1, -1)]
     acc: dict[str, dict[str, Any]] = {}

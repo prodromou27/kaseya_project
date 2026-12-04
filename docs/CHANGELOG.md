@@ -1,5 +1,11 @@
 # Changelog
 
+## PAT-03 - 2026-12-04 - Patching overview (backend)
+
+- New `GET /api/v1/customers/{id}/patching-overview/` (customer read; accepts the Devices page filters): each device is *failed* (patch failure in the last 7 days), *pending* (updates available), *up to date* (OS update data read, nothing available) or *not reporting* (never counted as up to date); patch compliance uses the dashboard formula; 30-day trend (unfiltered view only); breakdown by site, group, patch policy and ring. *Reboot required* is shown as not available: VSA X documents no such field that the portal collects.
+- Portal settings gain **Ring custom field** (`ring_field_name`): the custom field whose value is a device's patch ring. Database: migration `core 0003_portal_ring_field` (additive).
+- Fixture-based tests only.
+
 ## PAT-02 - 2026-12-04 - Patch errors grouped by cause (backend)
 
 - New `GET /api/v1/customers/{id}/patch-failures/groups/` (customer read): patch failures of the last 1–30 days (default 14) grouped by a **fingerprint**: the Windows error code when the message names one (0x8xxxxxxx, any letter case), otherwise the message with device names, KB numbers, dates, times and other numbers removed. Each group has the code with its meaning, likely cause and fix from the cause library, failures, devices, sites, groups, KBs named, first and last seen, and a per-day trend. Filters: kind, KB, code, text, device, device scope and the Devices page filters.

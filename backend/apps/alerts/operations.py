@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from .issues import CACHE_SECONDS, LOW_DISK_STATES, NOT_SEEN_STATES, invalidate, snapshot_key
 
-__all__ = ["invalidate", "summary"]
+__all__ = ["compliance_trend", "invalidate", "summary"]
 
 TREND_DAYS = 30
 SITES_SHOWN = 10
@@ -58,7 +58,7 @@ def _sites(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return ranked[:SITES_SHOWN]
 
 
-def _trend(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def compliance_trend(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """One point per day: sources of the same day are added up; never below 0 %."""
     days: dict[str, list[int]] = {}
     for p in points:
@@ -97,7 +97,7 @@ def _summary(customer: Any) -> dict[str, Any]:
     sw = sw_queries.summary(customer.id)["totals"]
     current = sw.get("current", 0) + sw.get("newer", 0)
     # Unknown = no justified classification only; excluded and unsupported installations are not "unknown".
-    trend = _trend(trend_points(customer.id, TREND_DAYS)["points"]) if rows else []
+    trend = compliance_trend(trend_points(customer.id, TREND_DAYS)["points"]) if rows else []
     new_since = timezone.now() - timedelta(days=30)
     return {
         "kpis": {

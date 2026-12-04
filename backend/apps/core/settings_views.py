@@ -17,7 +17,7 @@ from .models import PortalSettings
 class PortalSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = PortalSettings
-        fields = ["patch_target_pct", "onboarding_stuck_days"]
+        fields = ["patch_target_pct", "onboarding_stuck_days", "ring_field_name"]
 
 
 class PortalSettingsView(APIView):
