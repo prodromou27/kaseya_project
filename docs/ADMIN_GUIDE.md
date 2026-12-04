@@ -345,3 +345,23 @@ user list. Audit events keep the email that was recorded at the time (the audit 
 delete yourself or the last active super administrator. Every change is audited (`permission_set.*`,
 `user.updated`, `user.deleted`). Migration `accounts 0005_user_deleted_at` adds one nullable column; rollback
 `manage.py migrate accounts 0004`.
+
+## Deleting a customer permanently (USR-04)
+
+Archive the customer first. Then a super administrator chooses **Delete customer** and types the customer code
+exactly (`POST /api/v1/customers/{id}/delete/` with `confirm_code`). A background job removes every row that
+belongs to the customer (devices, observations, syncs and source mappings, group moves, reports and their stored
+files, schedules, exceptions, memberships and settings). Progress: `GET /api/v1/customers/{id}/deletion/`.
+
+What stays: the audit trail (append-only) and a hidden tombstone row with the code, name, who deleted it and when,
+so audit events keep their link. The tombstone is never shown and returns 404 for everyone; its code stays
+reserved. Audited: `customer.delete_requested`, `customer.deleted` (`code`, `name`) or `customer.delete_failed`.
+
+The group-move guard (proposals are retained records) allows deletes only inside the purge, only for that
+customer: the job sets the transaction-local setting `okp.purge_customer` for each step. If the job fails, data
+it already removed stays removed and the customer stays archived; request the delete again to finish.
+
+Migrations `customers 0002_customer_delete` (status `deleted`, `deleted_at`, `deleted_by`, deletion jobs) and
+`inventory 0023_purge_guard_exception` (guard function replaced). Rollback: `manage.py migrate inventory 0022`
+restores the original guard; `manage.py migrate customers 0001` removes the columns and jobs (only before any
+customer has been deleted — a tombstone row would no longer be valid).

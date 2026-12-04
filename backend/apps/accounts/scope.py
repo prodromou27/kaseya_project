@@ -108,7 +108,8 @@ def get_customer_or_404(user: Any, customer_id: Any, capability: str, request: H
     from apps.customers.models import Customer
 
     cid = _parse_uuid(customer_id)
-    customer = Customer.objects.filter(pk=cid).first() if cid else None
+    # A deleted customer (USR-04 tombstone) is never returned, not even to super administrators.
+    customer = Customer.objects.filter(pk=cid).exclude(status=Customer.Status.DELETED).first() if cid else None
     if customer is not None and _user_ok(user):
         if capability in user.global_capabilities:
             return customer

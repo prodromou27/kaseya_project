@@ -95,7 +95,11 @@ def test_migration_preserves_capabilities():
         old.get_model("customers", "CustomerMembership"),
         old.get_model("accounts", "Role"),
     )
-    r = {x.key: x for x in role_m.objects.all()}
+    # Transactional tests flush tables, so seeded roles may be gone when this runs after them.
+    r = {
+        key: role_m.objects.get_or_create(key=key, defaults={"name": key, "is_global": False})[0]
+        for key in ("viewer", "engineer", "admin")
+    }
     c1 = cust_m.objects.create(code="C1", name="C1")
     c2 = cust_m.objects.create(code="C2", name="C2")
     mixes = {

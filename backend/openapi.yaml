@@ -6871,6 +6871,60 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/customers/{id}/delete/:
+    post:
+      operationId: customers_delete_create
+      description: 'USR-04: permanently delete an archived customer''s data (super
+        administrators; background job).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerDeleteRequest'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerDeletion'
+          description: ''
+  /api/v1/customers/{id}/deletion/:
+    get:
+      operationId: customers_deletion_retrieve
+      description: Progress of the latest delete job; still readable after the customer
+        is gone (super administrators).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerDeletion'
+          description: ''
   /api/v1/customers/overview/:
     get:
       operationId: customers_overview_retrieve
@@ -9199,18 +9253,80 @@ components:
       - my_capabilities
       - name
       - updated_at
+    CustomerDeleteRequest:
+      type: object
+      properties:
+        confirm_code:
+          type: string
+      required:
+      - confirm_code
+    CustomerDeletion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        state:
+          allOf:
+          - $ref: '#/components/schemas/CustomerDeletionStateEnum'
+          readOnly: true
+        step:
+          type: string
+          readOnly: true
+        done_models:
+          type: integer
+          readOnly: true
+        total_models:
+          type: integer
+          readOnly: true
+        error:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - done_models
+      - error
+      - finished_at
+      - id
+      - state
+      - step
+      - total_models
+    CustomerDeletionStateEnum:
+      enum:
+      - queued
+      - running
+      - done
+      - failed
+      type: string
+      description: |-
+        * `queued` - Queued
+        * `running` - Running
+        * `done` - Done
+        * `failed` - Failed
     CustomerStatusEnum:
       enum:
       - onboarding
       - active
       - suspended
       - archived
+      - deleted
       type: string
       description: |-
         * `onboarding` - Onboarding
         * `active` - Active
         * `suspended` - Suspended
         * `archived` - Archived
+        * `deleted` - Deleted
     Definition:
       type: object
       properties:

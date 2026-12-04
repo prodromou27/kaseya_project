@@ -29,7 +29,7 @@ def _readable_customer_ids(user: Any) -> set[Any]:
 
 
 class SubscriptionSerializer(serializers.ModelSerializer):
-    customer = serializers.PrimaryKeyRelatedField(queryset=Customer.objects.all())
+    customer = serializers.PrimaryKeyRelatedField(queryset=Customer.objects.exclude(status="deleted"))
     customer_code = serializers.CharField(source="customer.code", read_only=True)
     label = serializers.SerializerMethodField()
 

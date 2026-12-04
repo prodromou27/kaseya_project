@@ -39,6 +39,11 @@ class CustomerSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         return sorted(scope.capabilities_for_customer(request.user, obj.id)) if request else []
 
+    def validate_status(self, value: str) -> str:
+        if value == Customer.Status.DELETED:
+            raise serializers.ValidationError("Use Delete customer to delete a customer permanently.")
+        return value
+
     def validate_code(self, value: str) -> str:
         value = value.strip().upper()
         if not CODE_RE.match(value):

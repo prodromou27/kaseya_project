@@ -168,7 +168,7 @@ def import_organizations(user: Any, request: Any, instance: IntegrationInstance,
                 ensure_sync_schedule(live)
                 continue
             if pick.get("customer_id"):
-                customer = Customer.objects.filter(pk=pick["customer_id"]).first()
+                customer = Customer.objects.filter(pk=pick["customer_id"]).exclude(status="deleted").first()
                 if customer is None:
                     raise ValidationError({"organizations": f"Customer for organisation {org_id} not found."})
             else:

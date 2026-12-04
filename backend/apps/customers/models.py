@@ -16,6 +16,8 @@ class Customer(models.Model):
         ACTIVE = "active", "Active"
         SUSPENDED = "suspended", "Suspended"
         ARCHIVED = "archived", "Archived"
+        # USR-04: data purged; the row stays as a hidden tombstone so audit events keep their link.
+        DELETED = "deleted", "Deleted"
 
     # Statuses in which customer members (non-super-admins) can see the customer.
     MEMBER_VISIBLE_STATUSES = (Status.ONBOARDING, Status.ACTIVE)
@@ -34,6 +36,10 @@ class Customer(models.Model):
         help_text="Restricted/government data: ingestion requires a separately approved deployment (SECURITY.md §6).",
     )
     notes = models.TextField(blank=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -139,3 +145,39 @@ class CustomerSourceMapping(models.Model):
 
     def __str__(self) -> str:
         return f"{self.integration_instance_id}:{self.external_org_id} -> {self.customer_id} ({self.mapping_status})"
+
+
+class CustomerDeletion(models.Model):
+    """USR-04: one permanent-delete job for a customer (progress for the UI; the purge runs in Celery)."""
+
+    class State(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        RUNNING = "running", "Running"
+        DONE = "done", "Done"
+        FAILED = "failed", "Failed"
+
+    ACTIVE_STATES = (State.QUEUED, State.RUNNING)
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="deletions")
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    state = models.CharField(max_length=10, choices=State.choices, default=State.QUEUED)
+    step = models.CharField(max_length=120, blank=True)
+    done_models = models.PositiveIntegerField(default=0)
+    total_models = models.PositiveIntegerField(default=0)
+    error = models.CharField(max_length=120, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["customer"],
+                condition=models.Q(state__in=["queued", "running"]),
+                name="customers_one_active_deletion",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"delete {self.customer_id} {self.state}"

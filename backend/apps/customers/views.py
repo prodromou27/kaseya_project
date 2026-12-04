@@ -6,10 +6,10 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
-from rest_framework import mixins, status, viewsets
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -20,7 +20,7 @@ from apps.accounts.roles import DELEGABLE_ROLES, Cap
 from apps.audit.services import record_event
 from apps.core.approval import one_step
 
-from .models import Customer, CustomerMembership, CustomerSourceMapping
+from .models import Customer, CustomerDeletion, CustomerMembership, CustomerSourceMapping
 from .serializers import CustomerSerializer, MembershipSerializer, ReviewSerializer, SourceMappingSerializer
 
 
@@ -52,19 +52,28 @@ class CustomerScopedMixin:
             self.get_customer()
 
 
+class CustomerDeletionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CustomerDeletion
+        fields = ["id", "state", "step", "done_models", "total_models", "error", "created_at", "finished_at"]
+        read_only_fields = fields
+
+
 class CustomerViewSet(viewsets.ModelViewSet):
     serializer_class = CustomerSerializer
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def get_permissions(self) -> list[Any]:
-        if self.action in {"create", "partial_update", "update", "destroy"}:
+        if self.action in {"create", "partial_update", "update", "destroy", "delete_customer", "deletion"}:
             return [IsSystemAdmin()]
         return [IsAuthenticated()]
 
     def get_queryset(self) -> QuerySet[Customer]:
         if getattr(self, "swagger_fake_view", False):
             return Customer.objects.none()
-        qs = scope.scope_queryset(Customer.objects.all(), self.request.user, Cap.CUSTOMER_READ, "self")
+        qs = scope.scope_queryset(
+            Customer.objects.exclude(status=Customer.Status.DELETED), self.request.user, Cap.CUSTOMER_READ, "self"
+        )
         if not self.request.user.is_super_admin:
             qs = qs.filter(status__in=Customer.MEMBER_VISIBLE_STATUSES)
         search = self.request.query_params.get("search", "").strip()[:100]
@@ -117,6 +126,24 @@ class CustomerViewSet(viewsets.ModelViewSet):
             metadata={"changed": changed, "status": customer.status},
         )
 
+    @extend_schema(
+        request=inline_serializer("CustomerDeleteRequest", {"confirm_code": serializers.CharField()}),
+        responses={202: CustomerDeletionSerializer},
+    )
+    @action(detail=True, methods=["post"], url_path="delete")
+    def delete_customer(self, request: Request, pk: str | None = None) -> Response:
+        """USR-04: permanently delete an archived customer's data (super administrators; background job)."""
+        return _delete_customer_view(self, request)
+
+    @extend_schema(responses={200: CustomerDeletionSerializer})
+    @action(detail=True, methods=["get"], url_path="deletion")
+    def deletion(self, request: Request, pk: str | None = None) -> Response:
+        """Progress of the latest delete job; still readable after the customer is gone (super administrators)."""
+        job = CustomerDeletion.objects.filter(customer_id=scope._parse_uuid(pk)).first()
+        if job is None:
+            raise NotFound()
+        return Response(CustomerDeletionSerializer(job).data)
+
     def destroy(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """Customers are archived, never hard-deleted (audit, report and history integrity)."""
         customer = self.get_object()
@@ -132,6 +159,33 @@ class CustomerViewSet(viewsets.ModelViewSet):
             request=request,
         )
         return Response(CustomerSerializer(customer, context={"request": request}).data)
+
+
+def _delete_customer_view(view: CustomerViewSet, request: Request) -> Response:
+    from .tasks import delete_customer
+
+    customer = view.get_object()
+    if customer.status != Customer.Status.ARCHIVED:
+        raise ValidationError({"detail": "Archive the customer before deleting it."})
+    if str(request.data.get("confirm_code", "")) != customer.code:
+        raise ValidationError({"confirm_code": "Type the customer code exactly to confirm."})
+    try:
+        with transaction.atomic():
+            deletion = CustomerDeletion.objects.create(customer=customer, requested_by=request.user)
+    except IntegrityError as exc:
+        raise ValidationError({"detail": "A deletion of this customer is already running."}) from exc
+    record_event(
+        action="customer.delete_requested",
+        outcome="success",
+        actor=request.user,
+        customer=customer,
+        target_type="customer",
+        target_id=str(customer.id),
+        request=request,
+        metadata={"code": customer.code},
+    )
+    transaction.on_commit(lambda: delete_customer.delay(str(deletion.id)), robust=True)
+    return Response(CustomerDeletionSerializer(deletion).data, status=status.HTTP_202_ACCEPTED)
 
 
 class MembershipViewSet(

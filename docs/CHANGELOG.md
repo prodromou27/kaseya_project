@@ -1,5 +1,10 @@
 # Changelog
 
+## USR-04 - 2026-12-04 - Permanent customer delete
+
+- Super administrators can permanently delete an archived customer after typing its code. A background job removes all of the customer's data and stored report files; progress is available while it runs.
+- The audit trail is kept, linked to a hidden record of the deleted customer (code, name, who and when). The deleted customer is never shown again.
+
 ## USR-03 - 2026-12-04 - Users & permissions API and user delete
 
 - New `/api/v1/permission-sets/` (super administrators): create, edit and delete sets; built-in sets and sets in use cannot be deleted. All changes audited.
