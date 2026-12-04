@@ -77,10 +77,10 @@ export function AttentionPanels({ customer }: { customer: Customer }) {
         <Metric pending={servers.isPending} customer={customer} label="Need patching or an upgrade" value={st?.needs_attention ?? null} attention={(st?.needs_attention ?? 0) > 0} to="/servers?attention=true" />
         <Metric pending={servers.isPending} customer={customer} label="Without an owner" value={st?.unassigned ?? null} attention={(st?.unassigned ?? 0) > 0} to="/servers?owner=none" />
       </Panel>
-      <Panel title="Network" action={open("/groups?view=subnets")}>
-        <Metric pending={subnets.isPending} customer={customer} label="Subnets observed" value={sn?.subnets ?? null} to="/groups?view=subnets" />
-        <Metric pending={subnets.isPending} customer={customer} label="Not in an approved subnet" value={sn?.by_status.unassigned ?? null} attention={(sn?.by_status.unassigned ?? 0) > 0} to="/groups?view=subnets" />
-        <Metric pending={subnets.isPending} customer={customer} label="Devices outside approved scope" value={sn?.devices_outside_expected ?? null} attention={(sn?.devices_outside_expected ?? 0) > 0} to="/groups?view=subnets" />
+      <Panel title="Network" action={open("/networks")}>
+        <Metric pending={subnets.isPending} customer={customer} label="Subnets observed" value={sn?.subnets ?? null} to="/networks" />
+        <Metric pending={subnets.isPending} customer={customer} label="Not in an approved subnet" value={sn?.by_status.unassigned ?? null} attention={(sn?.by_status.unassigned ?? 0) > 0} to="/networks?tab=unexpected" />
+        <Metric pending={subnets.isPending} customer={customer} label="Devices outside approved scope" value={sn?.devices_outside_expected ?? null} attention={(sn?.devices_outside_expected ?? 0) > 0} to="/networks" />
       </Panel>
     </div>
   );

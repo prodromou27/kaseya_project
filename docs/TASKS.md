@@ -289,3 +289,4 @@ Plan: [superpowers/plans/2026-12-04-redesign-stage6-areas.md](superpowers/plans/
 - [x] **DEV-03** Device page Summary (status, site/group links, ring, policy, disk, network, last seen; Not reported), Patching tab with patch errors, Changes tab + Changes device search; Open in VSA X not available.
 - [x] **SIT-01** Hierarchy health counts (offline, low disk, patch known/compliant/failed, wrong placement), same definitions as the device filters.
 - [x] **SIT-02** Sites & groups: hierarchy first with linked health columns; group page patch status by ring and onboarding badge; Subnets tab moved to Networks.
+- [x] **NET-01** Networks area: Subnets, Unexpected subnets, Expected subnets review (gated by networks permission); old subnets URL redirects.

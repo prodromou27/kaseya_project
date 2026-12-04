@@ -81,7 +81,7 @@ describe("main menu", () => {
   it("breadcrumbFor places pages under their section and item", () => {
     expect(breadcrumbFor("/patch-policies")).toMatchObject({ section: "Main", item: "Patching", page: "Patch policies" });
     expect(breadcrumbFor("/")).toMatchObject({ section: "Main", item: "Dashboards", page: "Operations" });
-    expect(breadcrumbFor("/groups", "?view=subnets")).toMatchObject({ section: "Operations", item: "Networks" });
+    expect(breadcrumbFor("/networks")).toMatchObject({ section: "Operations", item: "Networks" });
     expect(breadcrumbFor("/groups")).toMatchObject({ section: "Main", item: "Sites & groups" });
     expect(breadcrumbFor("/admin", "?tab=data-coverage")).toMatchObject({ section: "Administration", item: "Data & sync" });
     expect(breadcrumbFor("/admin", "?tab=branding")).toMatchObject({ section: "Administration", item: "Settings" });

@@ -772,3 +772,11 @@ disk, offline (choose the days), no agent and wrong placement (devices whose cus
 rule; compliance opens the devices with missing updates. **Group list** is the searchable list of groups. A group's
 page shows its **Patch status**, with a breakdown by ring when a ring field is set, marks onboarding groups, and keeps
 its network evidence. Subnets per site and group are under **Networks**.
+
+## Networks (stage 6)
+
+**Networks** (Operations menu) has three tabs. **Subnets** lists the subnets derived from the addresses and masks the
+devices report, with the groups and sites using each one. **Unexpected subnets** shows only the subnets that are not in
+any approved subnet. **Expected subnets** lists every expected subnet with its state; users with the networks
+permission approve, reject or retire them there (proposals are also made from a group's page or the Subnets tab).
+Subnets are derived from what devices report; they are not discovered topology or VLAN data.

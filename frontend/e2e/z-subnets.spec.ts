@@ -12,8 +12,8 @@ async function login(page: Page, email: string) {
 
 test("observed subnets list group spread and an admin proposes the dominant group as the approved subnet", async ({ page }) => {
   await login(page, "demo.admin.a@demo.invalid");
-  await openNav(page, "Groups & network");
-  await page.getByRole("tab", { name: "Subnets", exact: true }).click();
+  await openNav(page, "Networks");
+  await expect(page.getByRole("tab", { name: "Subnets", exact: true })).toHaveAttribute("aria-selected", "true");
   const table = page.getByRole("table", { name: "Observed subnets" });
   await expect(table).toContainText("Spans 2 groups");
   const candidate = table.getByRole("row").filter({ has: page.getByRole("button", { name: /^Propose for / }) }).first();

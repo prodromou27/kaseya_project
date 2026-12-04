@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
 import { EmptyState, QueryBoundary } from "../../components/States";
@@ -65,5 +65,7 @@ function Workspace({ customer }: { customer: Customer }) {
 
 export function GroupsPage() {
   const { selected } = useCustomers();
+  const { filters: { view } } = useUrlFilters({ view: "hierarchy" });
+  if (view === "subnets") return <Navigate to="/networks?tab=subnets" replace />;
   return <><PageHeader title="Sites & groups" subtitle="Organisations, sites and agent groups with their device health. Each number opens the devices behind it." />{!selected ? <SelectCustomer /> : <><DataSources customer={selected} compact /><Workspace key={selected.id} customer={selected} /></>}</>;
 }

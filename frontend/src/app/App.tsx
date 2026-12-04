@@ -20,6 +20,7 @@ const AssetsPage = lazy(() => import("../features/inventory/AssetsPage").then((m
 const GroupNetworkPage = lazy(() => import("../features/groups/GroupNetworkPage").then((module) => ({ default: module.GroupNetworkPage })));
 const GroupMovesPage = lazy(() => import("../features/groups/GroupMovesPage").then((module) => ({ default: module.GroupMovesPage })));
 const GroupsPage = lazy(() => import("../features/groups/GroupsPage").then((module) => ({ default: module.GroupsPage })));
+const NetworksPage = lazy(() => import("../features/networks/NetworksPage").then((module) => ({ default: module.NetworksPage })));
 const OnboardingPage = lazy(() => import("../features/onboarding/OnboardingPage").then((module) => ({ default: module.OnboardingPage })));
 const OnboardingRunPage = lazy(() => import("../features/onboarding/OnboardingRunPage").then((module) => ({ default: module.OnboardingRunPage })));
 const PatchPoliciesPage = lazy(() => import("../features/policies/PatchPoliciesPage").then((module) => ({ default: module.PatchPoliciesPage })));
@@ -81,6 +82,7 @@ export function AppRoutes() {
         <Route path="devices/issues" element={<DeviceIssuesPage />} />
         <Route path="software" element={<SoftwarePage />} />
         <Route path="groups" element={<GroupsPage />} />
+        <Route path="networks" element={<NetworksPage />} />
         <Route path="group-moves" element={<GroupMovesPage />} />
         <Route path="groups/:groupId" element={<GroupNetworkPage />} />
         <Route path="onboarding" element={<OnboardingPage />} />

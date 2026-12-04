@@ -68,7 +68,7 @@ export const NAV_GROUPS: NavSection[] = [
       { to: "/notifications", label: "Notifications", icon: I.bell }, { to: "/changes", label: "Inventory changes", icon: I.changes },
       { to: "/cleanup", label: "Cleanup", icon: I.cleanup },
     ] },
-    { to: "/groups", label: "Sites & groups", icon: I.building, match: (p, q) => p.startsWith("/groups") && q.get("view") !== "subnets" },
+    { to: "/groups", label: "Sites & groups", icon: I.building, match: (p) => p.startsWith("/groups") },
     { to: "/reports", label: "Reports", icon: I.reports },
   ] },
   { label: "Operations", items: [
@@ -76,7 +76,7 @@ export const NAV_GROUPS: NavSection[] = [
       { to: "/group-moves", label: "Group moves", icon: I.move }, { to: "/onboarding", label: "Onboarding check", icon: I.onboarding },
     ] },
     { to: "/custom-fields", label: "Rings", icon: I.fields },
-    { to: "/groups?view=subnets", label: "Networks", icon: I.network, match: (p, q) => p === "/groups" && q.get("view") === "subnets" },
+    { to: "/networks", label: "Networks", icon: I.network },
     { to: "/automation", label: "Automation", icon: I.automation },
   ] },
   { label: "Administration", items: [

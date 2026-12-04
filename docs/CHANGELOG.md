@@ -1,5 +1,10 @@
 # Changelog
 
+## NET-01 - 2026-12-04 - Networks area
+
+- New **Networks** page (`/networks`, menu Operations → Networks) with three tabs: **Subnets** (observed subnets per site and group), **Unexpected subnets** (only subnets not in any approved subnet) and **Expected subnets** (every expected subnet of the customer with Approve, Reject and Retire for users with the networks permission).
+- Old links to `/groups?view=subnets` open Networks; the customer page's network figures link there too.
+
 ## SIT-02 - 2026-12-04 - Sites & groups area
 
 - **Groups & network** is now **Sites & groups** and opens on the hierarchy. Its columns are compliance, failed, low disk, offline, no agent and wrong placement; each number opens the devices behind it (compliance opens the devices with missing updates). No update data shows *Not reported*; wrong placement shows *Not set up* until a placement rule is saved. The *Subnets* tab moves to Networks.

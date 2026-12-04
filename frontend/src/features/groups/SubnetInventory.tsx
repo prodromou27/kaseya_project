@@ -55,7 +55,8 @@ function SubnetDevices({ customer, subnet, onClose }: { customer: Customer; subn
 }
 
 /** Every subnet observed on the customer's devices, how it spreads across groups, and its approved-subnet match. */
-export function SubnetInventory({ customer }: { customer: Customer }) {
+/** ``lockStatus`` fixes the approved-subnet status (NET-01 "Unexpected subnets": not in any approved subnet). */
+export function SubnetInventory({ customer, lockStatus }: { customer: Customer; lockStatus?: Status }) {
   const qc = useQueryClient();
   const canPropose = customer.my_capabilities.includes(CAP.networksManage);
   const oneStep = useOneStep();
@@ -66,7 +67,8 @@ export function SubnetInventory({ customer }: { customer: Customer }) {
     }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["subnets", customer.id] }),
   });
-  const [status, setStatus] = useState<Status | "">("");
+  const [chosen, setStatus] = useState<Status | "">("");
+  const status = lockStatus ?? chosen;
   const [mixed, setMixed] = useState(false);
   const [outside, setOutside] = useState(false);
   const [search, setSearch] = useState("");
@@ -120,11 +122,11 @@ export function SubnetInventory({ customer }: { customer: Customer }) {
           </div>
           <div className="flex flex-wrap items-end gap-4">
             <label className="list-label">Search<input type="search" className="input w-64" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Subnet, group or gateway" /></label>
-            <label className="list-label">Approved subnet
+            {lockStatus ? null : <label className="list-label">Approved subnet
               <select className="input" value={status} onChange={(e) => setStatus(e.target.value as Status | "")}>
                 <option value="">All</option><option value="unassigned">Not in any approved subnet</option><option value="contained">Inside an approved range</option><option value="assigned">Approved subnet</option>
               </select>
-            </label>
+            </label>}
             <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={mixed} onChange={(e) => setMixed(e.target.checked)} />Spans several groups</label>
             <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={outside} onChange={(e) => setOutside(e.target.checked)} />Has devices outside approved scope</label>
           </div>

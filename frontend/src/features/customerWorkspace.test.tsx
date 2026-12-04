@@ -30,7 +30,7 @@ describe("customer workspace", () => {
     expect(compliance).toHaveTextContent("80%");
     const patching = screen.getByRole("region", { name: "Patching" });
     expect(await within(patching).findByRole("link", { name: "10" })).toBeInTheDocument(); // 9 no rule + 1 no policy
-    expect(await within(screen.getByRole("region", { name: "Network" })).findByRole("link", { name: "3" })).toHaveAttribute("href", "/groups?view=subnets");
+    expect(await within(screen.getByRole("region", { name: "Network" })).findByRole("link", { name: "3" })).toHaveAttribute("href", "/networks");
     expect(screen.getByRole("button", { name: "Monthly scorecard (PDF)" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Device health" })).not.toBeInTheDocument(); // the figures above cover it
   });
