@@ -43,6 +43,7 @@ const I = {
 };
 
 const ADMIN_DATA_TABS = new Set(["integrations", "mappings", "sync-schedules", "data-coverage", "quarantine", "scripts", "status", "retention", "audit"]);
+const PEOPLE_TABS = new Set(["users", "permission-sets"]);
 const adminTab = (params: URLSearchParams) => params.get("tab") ?? "integrations";
 
 /**
@@ -81,11 +82,11 @@ export const NAV_GROUPS: NavSection[] = [
   { label: "Administration", items: [
     { to: "/customers", label: "Customers", icon: I.customers },
     { to: "/admin?tab=users", label: "Users & permissions", icon: I.customers, adminOnly: true,
-      match: (p, q) => p === "/admin" && adminTab(q) === "users" },
+      match: (p, q) => p === "/admin" && PEOPLE_TABS.has(adminTab(q)) },
     { to: "/admin?tab=integrations", label: "Data & sync", icon: I.updates, adminOnly: true,
       match: (p, q) => p === "/admin" && ADMIN_DATA_TABS.has(adminTab(q)) },
     { to: "/admin?tab=email", label: "Settings", icon: I.settings, adminOnly: true,
-      match: (p, q) => (p === "/admin" && adminTab(q) !== "users" && !ADMIN_DATA_TABS.has(adminTab(q))) || p === "/setup" },
+      match: (p, q) => (p === "/admin" && !PEOPLE_TABS.has(adminTab(q)) && !ADMIN_DATA_TABS.has(adminTab(q))) || p === "/setup" },
   ] },
 ];
 

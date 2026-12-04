@@ -716,3 +716,23 @@ third-party patch failures, outdated third-party software, its patch policy and 
 
 The report starts with the scope, a summary by status and totals per site and per group (with a compliance %). The
 Excel file also lists every pending update, installed update and patch failure; the PDF lists the failures.
+
+## Users & permissions (USR-05, super administrators)
+
+**Users & permissions** in the side menu opens **Settings → People & access**.
+
+- **Users** lists everyone with their permission set (or *Per-customer roles* when they have none), the customers
+  they belong to and whether they are active. **Edit** chooses a permission set and lets you change single
+  features for that user; a row that differs from the set says *changed from set*. Choosing *Per-customer roles*
+  puts the user back on the role of each customer membership. **Disable**/**Enable** blocks or restores sign-in.
+- **Delete** asks you to type the user's email. An account nothing refers to is removed. An account that appears
+  in the audit trail or other records is anonymised instead (name and email replaced, sign-in and customer access
+  removed) and disappears from the list. You cannot delete yourself or the last super administrator.
+- **Permission sets** lists the saved sets and how many users have each. Each set gives View, Act or Approve per
+  feature: Patching, Devices, Sites & groups, Networks, Reports, Group moves, Rings, Data & sync and Customer
+  settings. Everyone can view every area of their customers; each row lists what Act and Approve add. Built-in sets
+  (Read only, Technician, Senior technician, Customer administrator) can be edited but not deleted; a set that users
+  still have cannot be deleted.
+
+A set applies to every customer the user is a member of. Which customers a user can see is still set in each
+customer's **Members** tab.

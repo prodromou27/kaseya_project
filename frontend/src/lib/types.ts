@@ -152,6 +152,54 @@ export type PortalUser = {
   global_role: string | null;
   oidc_linked: boolean;
   last_login: string | null;
+  /** USR-03: null = per-customer roles (legacy). */
+  permission_set: string | null;
+  permission_overrides: Partial<Record<FeatureKey, FeatureLevel>>;
+  /** Levels for every feature; null when the user has no permission set. */
+  effective_levels: Record<FeatureKey, FeatureLevel> | null;
+  customers: { id: string; code: string; name: string; role: string }[];
+};
+
+export type FeatureLevel = "view" | "act" | "approve";
+export type FeatureKey = "patching" | "devices" | "sites" | "networks" | "reports" | "group_moves" | "rings" | "data_sync" | "settings";
+
+/** USR-02 feature map (mirrors backend apps/accounts/features.py). View is the floor: everyone sees the area. */
+export const FEATURES: { key: FeatureKey; label: string; act: string; approve: string }[] = [
+  { key: "patching", label: "Patching", act: "Edit compliance baselines and expected patch policies", approve: "—" },
+  { key: "devices", label: "Devices", act: "Edit health thresholds, custom fields, servers and software exceptions", approve: "—" },
+  { key: "sites", label: "Sites & groups", act: "Change group settings such as the onboarding group", approve: "—" },
+  { key: "networks", label: "Networks", act: "Propose and review expected subnets", approve: "—" },
+  { key: "reports", label: "Reports", act: "Create and export reports", approve: "Read the customer audit log" },
+  { key: "group_moves", label: "Group moves", act: "Propose group moves", approve: "Approve group moves" },
+  { key: "rings", label: "Rings", act: "Assign rings to devices", approve: "Bulk assign and approve ring changes" },
+  { key: "data_sync", label: "Data & sync", act: "Run Sync now", approve: "Propose source mappings" },
+  { key: "settings", label: "Customer settings", act: "—", approve: "Manage the customer's members" },
+];
+export const LEVELS: { key: FeatureLevel; label: string }[] = [
+  { key: "view", label: "View" },
+  { key: "act", label: "Act" },
+  { key: "approve", label: "Approve" },
+];
+
+export type PermissionSet = {
+  id: string;
+  name: string;
+  description: string;
+  levels: Partial<Record<FeatureKey, FeatureLevel>>;
+  builtin: boolean;
+  users: number;
+  updated_at: string;
+};
+
+export type CustomerDeletion = {
+  id: string;
+  state: "queued" | "running" | "done" | "failed";
+  step: string;
+  done_models: number;
+  total_models: number;
+  error: string;
+  created_at: string;
+  finished_at: string | null;
 };
 
 /** Provider catalog from GET /integrations/providers/ (what an admin must enter; secret fields are stored encrypted). */

@@ -1,5 +1,10 @@
 # Changelog
 
+## USR-05 - 2026-12-04 - Users & permissions screens
+
+- **Settings → People & access → Users** shows each user's permission set, customers and status, and lets super administrators change the set, adjust single features (marked *changed from set*), disable, enable and delete users (type the email to confirm; the result says whether the account was removed or anonymised).
+- New **Permission sets** tab: list, create, edit (feature matrix with what each level allows) and delete sets.
+
 ## USR-04 - 2026-12-04 - Permanent customer delete
 
 - Super administrators can permanently delete an archived customer after typing its code. A background job removes all of the customer's data and stored report files; progress is available while it runs.

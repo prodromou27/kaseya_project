@@ -10,7 +10,7 @@ import { Badge, Field, Notice, PageHeader, statusTone } from "../../components/u
 import { api, describeError } from "../../lib/api";
 import { useMe } from "../../lib/auth";
 import { formatUtc } from "../../lib/format";
-import { PROVIDER_LABEL, type ConnectionTestResult, type Integration, type Paginated, type PortalUser, type Provider, type SourceMapping } from "../../lib/types";
+import { PROVIDER_LABEL, type ConnectionTestResult, type Integration, type Paginated, type Provider, type SourceMapping } from "../../lib/types";
 import { AuditTable } from "../customers/AuditTable";
 import { BrandingPanel } from "./BrandingPanel";
 import { CatalogPanel } from "./CatalogPanel";
@@ -27,52 +27,9 @@ import { ScriptCollectorsPanel } from "./ScriptCollectorsPanel";
 import { PatchCausesPanel } from "./PatchCausesPanel";
 import { PortalSettingsPanel } from "./PortalSettingsPanel";
 import { SmtpPanel } from "./SmtpPanel";
+import { PermissionSetsPanel } from "./PermissionSetsPanel";
+import { UsersPanel } from "./UsersPanel";
 import { mappingColumns } from "../customers/MappingsPanel";
-
-function UsersPanel() {
-  const me = useMe();
-  const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: ["users"], queryFn: ({ signal }) => api.get<Paginated<PortalUser>>("/users/", { page_size: 200 }, signal) });
-  const update = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: Partial<PortalUser> }) => api.patch<PortalUser>(`/users/${id}/`, body),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["users"] }),
-  });
-  const columns: ColumnDef<PortalUser, unknown>[] = [
-    { header: "Email", accessorKey: "email" },
-    { header: "Name", accessorKey: "display_name", cell: ({ getValue }) => String(getValue() || "—") },
-    { header: "Sign-in", cell: ({ row }) => (row.original.auth_source === "oidc" ? "SSO" : "Local") },
-    { header: "Global role", accessorKey: "global_role", cell: ({ getValue }) => (getValue() ? <Badge tone="warn">{String(getValue())}</Badge> : "—") },
-    { header: "Status", cell: ({ row }) => <Badge tone={row.original.is_active ? "good" : "neutral"}>{row.original.is_active ? "active" : "disabled"}</Badge> },
-    { header: "Last login", accessorKey: "last_login", cell: ({ getValue }) => formatUtc(getValue() as string | null) },
-    {
-      header: "Actions",
-      cell: ({ row }) =>
-        row.original.id === me.id ? (
-          <span className="text-xs text-slate-500">You</span>
-        ) : (
-          <button
-            type="button"
-            className={row.original.is_active ? "btn-danger" : "btn-secondary"}
-            onClick={() => update.mutate({ id: row.original.id, body: { is_active: !row.original.is_active } })}
-          >
-            {row.original.is_active ? "Disable" : "Enable"}
-          </button>
-        ),
-    },
-  ];
-  return (
-    <div className="space-y-3">
-      <Notice tone="info">
-        Users are normally provisioned through Entra ID SSO with no grants; grant customer access from each customer's
-        Members tab. Users are disabled, never deleted, to preserve audit history.
-      </Notice>
-      {update.isError ? <p role="alert" className="text-sm text-red-700">{describeError(update.error)}</p> : null}
-      <QueryBoundary query={query}>
-        {(data) => <DataTable caption="Portal users" columns={columns} rows={data.results} total={data.count} getRowId={(u) => u.id} />}
-      </QueryBoundary>
-    </div>
-  );
-}
 
 function IntegrationsPanel() {
   const queryClient = useQueryClient();
@@ -419,8 +376,9 @@ export function AdminPage() {
       { id: "lifecycle", label: "Lifecycle catalog", content: <LifecycleCatalogPanel /> },
       { id: "patch-causes", label: "Patch error causes", content: <PatchCausesPanel /> },
     ] },
-    { id: "people", label: "People & access", hint: "Portal users and their roles.", tabs: [
+    { id: "people", label: "People & access", hint: "Portal users, what they can do, and saved permission sets.", tabs: [
       { id: "users", label: "Users", content: <UsersPanel /> },
+      { id: "permission-sets", label: "Permission sets", content: <PermissionSetsPanel /> },
     ] },
     { id: "monitoring", label: "Monitoring & data", hint: "System health, data retention and the audit trail.", tabs: [
       { id: "status", label: "System status", content: <SystemStatusPanel /> },
