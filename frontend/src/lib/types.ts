@@ -1185,3 +1185,13 @@ export type PatchErrorGroups = {
   days: number; window_days: number; groups: PatchErrorGroup[];
   coverage: { devices: number; notifications_collected: number };
 };
+
+/** DSH-01/02: a customer's custom dashboard. */
+export type DashboardWidgetType = "kpi" | "alerts" | "report" | "update_status" | "top_errors" | "sites";
+export type DashboardWidgetSize = "s" | "m" | "l";
+export type DashboardWidget = { id: string; type: DashboardWidgetType; size: DashboardWidgetSize; title: string; config: Record<string, string> };
+export type DashboardFilters = { device_filters?: { site?: string; group?: string; os?: string }; days?: number };
+export type CustomDashboard = {
+  id: string; name: string; visibility: "private" | "shared"; pinned: boolean; widgets: DashboardWidget[]; filters: DashboardFilters;
+  is_mine: boolean; can_edit: boolean; owner_name: string; created_at: string; updated_at: string;
+};

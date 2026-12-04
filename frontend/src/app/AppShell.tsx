@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 
 import { LoadingState } from "../components/States";
 import { useMe } from "../lib/auth";
@@ -35,12 +35,12 @@ function NavEntry({ item, railed, onNavigate, open, onToggle }: {
   return (
     <li>
       <div className="flex items-center">
-        <NavLink to={item.to} end onClick={onNavigate} title={railed ? item.label : undefined}
-          aria-current={active ? "page" : false} className={() => `${linkClass(active, railed)} min-w-0 flex-1`}>
+        <Link to={item.to} onClick={onNavigate} title={railed ? item.label : undefined}
+          aria-current={active ? "page" : undefined} className={`${linkClass(active, railed)} min-w-0 flex-1`}>
           <span className={active || currentKid ? "text-sky-300" : "text-slate-400"}>{item.icon}</span>
           <span className={railed ? "md:hidden" : ""}>{item.label}</span>
           {railed ? <span className="rail-tip hidden md:block">{item.label}</span> : null}
-        </NavLink>
+        </Link>
         {kids.length && !currentKid ? (
           <button type="button" onClick={onToggle} aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} ${item.label} pages`}
             className={`ml-0.5 rounded p-1 text-slate-400 hover:bg-white/5 hover:text-white ${railed ? "md:absolute md:right-0 md:opacity-0 md:focus:opacity-100" : ""}`}>
@@ -54,9 +54,9 @@ function NavEntry({ item, railed, onNavigate, open, onToggle }: {
             const here = kid === currentKid;
             return (
               <li key={`${kid.to}:${kid.label}`}>
-                <NavLink to={kid.to} end onClick={onNavigate} aria-current={here ? "page" : false} className={() => linkClass(here, false, true)}>
+                <Link to={kid.to} onClick={onNavigate} aria-current={here ? "page" : undefined} className={linkClass(here, false, true)}>
                   {kid.label}
-                </NavLink>
+                </Link>
               </li>
             );
           })}

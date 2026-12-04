@@ -8,25 +8,50 @@ import type { Customer, OperationsSummary } from "../../lib/types";
 import { AlertsWidget } from "./AlertsWidget";
 import { UpdateStatusWidget } from "./UpdateStatusWidget";
 
-function KeyFigures({ data }: { data: OperationsSummary }) {
+export type KpiMetric = "devices" | "patch_compliance" | "failed_patches" | "onboarded_30d";
+export const KPI_LABELS: Record<KpiMetric, string> = {
+  devices: "Devices", patch_compliance: "Patch compliance", failed_patches: "Failed patches", onboarded_30d: "New in 30 days",
+};
+
+/** One key figure of the Operations summary (also a custom dashboard widget). */
+export function KpiFigure({ metric, data }: { metric: KpiMetric; data: OperationsSummary }) {
   const k = data.kpis;
-  const pct = k.patch_compliance_pct;
-  const below = pct !== null && pct < k.patch_target_pct;
+  if (metric === "devices") {
+    return <KpiTile label="Devices" value={k.devices} hint={`${k.online} online · ${k.offline} offline`} to="/assets"
+      status={k.offline ? "warn" : "ok"} statusLabel={k.offline ? "Some offline" : "All online"} />;
+  }
+  if (metric === "patch_compliance") {
+    const pct = k.patch_compliance_pct;
+    const below = pct !== null && pct < k.patch_target_pct;
+    return <KpiTile label="Patch compliance" value={pct === null ? "—" : `${pct}%`} hint={`target ${k.patch_target_pct}%`}
+      to="/windows-updates?state=available"
+      status={pct === null ? "unknown" : below ? "warn" : "ok"} statusLabel={pct === null ? "No update data" : below ? "Below target" : "On target"} />;
+  }
+  if (metric === "failed_patches") {
+    return <KpiTile label="Failed patches" value={k.failed_patch_devices} hint="devices, last 7 days" to="/patching/errors?days=7"
+      status={k.failed_patch_devices ? "fail" : "ok"} statusLabel={k.failed_patch_devices ? "Failures" : "No failures"} />;
+  }
+  return <KpiTile label="New in 30 days" value={k.new_devices_30d} hint="devices first seen" to="/assets" />;
+}
+
+function KeyFigures({ data }: { data: OperationsSummary }) {
   return (
     <section aria-label="Key figures" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <KpiTile label="Devices" value={k.devices} hint={`${k.online} online · ${k.offline} offline`} to="/assets"
-        status={k.offline ? "warn" : "ok"} statusLabel={k.offline ? "Some offline" : "All online"} />
-      <KpiTile label="Patch compliance" value={pct === null ? "—" : `${pct}%`} hint={`target ${k.patch_target_pct}%`}
-        to="/windows-updates?state=available"
-        status={pct === null ? "unknown" : below ? "warn" : "ok"} statusLabel={pct === null ? "No update data" : below ? "Below target" : "On target"} />
-      <KpiTile label="Failed patches" value={k.failed_patch_devices} hint="devices, last 7 days" to="/patching/errors?days=7"
-        status={k.failed_patch_devices ? "fail" : "ok"} statusLabel={k.failed_patch_devices ? "Failures" : "No failures"} />
-      <KpiTile label="New in 30 days" value={k.new_devices_30d} hint="devices first seen" to="/assets" />
+      {(Object.keys(KPI_LABELS) as KpiMetric[]).map((m) => <KpiFigure key={m} metric={m} data={data} />)}
     </section>
   );
 }
 
-function SitesWidget({ data }: { data: OperationsSummary }) {
+/** The Operations summary of one customer, shared by the Operations dashboard and custom dashboard widgets. */
+export function useOperationsSummary(customer: Customer) {
+  return useQuery({
+    queryKey: ["operations-summary", customer.id],
+    queryFn: ({ signal }) => api.get<OperationsSummary>(`/customers/${customer.id}/operations-summary/`, undefined, signal),
+    staleTime: 60_000,
+  });
+}
+
+export function SitesWidget({ data }: { data: OperationsSummary }) {
   return (
     <Widget title="Sites needing attention" detailsTo="/groups">
       {data.sites.length ? (
@@ -62,7 +87,7 @@ function SitesWidget({ data }: { data: OperationsSummary }) {
   );
 }
 
-function TopErrorsWidget({ data }: { data: OperationsSummary }) {
+export function TopErrorsWidget({ data }: { data: OperationsSummary }) {
   return (
     <Widget title="Top patch errors" detailsTo="/patching/errors?days=7">
       {data.top_errors.length ? (
@@ -83,11 +108,7 @@ function TopErrorsWidget({ data }: { data: OperationsSummary }) {
 
 /** OPS-03: the default Operations dashboard for one customer (spec §8.1). Every number links to its devices. */
 export function OperationsDashboard({ customer }: { customer: Customer }) {
-  const query = useQuery({
-    queryKey: ["operations-summary", customer.id],
-    queryFn: ({ signal }) => api.get<OperationsSummary>(`/customers/${customer.id}/operations-summary/`, undefined, signal),
-    staleTime: 60_000,
-  });
+  const query = useOperationsSummary(customer);
   if (query.isPending) return <LoadingState label="Loading the dashboard…" />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const data = query.data;

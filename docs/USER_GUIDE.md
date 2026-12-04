@@ -88,6 +88,25 @@ With a customer selected, the dashboard (OPS-03) reads top to bottom:
 
 Administrators change the patch compliance target and the onboarding days under Settings → Portal → *Dashboard & alerts*.
 
+### Custom dashboards (DSH-02)
+
+**Dashboards → Custom dashboards** lists the customer's dashboards in three groups: **Pinned** (pinned for everyone),
+**My dashboards** and **Shared with the team**. The Operations dashboard above stays on the home page.
+
+- **New dashboard** (needs the *Dashboards* permission at *Act*): give it a name and start with the Operations widgets
+  or an empty dashboard. A new dashboard is private.
+- **Edit dashboard** (owner only): rename it, choose **Who can see it** (*Only me* or *Everyone on the team*),
+  **Add a widget** from the catalogue (the four key figures, Alerts, Update status, Top patch errors, Sites needing
+  attention, or one of your saved custom reports), set each widget's size (a third, half or full width), move it up or
+  down, or remove it, then **Save dashboard**. **Delete dashboard** is in the same bar.
+- A **Saved report** widget shows the report's chart (with *Show as table*) or its first 10 rows. A shared dashboard
+  can only show shared reports; share the report under Reports → Saved reports first.
+- **Dashboard filters** (site, group, time range) apply to report widgets only; the key figures, alerts and other
+  Operations widgets always show the whole customer. When a report has no devices or no dates, the widget says that
+  the filter was not applied. Filter changes are saved with the dashboard when you save it in edit mode.
+- **Pin for everyone** / **Unpin** (needs *Dashboards* at *Approve*) puts a shared dashboard at the top of everyone's
+  list. Making a pinned dashboard private unpins it.
+
 The customer's **Summary** tab (Administration → Customers) keeps the six health figures and the Patching, Compliance, Servers and Network panels, plus **Details from VSA**.
 
 The dashboard summarizes device inventory, installed software, version-compliance classifications, OS update availability and integration health. Each card links to a filtered list. Every metric must display the **data-as-of** timestamp and warn if the source is stale or incomplete. **Unknown** means no justified classification, not automatically compliant.

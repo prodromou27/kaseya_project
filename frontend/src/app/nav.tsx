@@ -53,7 +53,8 @@ const adminTab = (params: URLSearchParams) => params.get("tab") ?? "integrations
 export const NAV_GROUPS: NavSection[] = [
   { label: "Main", items: [
     { to: "/", label: "Dashboards", icon: I.home, children: [
-      { to: "/", label: "Operations", icon: I.home }, { to: "/all-customers", label: "All customers", icon: I.building },
+      { to: "/", label: "Operations", icon: I.home }, { to: "/dashboards", label: "Custom dashboards", icon: I.home },
+      { to: "/all-customers", label: "All customers", icon: I.building },
     ] },
     { to: "/patching", label: "Patching", icon: I.updates, children: [
       { to: "/patching", label: "Overview", icon: I.updates }, { to: "/patching/errors", label: "Errors", icon: I.bell },

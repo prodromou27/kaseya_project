@@ -1,5 +1,12 @@
 # Changelog
 
+## DSH-02 - 2026-12-04 - Custom dashboards
+
+- **Dashboards → Custom dashboards**: pinned, own and shared dashboards; **New dashboard** starts from the Operations widgets or empty.
+- A dashboard shows its widgets in a grid (a third, half or full width). Its owner edits the name, who can see it, and the widgets (add from the catalogue, resize, move, remove). Saved custom reports can be widgets, with their chart and a table view.
+- Dashboard filters (site, group, time range) narrow report widgets. **Pin for everyone** with the *Dashboards* permission at *Approve*.
+- The menu marks the current page also on sub-pages (for example a dashboard or a site's network page).
+
 ## DSH-01 - 2026-12-04 - Custom dashboards (API) and the Dashboards permission
 
 - New per-customer **dashboards** (`/customers/{id}/dashboards/`): a name, private or shared with the team, up to 24 widgets (KPI, alerts, saved report, update status, top patch errors, sites) and dashboard filters (site, group, OS, time range). Only the owner edits or deletes a dashboard; a shared dashboard can be **pinned** for everyone. All changes are audited.

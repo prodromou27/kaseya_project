@@ -46,6 +46,8 @@ const CleanupPage = lazy(() => import("../features/cleanup/CleanupPage").then((m
 const CompliancePage = lazy(() => import("../features/compliance/CompliancePage").then((module) => ({ default: module.CompliancePage })));
 const LifecyclePage = lazy(() => import("../features/lifecycle/LifecyclePage").then((module) => ({ default: module.LifecyclePage })));
 const ConnectVsaPage = lazy(() => import("../features/setup/ConnectVsaPage").then((module) => ({ default: module.ConnectVsaPage })));
+const DashboardsListPage = lazy(() => import("../features/dashboard/DashboardsListPage").then((module) => ({ default: module.DashboardsListPage })));
+const CustomDashboardPage = lazy(() => import("../features/dashboard/CustomDashboardPage").then((module) => ({ default: module.CustomDashboardPage })));
 const ReportsPage = lazy(() => import("../features/reports/ReportsPage").then((module) => ({ default: module.ReportsPage })));
 
 export function makeQueryClient() {
@@ -75,6 +77,8 @@ export function AppRoutes() {
         }
       >
         <Route index element={<DashboardPage />} />
+        <Route path="dashboards" element={<DashboardsListPage />} />
+        <Route path="dashboards/:dashboardId" element={<CustomDashboardPage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="customers/:customerId" element={<CustomerDetailPage />} />
         <Route path="reports" element={<ReportsPage />} />

@@ -18,7 +18,7 @@ const hidden = (i: Issue) => i.acknowledged || i.snoozed_until !== null;
 const day = (iso: string) => iso.slice(0, 10);
 
 /** OPS-03: computed issues for the selected customer, with per-user acknowledge and snooze (spec §8.1). */
-export function AlertsWidget({ customer }: { customer: Customer }) {
+export function AlertsWidget({ customer, category = "all" }: { customer: Customer; category?: "all" | IssueCategory }) {
   const qc = useQueryClient();
   const key = ["issues", customer.id];
   const query = useQuery({
@@ -26,7 +26,7 @@ export function AlertsWidget({ customer }: { customer: Customer }) {
     queryFn: ({ signal }) => api.get<IssueList>(`/customers/${customer.id}/issues/`, undefined, signal),
     staleTime: 60_000, // computed server-side from the current snapshot; no need to recompute on every focus
   });
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("all");
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(category);
   const [showHidden, setShowHidden] = useState(false);
   const act = useMutation({
     mutationFn: ({ path, body }: { path: string; body: Record<string, unknown> }) => api.post<unknown>(`/customers/${customer.id}/issues/${path}/`, body),

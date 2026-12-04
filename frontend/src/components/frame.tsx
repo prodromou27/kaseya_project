@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, useId } from "react";
 import { Link } from "react-router";
 
 /**
@@ -71,7 +71,7 @@ export function OptionsMenu({ label, items }: { label: string; items: WidgetMenu
 export function Widget({ title, menu, detailsTo, children, className = "" }: {
   title: string; menu?: WidgetMenuItem[]; detailsTo?: string; children: ReactNode; className?: string;
 }) {
-  const id = `widget-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const id = useId(); // unique even when a dashboard shows two widgets with the same title
   return (
     <section aria-labelledby={id} className={`rounded-[var(--radius-card)] border border-slate-200 bg-white p-4 ${className}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
