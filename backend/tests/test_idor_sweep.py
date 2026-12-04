@@ -50,7 +50,9 @@ def test_every_customer_scoped_route_refuses_other_customers(world, env):  # noq
 
 # Personal, owner-controlled resources a read-only member may create by design (P2-03 saved views; editing someone
 # else's is refused by ``_owned``). Adding a route here is a deliberate, reviewed decision.
-VIEWER_PERSONAL_WRITE_ROUTES = ("/saved-views/",)
+# OPS-01 (approved by the product owner, 2026-12-04): acknowledging or snoozing a dashboard alert only hides it for
+# the caller (stored per user and customer); nobody else's view changes.
+VIEWER_PERSONAL_WRITE_ROUTES = ("/saved-views/", "/issues/")
 
 
 def test_viewer_cannot_write_to_own_customer(world, env):  # noqa: F811

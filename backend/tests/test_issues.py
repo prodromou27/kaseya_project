@@ -170,3 +170,12 @@ def test_counts_are_cached_per_current_data(world, synced, monkeypatch):
     issues.compute(world.customer_a, world.engineer_a)
     issues.compute(world.customer_a, world.admin_a)
     assert len(calls) == 1  # the second load reuses the counts of the same data
+
+
+def test_a_viewer_may_hide_an_alert_only_for_themselves(world, synced):
+    """Read-only members may acknowledge (it is personal); nothing changes for anyone else."""
+    r = world.client(world.viewer_a).post(url(world.customer_a, "acknowledge/"), {"key": "low_disk"}, format="json")
+    assert r.status_code == 200
+    assert list(IssueAck.objects.values_list("user_id", flat=True)) == [world.viewer_a.id]
+    other = _by_key(world.client(world.engineer_a).get(url(world.customer_a)).json()["issues"])["low_disk"]
+    assert other["acknowledged"] is False
