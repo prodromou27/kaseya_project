@@ -1,5 +1,9 @@
 # Changelog
 
+## SIT-01 - 2026-12-04 - Hierarchy health counts
+
+- `GET /customers/{id}/hierarchy/` counts per group, site, organisation and *unassigned* now include `offline`, `low_disk`, `patch_known`, `patch_compliant`, `patch_failed` and `wrong_placement` (null until a placement rule is saved). Each uses the device-list filter definition (`offline=true`, `issue=low_disk`, `missing_updates=none`, `patch_failure=any`), so a count always equals the device list it links to. Fixture-based tests only.
+
 ## DEV-03 - 2026-12-04 - Device page summary, patching and changes
 
 - The device page opens on a new **Summary** tab (status, site and group links, ring, patch policy, disk, network, last seen; *Not reported* when missing). Open in VSA X is shown as not available (no documented console address).

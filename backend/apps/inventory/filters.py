@@ -240,7 +240,7 @@ def _server_q() -> Q:
 def _software_and_patching(qs: QuerySet, filters: dict[str, Any]) -> QuerySet:
     """FLT-01. Each condition only answers for devices whose data was collected: a device whose software or OS
     updates were not collected never counts as "not installed", "nothing outdated" or "no updates missing"."""
-    from apps.patching.models import AppliedPolicyObservation, DeviceOsUpdate, PatchObservation, UpdateStatus
+    from apps.patching.models import AppliedPolicyObservation, DeviceOsUpdate
     from apps.software.models import ComplianceResult, SoftwareInstallation
 
     if name := filters.get("software", "").strip():
@@ -267,11 +267,7 @@ def _software_and_patching(qs: QuerySet, filters: dict[str, Any]) -> QuerySet:
         elif wanted == "any":
             qs = qs.filter(Exists(available))
         else:
-            read = PatchObservation.objects.filter(
-                observation=OuterRef("pk"),
-                available_status__in=(UpdateStatus.COLLECTED, UpdateStatus.CARRIED_FORWARD),
-            )
-            qs = qs.filter(Exists(read), ~Exists(available))
+            qs = qs.filter(patch_compliant_q())
     if policy := filters.get("patch_policy", "").strip():
         states = AppliedPolicyObservation.objects.filter(observation=OuterRef("pk"))
         if policy == NO_POLICY:
@@ -281,18 +277,42 @@ def _software_and_patching(qs: QuerySet, filters: dict[str, Any]) -> QuerySet:
         else:
             qs = qs.filter(Exists(states.filter(patch_state="assigned", patch_policy_name__iexact=policy)))
     if wanted := filters.get("patch_failure"):
-        from apps.inventory.models import DeviceDetailFetch, DeviceNotification
-        from apps.patching import failures
-
-        mine = DeviceNotification.objects.filter(fetch__observation=OuterRef("pk"))
-        if wanted == "none":
-            read = DeviceDetailFetch.objects.filter(
-                observation=OuterRef("pk"), kind="notifications", status__in=("collected", "carried_forward")
-            )
-            qs = qs.filter(Exists(read), ~Exists(mine.filter(failures.failure_q())))
-        else:
-            qs = qs.filter(Exists(mine.filter(failures.failure_q("" if wanted == "any" else wanted))))
+        qs = qs.filter(patch_failure_q(wanted))
     return qs
+
+
+def patch_known_q() -> Q:
+    """Devices whose available OS updates were read (collected or carried forward)."""
+    from apps.patching.models import PatchObservation, UpdateStatus
+
+    read = PatchObservation.objects.filter(
+        observation=OuterRef("pk"), available_status__in=(UpdateStatus.COLLECTED, UpdateStatus.CARRIED_FORWARD)
+    )
+    return Q(Exists(read))
+
+
+def patch_compliant_q() -> Q:
+    """``missing_updates=none``: OS updates read and nothing available."""
+    from apps.patching.models import DeviceOsUpdate
+
+    available = DeviceOsUpdate.objects.filter(
+        patch_observation__observation=OuterRef("pk"), state=DeviceOsUpdate.State.AVAILABLE
+    )
+    return patch_known_q() & ~Exists(available)
+
+
+def patch_failure_q(wanted: str) -> Q:
+    """``patch_failure=any|os|third_party|none`` on the device's collected notifications."""
+    from apps.inventory.models import DeviceDetailFetch, DeviceNotification
+    from apps.patching import failures
+
+    mine = DeviceNotification.objects.filter(fetch__observation=OuterRef("pk"))
+    if wanted == "none":
+        read = DeviceDetailFetch.objects.filter(
+            observation=OuterRef("pk"), kind="notifications", status__in=("collected", "carried_forward")
+        )
+        return Exists(read) & ~Exists(mine.filter(failures.failure_q()))
+    return Q(Exists(mine.filter(failures.failure_q("" if wanted == "any" else wanted))))
 
 
 def custom_field_q(name: str, state: str = "missing", value: str = "") -> Any:

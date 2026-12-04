@@ -32,8 +32,15 @@ NETWORK_NOTE = (
 )
 
 
-def _group_counts(customer_id: Any, gen_ids: list[Any], stale_days: int) -> dict[tuple[Any, str], dict[str, int]]:
-    cutoff = timezone.now() - timedelta(days=stale_days)
+def _group_counts(customer_id: Any, gen_ids: list[Any], stale_days: int) -> dict[tuple[Any, str], dict[str, Any]]:
+    """Device counts per (generation, group). SIT-01 health counts use the device-list filter definitions
+    (``issue_q``, ``patch_*_q``), so each count equals the device list its link opens."""
+    from .filters import issue_q, patch_compliant_q, patch_failure_q, patch_known_q
+    from .health import effective_thresholds
+
+    now = timezone.now()
+    cutoff = now - timedelta(days=stale_days)
+    warn = effective_thresholds(customer_id).disk_warning_free_pct
     rows = (
         AssetObservation.objects.filter(customer_id=customer_id, generation_id__in=gen_ids)
         .values("generation_id", "group_external_id")
@@ -44,6 +51,11 @@ def _group_counts(customer_id: Any, gen_ids: list[Any], stale_days: int) -> dict
             agent_not_installed=Count("id", filter=Q(is_agent_installed=False)),
             no_network_data=Count("id", filter=Q(network_status="not_collected")),
             no_update_data=Count("id", filter=~Q(patch_observation__available_status="collected")),
+            offline=Count("id", filter=issue_q("offline", {"offline_days": stale_days}, as_of=now)),
+            low_disk=Count("id", filter=issue_q("low_disk", {"_disk_warning_pct": warn})),
+            patch_known=Count("id", filter=patch_known_q()),
+            patch_compliant=Count("id", filter=patch_compliant_q()),
+            patch_failed=Count("id", filter=patch_failure_q("any")),
         )
     )
     return {
@@ -54,10 +66,31 @@ def _group_counts(customer_id: Any, gen_ids: list[Any], stale_days: int) -> dict
     }
 
 
+def _wrong_placement(customer_id: Any) -> Counter[tuple[Any, str]] | None:
+    """Devices the placement plan would move, per (generation, current group); ``None`` without a saved rule."""
+    from apps.customers.models import Customer
+
+    from . import placement
+    from .models import PlacementRule
+    from .queries import current_observations
+
+    if not PlacementRule.objects.filter(customer_id=customer_id).exists():
+        return None
+    rows = placement.plan(Customer.objects.get(pk=customer_id), suggestions=False)["rows"]
+    moving = {r["asset_id"] for r in rows if r["status"] == placement.MOVE}
+    out: Counter[tuple[Any, str]] = Counter(
+        current_observations(customer_id).filter(asset_id__in=moving).values_list("generation_id", "group_external_id")
+    )
+    return out
+
+
 def hierarchy(customer_id: Any, stale_days: int = 7) -> dict[str, Any]:
     gens = list(current_generations(customer_id).select_related("integration_instance"))
     gen_ids = [g.id for g in gens]
     counts = _group_counts(customer_id, gen_ids, stale_days)
+    wrong = _wrong_placement(customer_id)
+    for gid, c in counts.items():
+        c["wrong_placement"] = None if wrong is None else wrong.get(gid, 0)
     source_by_generation = {g.id: str(g.integration_instance_id) for g in gens}
     source_names = {g.id: g.integration_instance.name for g in gens}
     empty = {
@@ -67,13 +100,20 @@ def hierarchy(customer_id: Any, stale_days: int = 7) -> dict[str, Any]:
         "agent_not_installed": 0,
         "no_network_data": 0,
         "no_update_data": 0,
+        "offline": 0,
+        "low_disk": 0,
+        "patch_known": 0,
+        "patch_compliant": 0,
+        "patch_failed": 0,
+        "wrong_placement": None if wrong is None else 0,
     }
 
-    def total(items: list[dict[str, Any]]) -> dict[str, int]:
+    def total(items: list[dict[str, Any]]) -> dict[str, Any]:
         out = dict(empty)
         for it in items:
             for k in out:
-                out[k] += it["counts"][k]
+                if out[k] is not None:
+                    out[k] += it["counts"][k]
         return out
 
     next_instance = {g.id: g.integration_instance_id for g in gens}
@@ -127,7 +167,8 @@ def hierarchy(customer_id: Any, stale_days: int = 7) -> dict[str, Any]:
     for gid, c in counts.items():
         if gid not in listed_groups:
             for k in unassigned:
-                unassigned[k] += c[k]
+                if unassigned[k] is not None:
+                    unassigned[k] += c[k]
     return {
         "as_of": [g.published_at for g in gens],
         "generation_ids": [str(g.id) for g in gens],
@@ -138,6 +179,11 @@ def hierarchy(customer_id: Any, stale_days: int = 7) -> dict[str, Any]:
         "organizations": orgs,
         "unassigned": unassigned,
         "note": "Names are labels; VSA IDs are the keys. Counts cover devices in the current published inventory.",
+        "health_note": (
+            "Low disk uses the approved disk warning level; offline is not seen for stale_days or never seen; patch "
+            "counts cover devices whose OS updates were read; failed counts devices with a patch failure in their "
+            "collected notifications; wrong placement is empty until a placement rule is saved."
+        ),
     }
 
 
