@@ -45,6 +45,8 @@ function ErrorsArea({ customer }: { customer: Customer }) {
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : "—");
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const DAY_OPTIONS = [1, 7, 14, 30];
+/** Periods the server can answer: notifications are kept for `window` days, so longer choices would show the same. */
+const dayOptions = (window = 14) => [...new Set([...DAY_OPTIONS.filter((n) => n < window), window])];
 
 /** A small bar per day (one axis from 0); the table-like text is in its accessible name and tooltips. */
 function Sparkline({ trend }: { trend: PatchErrorGroup["trend"] }) {
@@ -81,7 +83,7 @@ function GroupFailures({ customer, group, filters }: { customer: Customer; group
             <tbody className="divide-y divide-slate-100">
               {data.results.map((f) => (
                 <tr key={f.id}>
-                  <td className="py-1 pr-3"><Link to={`/patching/errors?asset=${encodeURIComponent(f.asset)}`} className="text-sky-800 hover:underline">{f.hostname}</Link></td>
+                  <td className="py-1 pr-3"><Link to={`/patching/errors?asset=${encodeURIComponent(f.asset)}${filters.days && filters.days !== "14" ? `&days=${filters.days}` : ""}`} className="text-sky-800 hover:underline">{f.hostname}</Link></td>
                   <td className="whitespace-nowrap py-1 pr-3 tabular-nums">{f.occurred_at ? formatUtc(f.occurred_at) : f.occurred_raw || "—"}</td>
                   <td className="py-1 break-words text-slate-700">{f.message}</td>
                 </tr>
@@ -170,7 +172,7 @@ function Errors({ customer }: { customer: Customer }) {
         <Field label="Period">
           {(id, d) => (
             <select id={id} aria-describedby={d} className="input w-36" value={filters.days || "14"} onChange={(e) => update({ days: e.target.value === "14" ? "" : e.target.value })}>
-              {DAY_OPTIONS.map((n) => <option key={n} value={String(n)}>{n === 1 ? "Last day" : `Last ${n} days`}</option>)}
+              {dayOptions(query.data?.window_days).map((n) => <option key={n} value={String(n)}>{n === 1 ? "Last day" : `Last ${n} days`}</option>)}
             </select>
           )}
         </Field>

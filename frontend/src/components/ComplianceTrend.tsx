@@ -1,6 +1,21 @@
 import { useState } from "react";
 
+import { shortDay } from "./TrendChart";
+
 export type CompliancePoint = { day: string; pct: number | null };
+
+type Known = { day: string; pct: number; i: number };
+
+/** Consecutive known points (by day index) grouped together. */
+function runs(known: Known[]): Known[][] {
+  const out: Known[][] = [];
+  for (const p of known) {
+    const last = out.at(-1);
+    if (last && last.at(-1)?.i === p.i - 1) last.push(p);
+    else out.push([p]);
+  }
+  return out;
+}
 
 /** One axis (0-100%), the compliance line and a dashed target line; each point has a tooltip. */
 function Chart({ points, target }: { points: CompliancePoint[]; target: number }) {
@@ -19,7 +34,16 @@ function Chart({ points, target }: { points: CompliancePoint[]; target: number }
         </g>
       ))}
       <line x1={pad.l} x2={w - pad.r} y1={y(target)} y2={y(target)} stroke="currentColor" strokeDasharray="4 3"><title>{`Target ${target}%`}</title></line>
-      <polyline fill="none" stroke="var(--color-action)" strokeWidth="2" points={known.map((p) => `${x(p.i)},${y(p.pct)}`).join(" ")} />
+      {/* One line per run of consecutive days with data: a day without data breaks the line, never bridged. */}
+      {runs(known).filter((run) => run.length > 1).map((run) => (
+        <polyline key={run[0]?.day} fill="none" stroke="var(--color-action)" strokeWidth="2" points={run.map((p) => `${x(p.i)},${y(p.pct)}`).join(" ")} />
+      ))}
+      {points.length ? (
+        <>
+          <text x={x(0)} y={h - 3} fontSize="8" fill="currentColor" textAnchor={points.length > 1 ? "start" : "middle"}>{shortDay(points[0]?.day ?? "")}</text>
+          {points.length > 1 ? <text x={x(points.length - 1)} y={h - 3} fontSize="8" fill="currentColor" textAnchor="end">{shortDay(points.at(-1)?.day ?? "")}</text> : null}
+        </>
+      ) : null}
       {known.map((p) => (
         <circle key={p.day} cx={x(p.i)} cy={y(p.pct)} r="4" fill="var(--color-action)" stroke="var(--color-surface, white)" strokeWidth="2">
           <title>{`${p.day}: ${p.pct}%`}</title>

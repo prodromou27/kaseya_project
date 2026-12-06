@@ -7944,6 +7944,22 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/patch-error-causes/restore-built-in/:
+    post:
+      operationId: patch_error_causes_restore_built_in_create
+      description: Bring back built-in causes that were deleted. Causes already in
+        the library (edited or not) are kept.
+      tags:
+      - patch-error-causes
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CauseRestore'
+          description: ''
   /api/v1/permission-sets/:
     get:
       operationId: permission_sets_list
@@ -9377,6 +9393,13 @@ components:
         * `patching` - patching
         * `health` - health
         * `placement` - placement
+    CauseRestore:
+      type: object
+      properties:
+        restored:
+          type: integer
+      required:
+      - restored
     Collector:
       type: object
       properties:
@@ -13156,6 +13179,11 @@ components:
         users:
           type: integer
           readOnly: true
+          description: Active users with this set.
+        inactive_users:
+          type: integer
+          readOnly: true
+          description: Deactivated users who still have this set.
         updated_at:
           type: string
           format: date-time
@@ -13609,6 +13637,11 @@ components:
         users:
           type: integer
           readOnly: true
+          description: Active users with this set.
+        inactive_users:
+          type: integer
+          readOnly: true
+          description: Deactivated users who still have this set.
         updated_at:
           type: string
           format: date-time
@@ -13616,6 +13649,7 @@ components:
       required:
       - builtin
       - id
+      - inactive_users
       - name
       - updated_at
       - users
@@ -15338,6 +15372,9 @@ components:
     _Site:
       type: object
       properties:
+        instance_id:
+          type: string
+          description: The source (integration) the site belongs to.
         site_external_id:
           type: string
         site_name:
@@ -15354,6 +15391,7 @@ components:
           type: integer
       required:
       - devices
+      - instance_id
       - issues
       - low_disk
       - no_group

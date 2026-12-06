@@ -199,5 +199,11 @@ def pending_by_device(customer_id: Any, *, severity: str = "", asset_ids: Any = 
                 "kbs": list(dict.fromkeys(kbs))[:5],
             }
         )
-    out.sort(key=lambda d: (-d["critical"], -(d["age_days"] or -1), (d["hostname"] or "").casefold()))
+    out.sort(key=pending_order)
     return out
+
+
+def pending_order(d: dict[str, Any]) -> tuple[Any, ...]:
+    """Most critical first, then the oldest pending release; an unknown age comes last (a release from today is 0)."""
+    age = d["age_days"]
+    return (-d["critical"], -(age if age is not None else -1), (d["hostname"] or "").casefold())

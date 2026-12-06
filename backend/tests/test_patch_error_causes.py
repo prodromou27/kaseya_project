@@ -56,7 +56,7 @@ def test_cause_edit_audited(world):
     row = PatchErrorCause.objects.get(code="0x80070643")
     assert row.fix == "Our own fix." and not row.seeded and row.updated_by == world.super_admin
     event = AuditEvent.objects.get(action="patch_cause.updated")
-    assert event.metadata == {"code": "0x80070643"}
+    assert event.metadata == {"code": "0x80070643", "fields": ["fix"]}  # which parts changed, not the text
     # The code itself cannot be changed by an edit.
     c.patch(f"{PATH}0x80070643/", {"code": "0x80070644"}, format="json")
     assert PatchErrorCause.objects.filter(code="0x80070643").exists()
@@ -70,3 +70,23 @@ def test_seed_does_not_overwrite_edits(world):
     cause_seed.apply(PatchErrorCause)
     assert PatchErrorCause.objects.get(code="0x80070643").fix == "Edited"
     assert PatchErrorCause.objects.filter(code="0x80070070").exists()
+
+
+def test_only_failure_codes_can_be_added(world):
+    """Deferred review minor: groups only carry 0x8... codes, so any other code could never match."""
+    r = world.client(world.super_admin).post(PATH, {"code": "0x00000001", "meaning": "Never matched"}, format="json")
+    assert r.status_code == 400
+    assert "0x8" in str(r.json())
+
+
+def test_deleted_built_in_causes_can_be_restored(world):
+    """Deferred review minor: a deleted seeded cause can be brought back; edited ones are left as they are."""
+    c = world.client(world.super_admin)
+    PatchErrorCause.objects.filter(code="0x80070643").update(fix="Edited", seeded=False)
+    assert c.delete(f"{PATH}0x80070070/").status_code == 204
+    assert world.client(world.admin_a).post(f"{PATH}restore-built-in/").status_code == 403
+    r = c.post(f"{PATH}restore-built-in/")
+    assert r.status_code == 200 and r.json() == {"restored": 1}
+    assert PatchErrorCause.objects.get(code="0x80070070").seeded
+    assert PatchErrorCause.objects.get(code="0x80070643").fix == "Edited"
+    assert AuditEvent.objects.get(action="patch_cause.restored").metadata == {"restored": 1}

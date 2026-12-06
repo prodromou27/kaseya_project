@@ -28,11 +28,15 @@ function SmtpForm({ data }: { data: Smtp }) {
   const qc = useQueryClient();
   const [draft, setDraft] = useState<Draft>(() => toDraft(data));
   const [password, setPassword] = useState("");
-  useEffect(() => setDraft(toDraft(data)), [data]);
+  const [clearPassword, setClearPassword] = useState(false);
+  useEffect(() => { setDraft(toDraft(data)); setClearPassword(false); }, [data]);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const save = useMutation({
     // An empty password field is never sent, so the stored password is kept.
-    mutationFn: () => api.patch<Smtp>("/system/smtp/", { ...draft, port: Number(draft.port), ...(password ? { password } : {}) }),
+    mutationFn: () => api.patch<Smtp>("/system/smtp/", {
+      ...draft, port: Number(draft.port),
+      ...(clearPassword ? { clear_password: true } : password ? { password } : {}),
+    }),
     onSuccess: (s) => { setPassword(""); qc.setQueryData(["smtp-settings"], s); },
   });
   const test = useMutation({ mutationFn: () => api.post<{ sent: boolean }>("/system/smtp/test/", {}) });
@@ -78,8 +82,20 @@ function SmtpForm({ data }: { data: Smtp }) {
           {(id) => <input id={id} className="input w-full" value={draft.username} autoComplete="off" onChange={(e) => set("username", e.target.value)} />}
         </Field>
         <Field label="Password">
-          {(id) => <input id={id} className="input w-full" type="password" autoComplete="new-password" value={password}
-            placeholder={data.has_password ? "Saved – leave empty to keep" : "Not set"} onChange={(e) => setPassword(e.target.value)} />}
+          {(id) => (
+            <>
+              <input id={id} className="input w-full" type="password" autoComplete="new-password" value={clearPassword ? "" : password}
+                disabled={clearPassword}
+                placeholder={clearPassword ? "Will be removed on save" : data.has_password ? "Saved – leave empty to keep" : "Not set"}
+                onChange={(e) => setPassword(e.target.value)} />
+              {data.has_password ? (
+                <label className="mt-1 inline-flex items-center gap-2 text-xs text-slate-600">
+                  <input type="checkbox" checked={clearPassword} onChange={(e) => setClearPassword(e.target.checked)} />
+                  Remove the saved password
+                </label>
+              ) : null}
+            </>
+          )}
         </Field>
         <Field label="From address">
           {(id) => <input id={id} className="input w-full" type="email" value={draft.from_address} placeholder="portal@example.com"

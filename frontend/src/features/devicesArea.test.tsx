@@ -16,12 +16,12 @@ const ISSUES = {
   pending_reboot: null, note: "Pending reboot is not collected from VSA X, so it cannot be counted.", offline_days: 7,
 };
 
-function routes() {
+function routes(issues: object = ISSUES) {
   window.sessionStorage.setItem("okp.selectedCustomer", customerA.id);
   return mockFetch({
     "GET /api/v1/auth/me/": { body: makeMe() },
     "GET /api/v1/customers/": { body: page([customerA]) },
-    [`GET ${base}/assets/issues/`]: { body: ISSUES },
+    [`GET ${base}/assets/issues/`]: { body: issues },
     [`GET ${base}/assets/`]: { body: page([]) },
     [`GET ${base}/assets/facets/`]: { body: { group: [], os: [], site: [], device_type: [] } },
     [`GET ${base}/datasets/`]: { body: [] },
@@ -43,6 +43,14 @@ describe("devices area (DEV-02)", () => {
     expect(screen.getByText(/Pending reboot is not collected/)).toBeInTheDocument();
   });
 
+  it("a low disk count of 0 with unreported disks does not read as healthy", async () => {
+    routes({ ...ISSUES, issues: ISSUES.issues.map((i) => ({ ...i, count: i.key === "low_disk" ? 0 : i.count, not_reported: i.key === "low_disk" ? 3 : 0 })) });
+    renderApp("/devices/issues");
+    const low = await screen.findByRole("link", { name: /Low disk space/ });
+    expect(low).toHaveTextContent("3 devices did not report disks");
+    expect(low).not.toHaveTextContent("Nothing to do");
+  });
+
   it("the devices area nav is on the device pages and marks the current one", async () => {
     routes();
     renderApp("/devices/issues");
@@ -51,6 +59,13 @@ describe("devices area (DEV-02)", () => {
     for (const label of ["All devices", "Health", "Servers", "Changes", "Cleanup", "Notifications", "Scopes"]) {
       expect(within(nav).getByRole("link", { name: label })).toBeInTheDocument();
     }
+  });
+
+  it("devices without a site are filtered and named, not shown as a code", async () => {
+    const { calls } = routes();
+    renderApp("/assets?site=__none__");
+    await waitFor(() => expect(calls.some((c) => c.url.startsWith(`${base}/assets/?`) && c.url.includes("site=__none__"))).toBe(true));
+    expect(await screen.findByRole("button", { name: "Remove Site filter" })).toHaveTextContent("(no site)");
   });
 
   it("the device list sends the issue filter and shows a removable chip", async () => {

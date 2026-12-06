@@ -245,7 +245,16 @@ class UserViewSet(
             changes.get("is_active") is False or ("global_role" in changes and changes["global_role"] is None)
         ):
             raise ValidationError({"detail": "You cannot deactivate or demote your own account."})
-        user = serializer.save()
+        role = changes.get("global_role", target.global_role)
+        removes_super_admin = target.is_super_admin and (
+            changes.get("is_active") is False or role is None or role.key != SUPER_ADMIN
+        )
+        with transaction.atomic():
+            if removes_super_admin:
+                _lock_super_admins()
+                if is_last_active_super_admin(target):
+                    raise ValidationError({"detail": "This is the last active super administrator; keep at least one."})
+            user = serializer.save()
         scope.invalidate_cache(user)
         record_event(
             action="user.updated",
@@ -273,16 +282,19 @@ class UserViewSet(
         target: User = self.get_object()
         if target.pk == request.user.pk:
             raise ValidationError({"detail": "You cannot delete your own account."})
-        if is_last_active_super_admin(target):
-            raise ValidationError({"detail": "This is the last active super administrator; it cannot be deleted."})
         target_id = str(target.pk)
         mode = "removed"
-        try:
-            with transaction.atomic():
-                target.delete()
-        except (ProtectedError, RestrictedError, IntegrityError):
-            mode = "anonymised"
-            anonymise_user(target)
+        with transaction.atomic():
+            _lock_super_admins()
+            target.refresh_from_db(fields=["global_role", "is_active"])
+            if is_last_active_super_admin(target):
+                raise ValidationError({"detail": "This is the last active super administrator; it cannot be deleted."})
+            try:
+                with transaction.atomic():
+                    target.delete()
+            except (ProtectedError, RestrictedError, IntegrityError):
+                mode = "anonymised"
+                anonymise_user(target)
         record_event(
             action="user.deleted",
             outcome="success",
@@ -293,6 +305,16 @@ class UserViewSet(
             metadata={"mode": mode},
         )
         return Response({"mode": mode})
+
+
+def _lock_super_admins() -> None:
+    """Lock the active super administrators until the transaction ends, so two requests that each remove one cannot
+    both pass the "last one" check (the second waits for the first and then sees its result)."""
+    list(
+        User.objects.select_for_update(of=("self",))
+        .filter(global_role__key=SUPER_ADMIN, is_active=True, deleted_at__isnull=True)
+        .values_list("pk", flat=True)
+    )
 
 
 def is_last_active_super_admin(user: User) -> bool:
@@ -361,9 +383,11 @@ class PermissionSetViewSet(viewsets.ModelViewSet):
             raise ValidationError({"detail": "Built-in permission sets cannot be deleted."})
         in_use = instance.users.count()
         if in_use:
+            inactive = instance.users.filter(is_active=False).count()
+            note = f" ({inactive} inactive)" if inactive else ""
             raise ValidationError(
                 {
-                    "detail": f"{in_use} user{'s use' if in_use != 1 else ' uses'} this set; "
+                    "detail": f"{in_use} user{'s use' if in_use != 1 else ' uses'} this set{note}; "
                     "move them to another set first."
                 }
             )

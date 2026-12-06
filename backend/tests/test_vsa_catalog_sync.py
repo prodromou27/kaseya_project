@@ -85,8 +85,9 @@ def test_new_products_wait_then_higher_versions_apply_automatically(
     assert later.applied_import.state == "approved"
     summary = world.client(world.viewer_a).get(f"/api/v1/customers/{world.customer_a.id}/software/summary/").json()
     assert next(p for p in summary["products"] if "Chrome" in p["label"])["states"]["outdated"] == 6
-    event = AuditEvent.objects.filter(action="catalog.vsa_auto_update", outcome="success").latest("created_at")
-    assert event.metadata["applied"] == ["Google Chrome 132.0.6834.83"]
+    # Several events can share a timestamp, so look for the one that applied the update rather than the "latest".
+    events = AuditEvent.objects.filter(action="catalog.vsa_auto_update", outcome="success")
+    assert ["Google Chrome 132.0.6834.83"] in [e.metadata.get("applied") for e in events]
 
 
 def test_decreases_and_format_warnings_wait_for_review(world, synced, django_capture_on_commit_callbacks):  # noqa: F811

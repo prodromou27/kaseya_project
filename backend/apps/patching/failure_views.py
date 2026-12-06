@@ -117,10 +117,7 @@ class CustomerPatchFailureViewSet(CustomerScopedMixin, mixins.ListModelMixin, vi
         if (ids := asset_ids(customer, self.request.query_params)) is not None:  # FLT-02
             qs = qs.filter(asset_id__in=ids)
         extra = _group_params(self.request)
-        if extra["kb"]:
-            qs = qs.filter(message__icontains=extra["kb"])
-        if extra["code"]:
-            qs = qs.filter(message__icontains=extra["code"])
+        qs = failures.names_kb_or_code(qs, extra["kb"], extra["code"])
         if extra["fingerprint"]:
             qs = qs.filter(id__in=error_groups.failure_ids(qs, extra["fingerprint"]))
         return qs.select_related("fetch__observation").order_by("-occurred_at", "id")

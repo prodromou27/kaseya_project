@@ -63,7 +63,7 @@ export function PermissionSetsPanel() {
   const columns: ColumnDef<PermissionSet, unknown>[] = [
     { header: "Name", accessorKey: "name" },
     { header: "Description", cell: ({ row }) => row.original.description || "—" },
-    { header: "Users", accessorKey: "users" },
+    { header: "Users", cell: ({ row }) => (row.original.inactive_users ? `${row.original.users} (+${row.original.inactive_users} inactive)` : row.original.users) },
     { header: "Type", cell: ({ row }) => (row.original.builtin ? <Badge tone="info">Built-in</Badge> : "Custom") },
     {
       header: "Actions",

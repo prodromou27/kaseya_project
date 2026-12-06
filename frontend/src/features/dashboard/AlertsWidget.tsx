@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { OptionsMenu, StatusIcon, Widget } from "../../components/frame";
 import { ErrorState, LoadingState } from "../../components/States";
+import { useTabList } from "../../components/Tabs";
 import { api, describeError } from "../../lib/api";
 import type { Customer, Issue, IssueCategory, IssueList } from "../../lib/types";
 
@@ -27,6 +28,7 @@ export function AlertsWidget({ customer, category = "all", title }: { customer: 
     staleTime: 60_000, // computed server-side from the current snapshot; no need to recompute on every focus
   });
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(category);
+  const tabs = useTabList(TABS.map((t) => t.id), tab, (id) => setTab(id as (typeof TABS)[number]["id"]));
   const [showHidden, setShowHidden] = useState(false);
   const act = useMutation({
     mutationFn: ({ path, body }: { path: string; body: Record<string, unknown> }) => api.post<unknown>(`/customers/${customer.id}/issues/${path}/`, body),
@@ -56,14 +58,14 @@ export function AlertsWidget({ customer, category = "all", title }: { customer: 
             {TABS.map((t) => {
               const n = all.filter((i) => !hidden(i) && (t.id === "all" || i.category === t.id)).length;
               return (
-                <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+                <button key={t.id} type="button" {...tabs.tab(t.id)} onClick={() => setTab(t.id)}
                   className={`-mb-px border-b-2 px-2.5 py-1.5 text-xs font-medium ${tab === t.id ? "border-[var(--color-action)] text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
                   {t.label} <span className="tabular-nums text-slate-500">{n}</span>
                 </button>
               );
             })}
           </div>
-          <div role="tabpanel" aria-label={TABS.find((t) => t.id === tab)?.label}>
+          <div {...tabs.panel}>
             {visible.length ? (
               <ul className="divide-y divide-slate-100">
                 {visible.map((i) => (

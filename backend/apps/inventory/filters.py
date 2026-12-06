@@ -65,6 +65,7 @@ ISSUES = {
     "missing_data": "Missing data",
 }
 NO_POLICY, UNKNOWN_POLICY = "__none__", "__unknown__"
+NO_SITE = "__none__"
 
 
 class AssetFilters(serializers.Serializer):
@@ -72,7 +73,9 @@ class AssetFilters(serializers.Serializer):
     group = serializers.CharField(required=False, allow_blank=True, max_length=255)
     os = serializers.CharField(required=False, allow_blank=True, max_length=255)
     device_type = serializers.CharField(required=False, allow_blank=True, max_length=255)
-    site = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    site = serializers.CharField(
+        required=False, allow_blank=True, max_length=255, help_text=f"Site ID, or {NO_SITE} for devices without a site."
+    )
     group_id = serializers.CharField(required=False, allow_blank=True, max_length=255)
     organization = serializers.CharField(required=False, allow_blank=True, max_length=255)
     instance = serializers.UUIDField(required=False)
@@ -182,7 +185,8 @@ def filter_inventory(qs: QuerySet, filters: dict[str, Any], *, as_of: datetime |
         qs = qs.filter(cond).distinct()
     for param, field in EXACT_FIELDS.items():
         if value := filters.get(param):
-            qs = qs.filter(**{field: value})
+            # "__none__" = devices without a site (the dashboard's "(no site)" row).
+            qs = qs.filter(**{field: "" if param == "site" and value == NO_SITE else value})
     for sfx in CF_SUFFIXES:
         if filters.get(f"custom_field{sfx}"):
             qs = _custom_field_condition(qs, filters, sfx)

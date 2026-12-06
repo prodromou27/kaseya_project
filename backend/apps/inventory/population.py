@@ -39,7 +39,8 @@ def asset_ids(customer: Any, params: Any, *, exclude: tuple[str, ...] = ()) -> Q
     raw = device_params(params, exclude=exclude)
     if not raw:
         return None
-    if "offline_days" in raw and "offline" not in raw:
+    # The day count is not a condition of its own: it only sets what "offline" means (the offline filter or issue).
+    if "offline_days" in raw and "offline" not in raw and raw.get("issue") != "offline":
         raw.pop("offline_days")
         if not raw:
             return None

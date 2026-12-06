@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "
 
 /**
  * Small multi-series line chart (one shared axis — every series must share a unit).
- * Palette: validated categorical slots 1–3 (light surface #ffffff, validate_palette.js: all checks pass; slot 3 is
+ * Palette: categorical slots 1–3 from the theme (`--color-chart-*`, light and dark steps validated; slot 3 is
  * below 3:1 contrast, so series are direct-labelled at line ends where there is room, there is always a legend, and a
  * table view is always available).
  *
@@ -11,7 +11,8 @@ import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "
  */
 export type TrendSeries = { key: string; label: string; values: (number | null)[] };
 
-const COLORS = ["#2a78d6", "#eb6834", "#1baf7a"];
+// Theme tokens, applied with `style` (CSS variables are not reliable in SVG presentation attributes).
+const COLORS = ["var(--color-chart-1)", "var(--color-chart-2)", "var(--color-chart-3)"];
 const H = 240;
 const FONT = 11;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -167,12 +168,12 @@ export function TrendChart({
           <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block max-w-full" role="img" aria-label={`${title}. Use “Show table” for the values.`}>
             {ticks.map((t) => (
               <g key={t}>
-                <line x1={M.left} x2={M.left + innerW} y1={y(t)} y2={y(t)} stroke={t === 0 ? "#cbd5e1" : "#eef2f6"} strokeWidth={1} />
-                <text x={M.left - 6} y={y(t) + 4} textAnchor="end" fontSize={FONT} fill="#64748b">{t}</text>
+                <line x1={M.left} x2={M.left + innerW} y1={y(t)} y2={y(t)} className={t === 0 ? "stroke-slate-300" : "stroke-slate-100"} strokeWidth={1} />
+                <text x={M.left - 6} y={y(t) + 4} textAnchor="end" fontSize={FONT} className="fill-slate-500">{t}</text>
               </g>
             ))}
             {xTicks.map((i, k) => (
-              <text key={i} x={x(i)} y={H - 7} fontSize={FONT} fill="#64748b"
+              <text key={i} x={x(i)} y={H - 7} fontSize={FONT} className="fill-slate-500"
                     textAnchor={k === 0 ? "start" : k === xTicks.length - 1 ? "end" : "middle"}>
                 {shortDay(xLabels[i] ?? "")}
               </text>
@@ -196,16 +197,16 @@ export function TrendChart({
                   {segments.map((seg, k) => {
                     const first = seg[0];
                     if (seg.length === 1 && first) {
-                      return <circle key={k} cx={first.px} cy={first.py} r={3} fill={COLORS[si]} />;
+                      return <circle key={k} cx={first.px} cy={first.py} r={3} style={{ fill: COLORS[si] }} />;
                     }
                     return (
-                      <polyline key={k} points={seg.map((p) => `${p.px},${p.py}`).join(" ")} fill="none" stroke={COLORS[si]}
+                      <polyline key={k} points={seg.map((p) => `${p.px},${p.py}`).join(" ")} fill="none" style={{ stroke: COLORS[si] }}
                                 strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
                     );
                   })}
-                  {last ? <circle cx={last.px} cy={last.py} r={3} fill={COLORS[si]} /> : null}
+                  {last ? <circle cx={last.px} cy={last.py} r={3} style={{ fill: COLORS[si] }} /> : null}
                   {last && endLabels ? (
-                    <text x={last.px + 8} y={(labelY[si] ?? last.py) + 4} fontSize={FONT} fill="#334155">
+                    <text x={last.px + 8} y={(labelY[si] ?? last.py) + 4} fontSize={FONT} className="fill-slate-700">
                       {`${s.label}: ${last.v}`}
                     </text>
                   ) : null}
@@ -214,11 +215,11 @@ export function TrendChart({
             })}
             {hover !== null ? (
               <g>
-                <line x1={x(hover)} x2={x(hover)} y1={M.top} y2={M.top + innerH} stroke="#94a3b8" strokeWidth={1} strokeDasharray="3 3" />
+                <line x1={x(hover)} x2={x(hover)} y1={M.top} y2={M.top + innerH} className="stroke-slate-400" strokeWidth={1} strokeDasharray="3 3" />
                 {series.map((s, si) => {
                   const v = s.values[hover];
                   return v === null || v === undefined ? null : (
-                    <circle key={s.key} cx={x(hover)} cy={y(v)} r={4.5} fill={COLORS[si]} stroke="#ffffff" strokeWidth={2} />
+                    <circle key={s.key} cx={x(hover)} cy={y(v)} r={4.5} className="stroke-white" style={{ fill: COLORS[si] }} strokeWidth={2} />
                   );
                 })}
               </g>

@@ -144,10 +144,17 @@ class CustomerAssetViewSet(CustomerScopedMixin, mixins.ListModelMixin, viewsets.
             "_disk_warning_pct": effective_thresholds(customer.id).disk_warning_free_pct,
         }
         qs = current_observations(customer.id)
+        # Devices the issue cannot be judged for (only disks can be missing: a device never seen counts as offline).
+        unknown = {"low_disk": qs.exclude(disks_status="collected").count()}
         return Response(
             {
                 "issues": [
-                    {"key": key, "label": label, "count": qs.filter(issue_q(key, params)).distinct().count()}
+                    {
+                        "key": key,
+                        "label": label,
+                        "count": qs.filter(issue_q(key, params)).distinct().count(),
+                        "not_reported": unknown.get(key, 0),
+                    }
                     for key, label in ISSUES.items()
                 ],
                 "pending_reboot": None,

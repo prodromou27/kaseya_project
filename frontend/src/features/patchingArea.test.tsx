@@ -57,6 +57,8 @@ describe("patching area (PAT-05)", () => {
     expect(within(compliance).getByRole("img", { name: "Below target" })).toBeInTheDocument();
     expect(within(kpis).getByRole("link", { name: /Pending/ })).toHaveAttribute("href", "/patching/pending");
     expect(within(kpis).getByRole("link", { name: /Failed/ })).toHaveAttribute("href", "/patching/errors?days=7");
+    // How the tiles relate to the compliance figure is said on the page.
+    expect(screen.getByText(/Each device is counted in one tile/)).toHaveTextContent("failed devices included");
     const reboot = within(kpis).getByText("Reboot required").closest("div");
     expect(reboot).toHaveTextContent("—");
     expect(reboot).toHaveTextContent("Not available from VSA X");

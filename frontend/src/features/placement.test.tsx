@@ -16,7 +16,7 @@ const rows = [
     evidence: [ev("subnet", g("51", "HQ"), "Address in 10.0.1.0/24, approved for its current group."), ev("custom_field", null, "No placement rule is saved."), ev("name", g("61", "Branch"), "Name starts with 'BRPC'.")] },
 ];
 
-function routes(capabilities = ["customer.read", "customer.group_move.propose"]) {
+function routes(capabilities = ["customer.read", "customer.group_move.propose", "customer.custom_field.assign"]) {
   window.sessionStorage.setItem("okp.selectedCustomer", customerA.id);
   return mockFetch({
     "GET /api/v1/auth/me/": { body: makeMe() },
@@ -62,6 +62,7 @@ describe("placement evidence (PLC-01)", () => {
     renderApp("/placement");
     await screen.findByRole("table", { name: "Placement evidence" });
     expect(screen.queryByRole("button", { name: /Propose move/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Assign ring/ })).not.toBeInTheDocument(); // the Rings page would not offer it
     await waitFor(() => expect(screen.getByText(/Network evidence takes priority/)).toBeInTheDocument());
   });
 });

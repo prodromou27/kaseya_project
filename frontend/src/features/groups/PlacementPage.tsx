@@ -10,7 +10,7 @@ import { PageHeader } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
 import { useUrlFilters } from "../../lib/useUrlFilters";
-import type { Customer, Paginated } from "../../lib/types";
+import { CAP, type Customer, type Paginated } from "../../lib/types";
 import { GroupMovesNav } from "./GroupMovesNav";
 import { ProposeGroupMove } from "./GroupMovesPage";
 
@@ -49,6 +49,8 @@ function View({ customer }: { customer: Customer }) {
   const [moving, setMoving] = useState<PlacementRow | null>(null);
   const filters = Object.fromEntries([...params.entries()].filter(([k]) => k !== "page"));
   const canMove = customer.my_capabilities.includes("customer.group_move.propose") || customer.my_capabilities.includes("customer.group_move.approve");
+  // The Rings page offers device assignments only with this permission.
+  const canAssignRing = customer.my_capabilities.includes(CAP.cfAssign);
   const query = useQuery({
     queryKey: ["placement-compare", customer.id, filters, page],
     queryFn: ({ signal }) => api.get<Compare>(`/customers/${customer.id}/group-placement/compare/`, { ...filters, page }, signal),
@@ -74,7 +76,7 @@ function View({ customer }: { customer: Customer }) {
               </span> },
               { header: "", id: "act", cell: ({ row }) => <span className="flex flex-col items-start gap-1">
                 {canMove && row.original.status !== "in_place" ? <button type="button" className="btn-secondary py-0.5 text-xs" aria-label={`Propose move for ${row.original.hostname}`} onClick={() => setMoving(row.original)}>Propose move</button> : null}
-                <Link className="text-xs text-sky-800 underline" aria-label={`Assign ring for ${row.original.hostname}`} to={`/rings?${new URLSearchParams({ tab: "assignments", search: row.original.hostname })}`}>Assign ring</Link>
+                {canAssignRing ? <Link className="text-xs text-sky-800 underline" aria-label={`Assign ring for ${row.original.hostname}`} to={`/rings?${new URLSearchParams({ tab: "assignments", search: row.original.hostname })}`}>Assign ring</Link> : null}
               </span> },
             ]} />
           {moving ? <div className="space-y-2">

@@ -11,6 +11,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsSystemAdmin
@@ -116,6 +117,9 @@ class SmtpSettingsView(APIView):
 
 class SmtpTestView(APIView):
     permission_classes = [IsSystemAdmin]
+    # The server address is admin-chosen: a rate limit keeps the test from being used to sweep internal ports.
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "smtp_test"
 
     @extend_schema(
         request=None, responses={200: inline_serializer("SmtpTestResult", {"sent": serializers.BooleanField()})}
@@ -133,13 +137,19 @@ class SmtpTestView(APIView):
         except (email.EmailNotConfigured, CredentialUnavailable) as exc:
             self._audit(request, "failure", type(exc).__name__)
             raise ValidationError({"detail": str(exc)}) from exc
-        except (smtplib.SMTPException, OSError, ssl.SSLError, ValueError) as exc:
+        except (smtplib.SMTPException, ssl.SSLError, ValueError) as exc:
             # Only the error class: server replies can echo user input (never the password, but stay safe).
             reason = type(exc).__name__
             code = getattr(exc, "smtp_code", None)
             self._audit(request, "failure", reason, code)
             hint = f" (server code {code})" if isinstance(code, int) else ""
             raise ValidationError({"detail": f"The test email could not be sent: {reason}{hint}."}) from exc
+        except OSError as exc:
+            # Refused, timed out and unreachable read the same, so the reply says nothing about other ports or hosts.
+            self._audit(request, "failure", type(exc).__name__)
+            raise ValidationError(
+                {"detail": "The test email could not be sent: the server could not be reached."}
+            ) from exc
         except Exception as exc:  # any other failure: still a plain 400 and an audit event
             reason = type(exc).__name__
             self._audit(request, "failure", reason)

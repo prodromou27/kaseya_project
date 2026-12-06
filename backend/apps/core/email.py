@@ -39,6 +39,8 @@ def _connection_for(cfg: SmtpSettings) -> Any:
 def send_portal_email(to: list[str], subject: str, body: str) -> None:
     cfg = SmtpSettings.objects.filter(pk=1).first()
     if cfg is None or not cfg.enabled or not cfg.host or not cfg.from_address:
-        raise EmailNotConfigured("Email is not set up. A super administrator can set it under Settings → Email.")
+        raise EmailNotConfigured(
+            "Email is not set up. A super administrator can set it under Settings → Portal → Email (SMTP)."
+        )
     msg = EmailMessage(subject=subject, body=body, from_email=cfg.from_address, to=to)
     _connection_for(cfg).send_messages([msg])

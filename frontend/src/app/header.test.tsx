@@ -64,6 +64,13 @@ describe("header (FRM-03)", () => {
     expect(await screen.findByText("812 of 961 read · 2 h ago")).toBeInTheDocument();
   });
 
+  it("freshness does not say all 0 devices were read", async () => {
+    routes({ cov: coverage({ devices: 0 }) });
+    renderApp("/reports");
+    expect(await screen.findByText("No devices yet · 2 h ago")).toBeInTheDocument();
+    expect(screen.queryByText(/All 0/)).not.toBeInTheDocument();
+  });
+
   it("freshness says never synced", async () => {
     routes({ cov: coverage({ last_sync: null, complete: false }) });
     renderApp("/reports");
@@ -99,6 +106,23 @@ describe("header (FRM-03)", () => {
     expect(calls.some((c) => c.url.includes("data-coverage"))).toBe(false);
   });
 
+  it("Sync now is offered again once the started sync has finished", async () => {
+    let posted = false;
+    const done = () => coverage({ last_sync: { state: "completed", trigger: "manual", started_at: hoursAgo(-0.001), ended_at: hoursAgo(-0.002) } });
+    const { calls } = routes({
+      customer: syncer,
+      extra: {
+        [`GET ${base}/data-coverage/`]: () => ({ body: posted ? done() : coverage() }),
+        [`POST ${base}/sync-runs/`]: () => { posted = true; return { status: 201, body: {} }; },
+      },
+    });
+    renderApp("/reports");
+    await userEvent.click(await screen.findByRole("button", { name: "Sync now" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Sync now" })).toBeEnabled());
+    expect(screen.getByText(/All 961 devices read · just now/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "POST").length).toBe(1);
+  });
+
   it("user menu signs out", async () => {
     const { calls } = routes();
     renderApp("/reports");
@@ -112,6 +136,25 @@ describe("header (FRM-03)", () => {
     await userEvent.click(account);
     await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === "/api/v1/auth/logout/")).toBe(true));
+  });
+
+  it("user menu names the role on the selected customer and works with the keyboard", async () => {
+    const viewer = makeMe({ memberships: [{ customer: { id: customerA.id, code: "ACME", name: "Acme Ltd" }, role: "viewer", capabilities: [] }] });
+    routes({ extra: { "GET /api/v1/auth/me/": { body: viewer } } });
+    renderApp("/reports");
+    const account = await screen.findByRole("button", { name: "Account" });
+    account.focus();
+    await userEvent.keyboard("{Enter}");
+    const menu = screen.getByRole("menu", { name: "Account" });
+    expect(menu).toHaveTextContent("Viewer · Local account");
+    expect(menu).not.toHaveTextContent("Engineer");
+    const signOut = within(menu).getByRole("menuitem", { name: "Sign out" });
+    await waitFor(() => expect(signOut).toHaveFocus()); // focus moves into the menu
+    await userEvent.keyboard("{ArrowDown}");
+    expect(signOut).toHaveFocus(); // one item: arrows stay on it
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(account).toHaveFocus(); // and back to the button
   });
 
   it("theme toggle switches the theme", async () => {

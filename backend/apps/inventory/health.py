@@ -207,6 +207,7 @@ def _row(o: AssetObservation, t: Thresholds, group_name: str, patch_policy: str)
     return {
         "asset_id": str(o.asset_id),
         "hostname": o.hostname,
+        "instance_id": str(o.generation.integration_instance_id),
         "site_external_id": o.site_external_id,
         "site_name": o.site_name,
         "group_external_id": o.group_external_id,

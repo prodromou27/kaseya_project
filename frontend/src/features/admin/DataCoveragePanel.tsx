@@ -1,11 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-
-import { COVERAGE_LABELS, useDataCoverage } from "../../components/CoverageNote";
+import { COVERAGE_LABELS, useDataCoverage, useSyncNow } from "../../components/CoverageNote";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { QueryBoundary } from "../../components/States";
 import { StatusIcon } from "../../components/frame";
 import { Notice } from "../../components/ui";
-import { api, describeError } from "../../lib/api";
+import { describeError } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
 import { formatUtc } from "../../lib/format";
 import type { CoverageKind, Customer } from "../../lib/types";
@@ -14,12 +12,8 @@ const KINDS: CoverageKind[] = ["installed_updates", "applied_policies", "notific
 
 /** DSF-04: the numbers check. Per detail kind, how many of the customer's devices were actually read. */
 function Coverage({ customer }: { customer: Customer }) {
-  const qc = useQueryClient();
   const query = useDataCoverage(customer.id);
-  const sync = useMutation({
-    mutationFn: () => api.post<unknown>(`/customers/${customer.id}/sync-runs/`),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["data-coverage", customer.id] }),
-  });
+  const { sync, label: syncLabel, disabled } = useSyncNow(customer.id);
   return (
     <QueryBoundary query={query}>
       {(d) => (
@@ -28,9 +22,7 @@ function Coverage({ customer }: { customer: Customer }) {
             <span>Devices: <strong className="tabular-nums">{d.devices}</strong></span>
             <span>Last sync: {d.last_sync ? `${d.last_sync.state} · ${formatUtc(d.last_sync.ended_at ?? d.last_sync.started_at)}` : "never"}</span>
             <span>Next scheduled sync: {d.next_sync_at ? formatUtc(d.next_sync_at) : "none"}</span>
-            <button type="button" className="btn-secondary" disabled={sync.isPending || sync.isSuccess} onClick={() => sync.mutate()}>
-              {sync.isPending ? "Starting…" : sync.isSuccess ? "Sync started" : "Sync now"}
-            </button>
+            <button type="button" className="btn-secondary" disabled={disabled} onClick={() => sync.mutate()}>{syncLabel}</button>
             {sync.isError ? <span role="alert" className="text-red-700">{describeError(sync.error)}</span> : null}
           </div>
           <div className="overflow-x-auto rounded border border-slate-200 bg-white">
@@ -55,11 +47,12 @@ function Coverage({ customer }: { customer: Customer }) {
                     <tr key={k}>
                       <th scope="row" className="px-3 py-2 text-left font-medium">{COVERAGE_LABELS[k]}</th>
                       <td className="px-3 py-2">{c.enabled ? "On" : "Off"}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{c.read}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{c.carried_forward}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{c.failed}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{c.never_read}</td>
-                      <td className="px-3 py-2">{c.oldest_read_at ? formatUtc(c.oldest_read_at) : "—"}</td>
+                      {/* A switched-off kind is not read at all: counts would only suggest missing data. */}
+                      <td className="px-3 py-2 text-right tabular-nums">{c.enabled ? c.read : "—"}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{c.enabled ? c.carried_forward : "—"}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{c.enabled ? c.failed : "—"}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{c.enabled ? c.never_read : "—"}</td>
+                      <td className="px-3 py-2">{c.enabled && c.oldest_read_at ? formatUtc(c.oldest_read_at) : "—"}</td>
                       <td className="px-3 py-2">
                         <span className="inline-flex items-center gap-1.5">
                           {!c.enabled ? <><StatusIcon status="unknown" label="Not read" decorative />Not read</>

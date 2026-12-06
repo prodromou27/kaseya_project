@@ -148,3 +148,46 @@ def test_non_super_admin_refused(world, who):
     assert c.delete(f"{SETS}{sid}/").status_code == 403
     assert c.post(f"{USERS}{world.viewer_a.id}/delete/").status_code == 403
     assert c.patch(f"{USERS}{world.viewer_a.id}/", {"permission_overrides": {}}, format="json").status_code == 403
+
+
+@pytest.mark.parametrize("change", ["delete", "demote", "deactivate"])
+def test_removing_a_super_admin_locks_the_super_admin_rows(world, change):
+    """Deferred review minor (M1): two super admins removing each other at the same moment cannot leave none. The
+    check runs with the active super administrators locked, so the second request waits and then sees the first."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    other = UserFactory(email="other.su@example.test", global_role=role("super_admin"))
+    c = world.client(other)
+    with CaptureQueriesContext(connection) as q:
+        if change == "delete":
+            r = c.post(f"{USERS}{world.super_admin.id}/delete/")
+        elif change == "demote":
+            r = c.patch(f"{USERS}{world.super_admin.id}/", {"global_role": None}, format="json")
+        else:
+            r = c.patch(f"{USERS}{world.super_admin.id}/", {"is_active": False}, format="json")
+    assert r.status_code == 200, r.content
+    assert any("FOR UPDATE" in x["sql"] and "accounts_user" in x["sql"] for x in q.captured_queries)
+
+
+def test_clearing_the_set_clears_its_adjustments(world):
+    """Deferred review minor (M2): adjustments belong to a set; they must not come back when a set is given later."""
+    c = su(world)
+    tech = PermissionSet.objects.get(name="Technician")
+    url = f"{USERS}{world.viewer_a.id}/"
+    c.patch(url, {"permission_set": str(tech.id), "permission_overrides": {"patching": "approve"}}, format="json")
+    assert c.patch(url, {"permission_set": None}, format="json").json()["permission_overrides"] == {}
+    again = c.patch(url, {"permission_set": str(tech.id)}, format="json").json()
+    assert again["permission_overrides"] == {} and again["effective_levels"]["patching"] != "approve"
+
+
+def test_set_user_count_separates_inactive_users(world):
+    """Deferred review minor (M5): the Users column counts active users; deactivated ones are shown apart."""
+    c = su(world)
+    custom = PermissionSet.objects.create(name="Custom", levels={})
+    UserFactory(email="active.one@example.test", permission_set=custom)
+    UserFactory(email="gone.one@example.test", permission_set=custom, is_active=False)
+    row = next(s for s in c.get(SETS).json() if s["id"] == str(custom.id))
+    assert (row["users"], row["inactive_users"]) == (1, 1)
+    r = c.delete(f"{SETS}{custom.id}/")
+    assert r.status_code == 400 and "2 users use this set (1 inactive)" in r.content.decode()

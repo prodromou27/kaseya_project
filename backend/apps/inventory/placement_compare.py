@@ -13,9 +13,9 @@ import ipaddress
 from collections import Counter, defaultdict
 from typing import Any
 
-from .group_suggestions import NOTE, SuggestionContext, naming_prefix, peer_prefixes
+from .group_suggestions import NOTE, SuggestionContext, name_word_strength, naming_prefix, peer_prefixes
 from .models import AssetObservation, ExpectedSubnet, GroupNode, IpAddressObservation, PlacementRule
-from .network import is_review_relevant
+from .network import CidrStatus, is_review_relevant
 
 KINDS = ("subnet", "custom_field", "name")
 MOVING_CACHE_SECONDS = 300
@@ -113,8 +113,8 @@ def _subnet(o, current, result, addrs, own_approved, own_observed) -> dict[str, 
         return _evidence(
             "subnet", current, f"Address in {', '.join(mine)}, approved for its current group.", basis="approved_subnet"
         )
+    shared = [str(n) for n in own_observed if any(a.version == n.version and a in n for a in addrs)]
     if observed:
-        shared = [str(n) for n in own_observed if any(a.version == n.version and a in n for a in addrs)]
         if shared:
             return {
                 **_evidence("subnet", None, f"Its subnet ({', '.join(shared)}) is also used in its current group."),
@@ -134,6 +134,14 @@ def _subnet(o, current, result, addrs, own_approved, own_observed) -> dict[str, 
             "ambiguous": True,
             "basis": "observed_subnet",
         }
+    if shared:
+        # Seen only on other devices of its own group: that supports where it is, like an approved subnet does.
+        return _evidence(
+            "subnet",
+            current,
+            f"Its subnet ({', '.join(shared)}) is used by other devices of its current group (observed, not approved).",
+            basis="observed_subnet",
+        )
     return _evidence("subnet", None, "No approved or observed subnet of another group contains its address.")
 
 
@@ -141,7 +149,10 @@ def _name(o, current, result, own_prefixes) -> dict[str, Any]:
     prefix = naming_prefix(o.hostname or "")
     if not prefix:
         return _evidence("name", None, "The name has no usable prefix (generic or too short).")
-    own = max((len(p) for p in own_prefixes if prefix.startswith(p)), default=0)
+    by_peers = max((len(p) for p in own_prefixes if prefix.startswith(p)), default=0)
+    # Its own group and site names count as they do for other groups.
+    by_words = name_word_strength(prefix, [current.get("name", ""), getattr(o, "site_name", "")])
+    own = max(by_peers, by_words)
     others = sorted((c for c in result["suggestions"] if c["naming_strength"]), key=lambda c: -c["naming_strength"])
     best = others[0]["naming_strength"] if others else 0
     top = [c for c in others if c["naming_strength"] == best]
@@ -153,8 +164,10 @@ def _name(o, current, result, own_prefixes) -> dict[str, Any]:
             **_evidence("name", None, f"The name prefix '{prefix.upper()}' matches several groups."),
             "ambiguous": True,
         }
-    if own:
+    if by_peers and by_peers >= by_words:
         return _evidence("name", current, "The name starts like the other devices of its current group.")
+    if own:
+        return _evidence("name", current, "The name starts like the name of its current group or site.")
     return _evidence("name", None, "No group's devices share its name prefix.")
 
 
@@ -231,7 +244,8 @@ def compare(customer: Any, observations: list[AssetObservation]) -> list[dict[st
         customer_id=customer.id, scope_type="group", state="approved"
     ).values_list("integration_instance_id", "scope_external_id", "cidr"):
         try:
-            approved[(inst, group)].append(ipaddress.ip_network(cidr, strict=False))
+            # strict, as for other groups' approved subnets (SuggestionContext.add_network)
+            approved[(inst, group)].append(ipaddress.ip_network(cidr, strict=True))
         except ValueError:
             continue
     observed: dict[tuple[Any, str], dict[Any, set[Any]]] = defaultdict(lambda: defaultdict(set))
@@ -240,7 +254,10 @@ def compare(customer: Any, observations: list[AssetObservation]) -> list[dict[st
             customer_id=customer.id,
             generation_id__in=gens,
             adapter__observation__group_external_id__in={g for _, g in groups},
+            # The same networks as SuggestionContext uses for other groups.
+            adapter__observation__network_status="collected",
             kind__in=["private", "public", "other"],
+            cidr_status=CidrStatus.DERIVED,
         )
         .exclude(network_cidr="")
         .values_list("generation_id", "adapter__observation__group_external_id", "asset_id", "network_cidr")

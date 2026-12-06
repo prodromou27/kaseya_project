@@ -8,7 +8,7 @@ const base = `/api/v1/customers/${customerA.id}`;
 const listing = { subnets: 0, by_status: { assigned: 0, contained: 0, unassigned: 0 }, mixed_groups: 0, devices_outside_expected: 0, count: 0, results: [] };
 const expected = [
   { id: "e1", scope_type: "group", scope_external_id: "51", cidr: "10.0.1.0/24", reason: "office LAN", state: "proposed", proposed_by: "eng@a", reviewed_by: null, reviewed_at: null, created_at: "2026-12-01T09:00:00Z" },
-  { id: "e2", scope_type: "site", scope_external_id: "5", cidr: "10.0.0.0/16", reason: "site", state: "approved", proposed_by: "eng@a", reviewed_by: "adm@a", reviewed_at: "2026-12-02T09:00:00Z", created_at: "2026-12-01T09:00:00Z" },
+  { id: "e2", integration_instance: "i1", scope_type: "site", scope_external_id: "5", cidr: "10.0.0.0/16", reason: "site", state: "approved", proposed_by: "eng@a", reviewed_by: "adm@a", reviewed_at: "2026-12-02T09:00:00Z", created_at: "2026-12-01T09:00:00Z" },
 ];
 
 function routes(capabilities?: string[]) {
@@ -45,6 +45,7 @@ describe("networks area (NET-01)", () => {
     await userEvent.click(within(row).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === `${base}/expected-subnets/e1/approve/`)).toBe(true));
     expect(within(table).getByRole("link", { name: "group 51" })).toHaveAttribute("href", "/groups/51");
+    expect(within(table).getByRole("link", { name: "site 5" })).toHaveAttribute("href", "/assets?site=5&instance=i1");
   });
 
   it("offers no review actions without the networks permission", async () => {

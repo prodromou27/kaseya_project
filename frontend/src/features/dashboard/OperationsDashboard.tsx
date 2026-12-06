@@ -52,6 +52,8 @@ export function useOperationsSummary(customer: Customer) {
 }
 
 export function SitesWidget({ data, title }: { data: OperationsSummary; title?: string }) {
+  // With more than one source, a site ID is only unique per source, so the link names the source too.
+  const manySources = new Set(data.sites.map((s) => s.instance_id)).size > 1;
   return (
     <Widget title={title || "Sites needing attention"} detailsTo="/groups">
       {data.sites.length ? (
@@ -69,9 +71,9 @@ export function SitesWidget({ data, title }: { data: OperationsSummary; title?: 
           </thead>
           <tbody className="divide-y divide-slate-100">
             {data.sites.map((s) => (
-              <tr key={s.site_external_id}>
+              <tr key={`${s.instance_id}:${s.site_external_id || "__none__"}`}>
                 <th scope="row" className="py-1.5 text-left font-normal">
-                  <Link to={`/assets?site=${encodeURIComponent(s.site_external_id)}`} className="text-sky-800 hover:underline">{s.site_name || s.site_external_id || "(no site)"}</Link>
+                  <Link to={`/assets?site=${encodeURIComponent(s.site_external_id || "__none__")}${manySources ? `&instance=${encodeURIComponent(s.instance_id)}` : ""}`} className="text-sky-800 hover:underline">{s.site_name || s.site_external_id || "(no site)"}</Link>
                 </th>
                 <td className="py-1.5 text-right tabular-nums">{s.devices}</td>
                 <td className="py-1.5 text-right tabular-nums">{s.low_disk}</td>

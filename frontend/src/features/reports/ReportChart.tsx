@@ -4,7 +4,8 @@ export type ReportGroup = { value: string; count: number };
 export type ChartKind = "table" | "bar" | "line" | "donut";
 
 /** Dataviz reference categorical order (light / dark selected per theme via CSS variables in the SVG). */
-const SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"];
+// Theme tokens (`--color-chart-*` in index.css), so the dark theme uses its own validated steps.
+const SERIES = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `var(--color-chart-${n})`);
 const DONUT_SLICES = 8; // the 9th category never gets a generated hue: it folds into "(others)"
 
 export const OTHERS = "(others)"; // the backend uses the same name for groups past its limit
@@ -30,7 +31,7 @@ function Bars({ groups, name }: { groups: ReportGroup[]; name: string }) {
           <g key={g.value} transform={`translate(0 ${i * row})`}>
             <title>{`${g.value}: ${g.count}`}</title>
             <text x="130" y="15" textAnchor="end" className="fill-slate-700 text-[11px]">{g.value.length > 22 ? `${g.value.slice(0, 21)}…` : g.value}</text>
-            <rect x="136" y="4" width={w} height="14" rx="2" fill={SERIES[0]} />
+            <rect x="136" y="4" width={w} height="14" rx="2" style={{ fill: SERIES[0] }} />
             <text x={140 + w} y="15" className="fill-slate-700 text-[11px] tabular-nums">{g.count}</text>
           </g>
         );
@@ -49,9 +50,9 @@ function Line({ groups, name }: { groups: ReportGroup[]; name: string }) {
       <line x1="40" x2="380" y1="150" y2="150" stroke="currentColor" className="text-slate-300" />
       <text x="34" y="154" textAnchor="end" className="fill-slate-500 text-[10px]">0</text>
       <text x="34" y="24" textAnchor="end" className="fill-slate-500 text-[10px] tabular-nums">{max}</text>
-      <polyline fill="none" stroke={SERIES[0]} strokeWidth="2" points={points.map((g, i) => `${x(i)},${y(g.count)}`).join(" ")} />
+      <polyline fill="none" style={{ stroke: SERIES[0] }} strokeWidth="2" points={points.map((g, i) => `${x(i)},${y(g.count)}`).join(" ")} />
       {points.map((g, i) => (
-        <circle key={g.value} cx={x(i)} cy={y(g.count)} r="4" fill={SERIES[0]}><title>{`${g.value}: ${g.count}`}</title></circle>
+        <circle key={g.value} cx={x(i)} cy={y(g.count)} r="4" style={{ fill: SERIES[0] }}><title>{`${g.value}: ${g.count}`}</title></circle>
       ))}
       {points.length ? <>
         <text x="40" y="166" className="fill-slate-500 text-[10px]">{points[0]?.value}</text>
@@ -73,7 +74,7 @@ function Donut({ groups, name }: { groups: ReportGroup[]; name: string }) {
         {slices.map((g, i) => {
           const len = (g.count / total) * c;
           const el = (
-            <circle key={g.value} cx="50" cy="50" r={r} fill="none" stroke={SERIES[i % SERIES.length]} strokeWidth="14"
+            <circle key={g.value} cx="50" cy="50" r={r} fill="none" style={{ stroke: SERIES[i % SERIES.length] }} strokeWidth="14"
               strokeDasharray={`${Math.max(0, len - 0.6)} ${c - Math.max(0, len - 0.6)}`} strokeDashoffset={-offset}>
               <title>{`${g.value}: ${g.count}`}</title>
             </circle>

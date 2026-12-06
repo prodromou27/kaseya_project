@@ -92,3 +92,15 @@ def test_a_proposed_subnet_shows_as_pending_until_approved(world, synced):  # no
     row = by_cidr(world.client(world.viewer_a).get(url(world.customer_a)).json())["10.0.1.0/24"]
     assert row["status"] == "unassigned"
     assert row["proposed"] == [{"id": resp.json()["id"], "scope_type": "group", "scope_external_id": "51"}]
+
+
+def test_a_device_outside_on_two_adapters_counts_once():
+    """Deferred review minor: one device on two adapters (two subnets) is one device outside its expected subnet."""
+    from apps.inventory import subnets
+
+    row = {"status": "assigned", "mixed_groups": False}
+    rows = [
+        {**row, "cidr": "10.0.1.0/24", "outside_expected": 1, "_outside": {"a1"}},
+        {**row, "cidr": "10.0.9.0/24", "outside_expected": 2, "_outside": {"a1", "a2"}},
+    ]
+    assert subnets.summary(rows)["devices_outside_expected"] == 2

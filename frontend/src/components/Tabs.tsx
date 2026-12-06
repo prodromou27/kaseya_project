@@ -1,6 +1,37 @@
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 
 export type TabDef = { id: string; label: string; content: ReactNode };
+
+/**
+ * WAI-ARIA tab behaviour for hand-built tab rows: spread `tab(id)` on each tab button and `panel` on the one panel.
+ * Arrow keys, Home and End move and select; only the selected tab is in the Tab order; ids are unique per instance.
+ */
+export function useTabList(ids: string[], active: string, onChange: (id: string) => void) {
+  const base = useId();
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const tabId = (id: string) => `${base}-tab-${id}`;
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const next = event.key === "ArrowRight" ? (index + 1) % ids.length
+      : event.key === "ArrowLeft" ? (index - 1 + ids.length) % ids.length
+        : event.key === "Home" ? 0 : event.key === "End" ? ids.length - 1 : null;
+    const id = next === null ? undefined : ids[next];
+    if (id === undefined) return;
+    event.preventDefault();
+    onChange(id);
+    refs.current[id]?.focus();
+  };
+  const tab = (id: string) => ({
+    id: tabId(id),
+    role: "tab" as const,
+    "aria-selected": id === active,
+    "aria-controls": `${base}-panel`,
+    tabIndex: id === active ? 0 : -1,
+    ref: (el: HTMLButtonElement | null) => { refs.current[id] = el; },
+    onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => onKeyDown(e, ids.indexOf(id)),
+  });
+  const panel = { id: `${base}-panel`, role: "tabpanel" as const, "aria-labelledby": tabId(active), tabIndex: 0 };
+  return { tab, panel };
+}
 
 /** WAI-ARIA tabs with arrow-key navigation. */
 export function Tabs({ tabs, active, onChange, label }: { tabs: TabDef[]; active: string; onChange: (id: string) => void; label: string }) {

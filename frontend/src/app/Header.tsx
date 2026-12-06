@@ -1,12 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useEffect, useRef, useState, type RefObject } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
-import { COVERAGE_LABELS, useDataCoverage } from "../components/CoverageNote";
+import { COVERAGE_LABELS, useDataCoverage, useSyncNow } from "../components/CoverageNote";
+import { useMenu } from "../components/frame";
 import { AlertBell } from "../features/alerts/AlertsPage";
 import { api, describeError } from "../lib/api";
 import { useMe } from "../lib/auth";
 import { useCustomers } from "../lib/customerContext";
+import { accountRole } from "../lib/roleLabel";
 import { ThemeToggle } from "../lib/theme";
 import { CAP, type CoverageKind, type Customer, type DataCoverage } from "../lib/types";
 import { breadcrumbFor } from "./nav";
@@ -54,6 +56,7 @@ export function freshnessText(c: DataCoverage, now = Date.now()): string {
   if (c.last_sync.state === "queued" || c.last_sync.state === "running" || !c.last_sync.ended_at) return "Syncing now";
   const age = ageText(c.last_sync.ended_at, now);
   if (c.last_sync.state !== "completed") return `Last sync failed · ${age}`;
+  if (c.devices === 0) return `No devices yet · ${age}`;
   if (c.complete) return `All ${c.devices} devices read · ${age}`;
   const enabled = Object.values(c.kinds).filter((k) => k.enabled);
   const read = enabled.length ? Math.min(...enabled.map((k) => k.read + k.carried_forward)) : c.devices;
@@ -91,20 +94,11 @@ export function Freshness({ customer }: { customer: Customer }) {
 }
 
 export function SyncNowButton({ customer }: { customer: Customer }) {
-  const qc = useQueryClient();
-  const sync = useMutation({
-    mutationFn: () => api.post<unknown>(`/customers/${customer.id}/sync-runs/`),
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["datasets", customer.id] });
-      void qc.invalidateQueries({ queryKey: ["data-coverage", customer.id] });
-    },
-  });
+  const { sync, label, disabled } = useSyncNow(customer.id);
   if (!customer.my_capabilities.includes(CAP.sync)) return null;
   return (
     <span className="flex items-center gap-2">
-      <button type="button" className="btn-secondary h-9" disabled={sync.isPending || sync.isSuccess} onClick={() => sync.mutate()}>
-        {sync.isPending ? "Syncing…" : sync.isSuccess ? "Sync started" : "Sync now"}
-      </button>
+      <button type="button" className="btn-secondary h-9" disabled={disabled} onClick={() => sync.mutate()}>{label}</button>
       {sync.isError ? <span role="alert" className="max-w-60 text-xs text-red-700">{describeError(sync.error)}</span> : null}
     </span>
   );
@@ -130,17 +124,6 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
-function useDismiss(open: boolean, close: () => void, box: RefObject<HTMLElement | null>, button: RefObject<HTMLButtonElement | null>) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { close(); button.current?.focus(); } };
-    const onDown = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) close(); };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", onDown);
-    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
-  }, [open, close, box, button]);
-}
-
 export function UserMenu() {
   const me = useMe();
   const queryClient = useQueryClient();
@@ -149,7 +132,8 @@ export function UserMenu() {
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const close = useRef(() => setOpen(false)).current;
-  useDismiss(open, close, box, button);
+  useMenu(open, close, box, button);
+  const { selected } = useCustomers();
   const logout = useMutation({
     mutationFn: () => api.post<undefined>("/auth/logout/"),
     onSuccess: () => {
@@ -158,7 +142,7 @@ export function UserMenu() {
     },
   });
   const name = me.display_name || me.email;
-  const role = `${me.is_super_admin ? "Super admin" : "Engineer"} · ${me.auth_source === "oidc" ? "SSO" : "Local account"}`;
+  const role = `${accountRole(me, selected)} · ${me.auth_source === "oidc" ? "SSO" : "Local account"}`;
   return (
     <div ref={box} className="relative">
       <button ref={button} type="button" aria-label="Account" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}

@@ -59,7 +59,12 @@ DEFINITIONS: dict[str, tuple[str, str, str, str]] = {
     ),
     "no_group": ("placement", "Devices with no agent group", "/groups", "Open groups"),
     "wrong_group": ("placement", "Devices in the wrong group", "/group-moves?tab=placement", "Plan moves"),
-    "unexpected_subnet": ("placement", "Devices on an unexpected subnet", "/groups?view=subnets", "Review subnets"),
+    "unexpected_subnet": (
+        "placement",
+        "Devices on an unexpected subnet",
+        "/networks?tab=subnets&subnet_outside=true",
+        "Review subnets",
+    ),
     "stuck_onboarding": ("placement", "Devices stuck in onboarding", "/groups", "Open groups"),
 }
 
@@ -111,7 +116,10 @@ def _unexpected_subnet(customer: Any) -> int:
 
 
 def _stuck_onboarding(customer: Any) -> int:
-    from apps.inventory.models import GroupSetting
+    """Devices in an onboarding group for more than the configured days, counted from when they came into the group:
+    after the newest retained snapshot that showed them elsewhere, or since first seen when none did."""
+    from apps.integrations.models import DatasetGeneration
+    from apps.inventory.models import AssetObservation, GroupSetting
     from apps.inventory.queries import current_observations
 
     onboarding = set(
@@ -123,12 +131,28 @@ def _stuck_onboarding(customer: Any) -> int:
         return 0
     cutoff = timezone.now() - timedelta(days=onboarding_stuck_days())
     rows = current_observations(customer.id).values_list(
-        "generation__integration_instance_id", "group_external_id", "asset__created_at"
+        "asset_id", "generation__integration_instance_id", "group_external_id", "asset__created_at"
     )
-    return sum(1 for inst, group, created in rows if (inst, group) in onboarding and created < cutoff)
+    waiting = {a: (inst, group) for a, inst, group, created in rows if (inst, group) in onboarding and created < cutoff}
+    if not waiting:
+        return 0
+    elsewhere = (
+        AssetObservation.objects.filter(
+            customer=customer,
+            asset_id__in=list(waiting),
+            generation__state__in=[DatasetGeneration.State.PUBLISHED, DatasetGeneration.State.SUPERSEDED],
+            generation__created_at__gte=cutoff,
+        )
+        .exclude(group_external_id="")
+        .values_list("asset_id", "generation__integration_instance_id", "group_external_id")
+    )
+    moved_in_recently = {a for a, inst, group in elsewhere if (inst, group) != waiting[a]}
+    return len(waiting) - len(moved_in_recently)
 
 
 CACHE_SECONDS = 300
+# Bump when the cached figures change shape (v2: dashboard sites carry their source), so a deploy never serves old ones.
+CACHE_SHAPE = "v2"
 
 
 def snapshot_key(prefix: str, customer: Any) -> str:
@@ -140,7 +164,8 @@ def snapshot_key(prefix: str, customer: Any) -> str:
     gens = ",".join(sorted(str(g) for g in current_generations(customer.id).values_list("id", flat=True)))
     version = cache.get(f"okp:ops-version:{customer.id}", 0)
     cfg = PortalSettings.load()
-    return f"okp:{prefix}:{customer.id}:{version}:{cfg.patch_target_pct}:{cfg.onboarding_stuck_days}:{gens}"
+    settings_part = f"{cfg.patch_target_pct}:{cfg.onboarding_stuck_days}"
+    return f"okp:{prefix}:{CACHE_SHAPE}:{customer.id}:{version}:{settings_part}:{gens}"
 
 
 def invalidate(customer: Any) -> None:

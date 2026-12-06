@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, useId } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject, useId } from "react";
 import { Link } from "react-router";
 
 /**
@@ -38,19 +38,40 @@ export function CommandBar({ children, className = "" }: { children: ReactNode; 
 
 export type WidgetMenuItem = { label: string; onSelect: () => void };
 
+/**
+ * Menu-button behaviour (WAI-ARIA menu pattern): opening moves focus to the first item; Arrow keys, Home and End move
+ * between items; Escape closes and returns focus to the button; a click outside closes.
+ */
+export function useMenu(open: boolean, close: () => void, box: RefObject<HTMLElement | null>, button: RefObject<HTMLButtonElement | null>) {
+  useEffect(() => {
+    if (!open) return;
+    const items = () => Array.from(box.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []);
+    items()[0]?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { close(); button.current?.focus(); return; }
+      const list = items();
+      if (!list.length || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+      if (!box.current?.contains(document.activeElement)) return;
+      e.preventDefault();
+      const at = list.indexOf(document.activeElement as HTMLElement);
+      const next = e.key === "Home" ? 0 : e.key === "End" ? list.length - 1
+        : e.key === "ArrowDown" ? (at + 1) % list.length : (at - 1 + list.length) % list.length;
+      list[next]?.focus();
+    };
+    const onDown = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) close(); };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
+  }, [open, close, box, button]);
+}
+
 /** A "⋯" button with a small menu; `label` is the accessible name of both (e.g. "Patching options"). */
 export function OptionsMenu({ label, items }: { label: string; items: WidgetMenuItem[] }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
-    const onDown = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", onDown);
-    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
-  }, [open]);
+  const close = useRef(() => setOpen(false)).current;
+  useMenu(open, close, box, button);
   return (
     <div ref={box} className="relative">
       <button ref={button} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open}

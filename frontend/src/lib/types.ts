@@ -185,7 +185,7 @@ export const LEVELS: { key: FeatureLevel; label: string }[] = [
 /** DEV-01: GET /customers/{id}/assets/issues/ */
 export type DeviceIssueKey = "low_disk" | "offline" | "no_agent" | "no_group" | "missing_data";
 export type DeviceIssues = {
-  issues: { key: DeviceIssueKey; label: string; count: number }[];
+  issues: { key: DeviceIssueKey; label: string; count: number; not_reported?: number }[];
   pending_reboot: null;
   note: string;
   offline_days: number;
@@ -201,6 +201,7 @@ export type PermissionSet = {
   levels: Partial<Record<FeatureKey, FeatureLevel>>;
   builtin: boolean;
   users: number;
+  inactive_users: number;
   updated_at: string;
 };
 
@@ -1139,7 +1140,7 @@ export type OperationsSummary = {
   };
   compliance_trend: { day: string; pct: number | null }[];
   top_errors: { kind: "os" | "third_party"; message: string; count: number }[];
-  sites: { site_external_id: string; site_name: string; devices: number; low_disk: number; not_seen: number; no_group: number; issues: number }[];
+  sites: { instance_id: string; site_external_id: string; site_name: string; devices: number; low_disk: number; not_seen: number; no_group: number; issues: number }[];
 };
 export type PortalSettings = { patch_target_pct: number; onboarding_stuck_days: number; ring_field_name: string };
 

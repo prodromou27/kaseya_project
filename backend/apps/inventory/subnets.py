@@ -170,7 +170,8 @@ def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "subnets": len(rows),
         "by_status": {k: by_status.get(k, 0) for k in ("assigned", "contained", "unassigned")},
         "mixed_groups": sum(1 for r in rows if r["mixed_groups"]),
-        "devices_outside_expected": sum(r["outside_expected"] for r in rows),
+        # A device with adapters in two subnets is one device: count distinct devices, not per subnet.
+        "devices_outside_expected": len(set().union(*(r["_outside"] for r in rows))),
     }
 
 

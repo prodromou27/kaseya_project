@@ -51,6 +51,23 @@ describe("email (SMTP) settings", () => {
     expect(JSON.parse(String(last?.init?.body)).password).toBe("new-pass");
   });
 
+  it("removes the saved password only when asked", async () => {
+    const { calls } = routes({ "PATCH /api/v1/system/smtp/": { body: { ...saved, has_password: false } } });
+    renderApp("/admin?tab=email");
+    const form = await screen.findByRole("form", { name: "Email (SMTP) settings" });
+    const remove = within(form).getByRole("checkbox", { name: "Remove the saved password" });
+    await userEvent.click(remove);
+    expect(within(form).getByLabelText("Password")).toBeDisabled();
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    const patch = calls.find((c) => c.method === "PATCH" && c.url === "/api/v1/system/smtp/");
+    const body = JSON.parse(String(patch?.init?.body));
+    expect(body.clear_password).toBe(true);
+    expect(body).not.toHaveProperty("password");
+    // Once removed there is nothing left to remove.
+    expect(await within(form).findByLabelText("Password")).toHaveAttribute("placeholder", "Not set");
+    expect(within(form).queryByRole("checkbox", { name: "Remove the saved password" })).not.toBeInTheDocument();
+  });
+
   it("sends a test email and shows the result or the reason", async () => {
     const { calls } = routes();
     renderApp("/admin?tab=email");

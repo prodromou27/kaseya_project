@@ -67,6 +67,21 @@ def _common(a, b):
     return n
 
 
+def name_word_strength(prefix, texts):
+    """How many leading letters ``prefix`` shares with a word of the group or site names in ``texts`` (0 below
+    ``MIN_PREFIX``): the same rule ``SuggestionContext.evaluate`` applies to other groups."""
+    best = 0
+    for text in texts:
+        for word in re.findall(r"[a-z]+", (text or "").casefold()):
+            if len(word) < MIN_PREFIX or word in NAME_STOPWORDS:
+                continue
+            common = _common(prefix, word)
+            if common >= MIN_PREFIX:
+                best = max(best, common)
+                break
+    return best
+
+
 def peer_prefixes(hostnames):
     """Prefixes (3-12 letters) shared by at least half of a group's devices: {prefix: (devices, total)}."""
     leads = [naming_prefix(h) for h in hostnames]

@@ -29,8 +29,10 @@ def _pct(part: int, whole: int) -> float | None:
 
 
 def _sites(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    sites: dict[str, dict[str, Any]] = defaultdict(
+    # Keyed by source and site: two sources can both have a site "5".
+    sites: dict[tuple[str, str], dict[str, Any]] = defaultdict(
         lambda: {
+            "instance_id": "",
             "site_external_id": "",
             "site_name": "",
             "devices": 0,
@@ -41,7 +43,8 @@ def _sites(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         }
     )
     for r in rows:
-        s = sites[r["site_external_id"] or ""]
+        s = sites[(r["instance_id"], r["site_external_id"] or "")]
+        s["instance_id"] = r["instance_id"]
         s["site_external_id"] = r["site_external_id"] or ""
         s["site_name"] = r["site_name"] or s["site_name"]
         s["devices"] += 1
@@ -75,6 +78,21 @@ def summary(customer: Any) -> dict[str, Any]:
         data = _summary(customer)
         cache.set(key, data, CACHE_SECONDS)
     return data
+
+
+def os_slices(devices: int, reporting: int, compliant: int, critical: int) -> dict[str, int]:
+    """The OS update ring: four slices that always add up to ``devices``. Devices with updates are the reporting
+    devices that are not up to date (other counts can include devices whose update list is incomplete)."""
+    reporting = min(reporting, devices)
+    compliant = min(compliant, reporting)
+    missing = reporting - compliant
+    critical = min(critical, missing)
+    return {
+        "compliant": compliant,
+        "missing_critical": critical,
+        "missing_other": missing - critical,
+        "not_reporting": devices - reporting,
+    }
 
 
 def _summary(customer: Any) -> dict[str, Any]:
@@ -112,12 +130,7 @@ def _summary(customer: Any) -> dict[str, Any]:
             ).count(),
         },
         "update_status": {
-            "os": {
-                "compliant": os["devices_with_zero_available"],
-                "missing_critical": critical,
-                "missing_other": max(0, os["devices_with_available_updates"] - critical),
-                "not_reporting": max(0, len(rows) - reporting),
-            },
+            "os": os_slices(len(rows), reporting, os["devices_with_zero_available"], critical),
             "third_party": {
                 "current": current,
                 "outdated": sw.get("outdated", 0),

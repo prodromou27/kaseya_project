@@ -10,7 +10,7 @@ const asset = {
   organization_external_id: "1001", client_version: "5.1.2", last_seen_online: "2026-11-12T08:00:00Z",
   last_seen_stale: false, os_name: "Windows 11", os_version: "10.0", manufacturer: "", model: "", serial_number: "SN1",
   domain: "", tags: [], software_status: "collected", software_count: 0, active: true, source: "VSA X",
-  data_basis: "live", generation_id: "g1", as_of: "2026-11-12T09:00:00Z",
+  data_basis: "live", generation_id: "g1", as_of: "2026-11-12T09:00:00Z", instance_id: "i1",
 };
 const health = {
   asset_id: "a1", hostname: "DEMOA-WS001", site_external_id: "2001", site_name: "HQ", group_external_id: "20011",
@@ -33,15 +33,16 @@ const full = {
 };
 const bare = { ...full, health: null, ring: null, details: null, policies: null };
 
-function setup(detail: object) {
+const FAILURE = { id: "n1", asset: "a1", hostname: "DEMOA-WS001", kind: "os", priority: "elevated", occurred_at: "2026-12-03T09:00:00Z",
+  occurred_raw: "", message: "KB5099999 failed with error 0x80070643", patch_policy: "" };
+
+function setup(detail: object, failures: object[] = [FAILURE]) {
   window.sessionStorage.setItem("okp.selectedCustomer", customerA.id);
   return mockFetch({
     "GET /api/v1/auth/me/": { body: makeMe() },
     "GET /api/v1/customers/": { body: page([customerA]) },
     "GET /api/v1/assets/a1/": { body: detail },
-    [`GET /api/v1/customers/${customerA.id}/patch-failures/`]: { body: page([
-      { id: "n1", asset: "a1", hostname: "DEMOA-WS001", kind: "os", priority: "elevated", occurred_at: "2026-12-03T09:00:00Z",
-        occurred_raw: "", message: "KB5099999 failed with error 0x80070643", patch_policy: "" }]) },
+    [`GET /api/v1/customers/${customerA.id}/patch-failures/`]: { body: page(failures) },
   } as never);
 }
 
@@ -81,8 +82,8 @@ describe("device page (DEV-03)", () => {
     expect(screen.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
     expect(within(summaryItem("Status")).getByRole("img", { name: "Fine" })).toBeInTheDocument();
     expect(summaryItem("Status")).toHaveTextContent("Seen recently");
-    expect(within(summaryItem("Site")).getByRole("link", { name: "HQ" })).toHaveAttribute("href", "/assets?site=2001");
-    expect(within(summaryItem("Group")).getByRole("link", { name: "Workstations" })).toHaveAttribute("href", "/assets?group_id=20011");
+    expect(within(summaryItem("Site")).getByRole("link", { name: "HQ" })).toHaveAttribute("href", "/assets?site=2001&instance=i1");
+    expect(within(summaryItem("Group")).getByRole("link", { name: "Workstations" })).toHaveAttribute("href", "/assets?group_id=20011&instance=i1");
     expect(summaryItem("Ring")).toHaveTextContent("Ring 1");
     expect(summaryItem("Patch policy")).toHaveTextContent("Workstation patching");
     expect(summaryItem("Disk")).toHaveTextContent("12% free");
@@ -109,5 +110,18 @@ describe("device page (DEV-03)", () => {
     await waitFor(() => expect(calls.some((c) => c.url.includes("/patch-failures/?") && c.url.includes("asset=a1"))).toBe(true));
     await userEvent.click(screen.getByRole("tab", { name: "Changes" }));
     expect(screen.getByRole("link", { name: /changes for DEMOA-WS001/i })).toHaveAttribute("href", "/changes?q=DEMOA-WS001");
+  });
+
+  it("says patch errors were not reported when the device's notifications were not collected", async () => {
+    setup({ ...full, notifications: { status: "not_collected", collected_at: null, reported: null, stored: null, dropped: null, window_days: 14, items: [] } }, []);
+    const { unmount } = renderApp("/assets/a1");
+    await userEvent.click(await screen.findByRole("tab", { name: "Patching" }));
+    expect(await screen.findByText(/Not reported: notifications were not collected/)).toBeInTheDocument();
+    expect(screen.queryByText(/No patch errors reported/)).not.toBeInTheDocument();
+    unmount();
+    setup({ ...full, notifications: { status: "collected", collected_at: "2026-12-03T09:00:00Z", reported: 0, stored: 0, dropped: 0, window_days: 14, items: [] } }, []);
+    renderApp("/assets/a1");
+    await userEvent.click(await screen.findByRole("tab", { name: "Patching" }));
+    expect(await screen.findByText(/No patch errors reported/)).toBeInTheDocument();
   });
 });

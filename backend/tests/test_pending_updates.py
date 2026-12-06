@@ -71,3 +71,16 @@ def test_pending_device_filters_scoped(world, synced):
     assert [x["hostname"] for x in c.get(url(world.customer_a), {"site": "6"}).json()["results"]] == ["PC2"]
     assert c.get(url(world.customer_a), {"site": "9"}).json()["results"] == []
     assert world.client(world.engineer_b).get(url(world.customer_a)).status_code == 404
+
+
+def test_pending_order_puts_a_release_from_today_before_an_unknown_age():
+    """Deferred review minor: age 0 (released today) is a known age, not "unknown"."""
+    from apps.patching.queries import pending_order
+
+    rows = [
+        {"critical": 0, "age_days": None, "hostname": "A-unknown"},
+        {"critical": 0, "age_days": 0, "hostname": "B-today"},
+        {"critical": 0, "age_days": 9, "hostname": "C-older"},
+        {"critical": 1, "age_days": None, "hostname": "D-critical"},
+    ]
+    assert [r["hostname"] for r in sorted(rows, key=pending_order)] == ["D-critical", "C-older", "B-today", "A-unknown"]

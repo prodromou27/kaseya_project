@@ -120,3 +120,43 @@ def test_custom_field_evidence_from_the_placement_rule(world, layout):  # noqa: 
     assert pc1["suggested"] is None or pc1["suggested"]["external_id"] == "9011"
     pc4 = rows(data)["PC4"]
     assert next(e for e in pc4["evidence"] if e["kind"] == "custom_field")["group"] is None
+
+
+@pytest.fixture
+def unapproved(world, env):  # noqa: F811
+    assert run(env["ma"], world.engineer_a, FixtureVsaTransport(_a_assets())).state == "completed"
+    return env
+
+
+def test_a_subnet_used_only_by_its_own_group_supports_it(world, unapproved):
+    # No approved subnets: HQPC1's subnet 10.0.1.0/24 is seen only on devices of its own group 51.
+    subnet = rows(compare(world.client(world.viewer_a), world.customer_a))["HQPC1"]["evidence"][0]
+    assert subnet["group"]["external_id"] == "51" and subnet["basis"] == "observed_subnet"
+    assert not subnet["ambiguous"]
+
+
+def test_own_group_subnets_count_only_derived_networks(world, unapproved):
+    # Same rules as the suggestions: an address whose network was not derived from a reported mask is not evidence.
+    from apps.inventory.models import IpAddressObservation
+    from apps.inventory.network import CidrStatus
+
+    IpAddressObservation.objects.filter(customer=world.customer_a, address="10.0.1.11").update(
+        network_cidr="10.0.2.0/24", cidr_status=CidrStatus.PREFIX_NOT_REPORTED
+    )
+    subnet = rows(compare(world.client(world.viewer_a), world.customer_a))["BRPC5"]["evidence"][0]
+    assert not subnet["ambiguous"] and subnet["group"]["external_id"] == "61"
+
+
+def test_its_own_group_name_counts_as_name_evidence_like_other_groups_names():
+    # FINPC1 is alone in "Finance"; another group is called "Finland". Both names start like the device name, so the
+    # name evidence is ambiguous - it must not point to Finland just because the own group's name was not compared.
+    from types import SimpleNamespace
+
+    from apps.inventory.placement_compare import _name
+
+    finland = {"external_id": "2", "name": "Finland", "naming_strength": 3, "naming_evidence": ["Finland name"]}
+    o = SimpleNamespace(hostname="FINPC1", site_name="")
+    name = _name(o, {"external_id": "1", "name": "Finance"}, {"suggestions": [finland]}, {})
+    assert name["group"] is None and name["ambiguous"]
+    alone = _name(o, {"external_id": "1", "name": "Finance"}, {"suggestions": []}, {})
+    assert alone["group"] == {"external_id": "1", "name": "Finance"}

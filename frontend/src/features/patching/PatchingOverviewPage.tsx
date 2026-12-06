@@ -27,6 +27,7 @@ function KeyFigures({ data }: { data: PatchingOverview }) {
   const k = data.kpis;
   const below = k.compliance_pct !== null && k.compliance_pct < k.target_pct;
   return (
+    <>
     <section aria-label="Patching key figures" className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
       <KpiTile label="Compliance" value={pct(k.compliance_pct)} hint={`target ${k.target_pct}% · ${k.reporting} of ${k.devices} reporting`}
         to="/windows-updates?state=available"
@@ -38,6 +39,12 @@ function KeyFigures({ data }: { data: PatchingOverview }) {
       <KpiTile label="Not reporting" value={k.not_reporting} hint="no OS update data" status="unknown" statusLabel="Not reporting" />
       <KpiTile label="Reboot required" value="—" hint="Not available from VSA X" status="unknown" statusLabel="Not available" />
     </section>
+    <p className="text-xs text-slate-500">
+      Each device is counted in one tile: <em>Failed</em> first (a patch error in the last 7 days), then <em>Up to date</em> or{" "}
+      <em>Pending</em>, or <em>Not reporting</em>. Compliance looks only at updates: it is the share of reporting devices with nothing
+      available, failed devices included, so it can differ from Up to date ÷ reporting.
+    </p>
+    </>
   );
 }
 

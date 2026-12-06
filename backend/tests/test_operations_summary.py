@@ -125,3 +125,42 @@ def test_third_party_unknown_excludes_excluded_and_unsupported(world, synced, mo
     operations.invalidate(world.customer_a)
     tp = world.client(world.engineer_a).get(url(world.customer_a)).json()["update_status"]["third_party"]
     assert tp == {"current": 6, "outdated": 2, "unknown": 3}
+
+
+@pytest.mark.parametrize(
+    ("devices", "reporting", "compliant", "critical"),
+    [
+        (40, 35, 30, 2),  # consistent counts
+        (40, 35, 30, 9),  # critical counted on devices whose update list is not complete
+        (10, 12, 8, 6),  # more reporting than devices in the list
+    ],
+)
+def test_os_slices_never_add_up_to_more_than_the_devices(devices, reporting, compliant, critical):
+    """Deferred review minor: the OS ring's slices always add up to the device count."""
+    from apps.alerts.operations import os_slices
+
+    s = os_slices(devices, reporting, compliant, critical)
+    assert sum(s.values()) == devices
+    assert min(s.values()) >= 0
+    assert s["compliant"] == min(compliant, reporting, devices)
+
+
+def test_sites_with_the_same_id_in_two_sources_stay_apart():
+    """Deferred review minor: site "5" of one source is not merged with site "5" of another."""
+    from apps.alerts.operations import _sites
+
+    def row(instance, site, name):
+        return {
+            "instance_id": instance,
+            "site_external_id": site,
+            "site_name": name,
+            "disk": "ok",
+            "connectivity": "online",
+            "group_external_id": "",
+        }
+
+    out = _sites([row("i1", "5", "Head office"), row("i2", "5", "Warehouse"), row("i2", "5", "Warehouse")])
+    assert sorted((s["instance_id"], s["site_name"], s["devices"]) for s in out) == [
+        ("i1", "Head office", 1),
+        ("i2", "Warehouse", 2),
+    ]

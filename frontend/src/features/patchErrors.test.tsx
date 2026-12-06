@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { PatchErrorCause, PatchErrorGroup, PatchErrorGroups } from "../lib/types";
 import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
@@ -33,12 +33,12 @@ const CAUSES: PatchErrorCause[] = [
   { code: "0x80070643", meaning: "ERROR_INSTALL_FAILURE: fatal error during installation.", likely_cause: "The installer failed.", fix: "Repair .NET Framework.", reference_url: "https://learn.microsoft.com/x", seeded: true, updated_by: "", updated_at: "2026-12-04T00:00:00Z" },
 ];
 
-function routes(opts: { superAdmin?: boolean } = {}) {
+function routes(opts: { superAdmin?: boolean; windowDays?: number } = {}) {
   window.sessionStorage.setItem("okp.selectedCustomer", customerA.id);
   return mockFetch({
     "GET /api/v1/auth/me/": { body: makeMe(opts.superAdmin ? { is_super_admin: true } : {}) },
     "GET /api/v1/customers/": { body: page([customerA]) },
-    [`GET ${base}/patch-failures/groups/`]: (_init?: RequestInit, url?: URL) => ({ body: { ...GROUPS, days: Number(url?.searchParams.get("days") ?? 14) } }),
+    [`GET ${base}/patch-failures/groups/`]: (_init?: RequestInit, url?: URL) => ({ body: { ...GROUPS, window_days: opts.windowDays ?? GROUPS.window_days, days: Number(url?.searchParams.get("days") ?? 14) } }),
     [`GET ${base}/patch-failures/`]: { body: page([{ id: "n1", asset: "a1", hostname: "PC1", kind: "os", priority: "elevated", occurred_at: "2026-12-03T09:00:00Z", occurred_raw: "", message: "failed with error 0x80070643", patch_policy: "" }]) },
     [`GET ${base}/assets/facets/`]: { body: { os: [] } },
     [`GET ${base}/datasets/`]: { body: [] },
@@ -48,6 +48,8 @@ function routes(opts: { superAdmin?: boolean } = {}) {
       return body.code === "bad" ? { status: 400, body: { error: { code: "validation_error", message: "Invalid input.", details: { code: ["An error code such as 0x80070643 (8 hexadecimal digits)."] }, request_id: "r" } } } : { status: 201, body: { ...CAUSES[0], ...body } };
     },
     "PATCH /api/v1/patch-error-causes/0x80070643/": (init?: RequestInit) => ({ body: { ...CAUSES[0], ...JSON.parse(String(init?.body)), seeded: false } }),
+    "DELETE /api/v1/patch-error-causes/0x80070643/": { status: 403, body: { error: { code: "permission_denied", message: "You do not have permission to perform this action.", request_id: "r" } } },
+    "POST /api/v1/patch-error-causes/restore-built-in/": { body: { restored: 2 } },
   } as never);
 }
 
@@ -104,6 +106,18 @@ describe("patch errors by cause (PAT-06)", () => {
     await waitFor(() => expect(calls.some((c) => c.url.startsWith(`${base}/patch-failures/?`) && c.url.includes("fingerprint="))).toBe(true));
     const req = calls.find((c) => c.url.startsWith(`${base}/patch-failures/?`) && c.url.includes("fingerprint="))?.url ?? "";
     for (const part of ["kind=os", "site=5", "kb=KB5099999", "days=7"]) expect(req).toContain(part);
+    // A device's link keeps the period, so its history shows the same days as the group.
+    const list = await within(card).findByRole("table", { name: "Failures of this error" });
+    expect(within(list).getByRole("link", { name: "PC1" })).toHaveAttribute("href", "/patching/errors?asset=a1&days=7");
+  });
+
+  it("the period offers only what the notification window holds", async () => {
+    routes({ windowDays: 14 });
+    renderApp("/patching/errors");
+    await screen.findByRole("article", { name: /0x80070643/ });
+    const period = screen.getByLabelText("Period");
+    const options = within(period).getAllByRole("option").map((o) => o.textContent);
+    expect(options).toEqual(["Last day", "Last 7 days", "Last 14 days"]);
   });
 
   it("a group without a cause says so and offers super admins to add one", async () => {
@@ -151,5 +165,25 @@ describe("patch errors by cause (PAT-06)", () => {
     await userEvent.type(within(add2).getByLabelText("Meaning"), "x");
     await userEvent.click(within(add2).getByRole("button", { name: "Add" }));
     expect(await within(add2).findByRole("alert")).toHaveTextContent("8 hexadecimal digits");
+  });
+
+  it("the cause library says when a delete failed, moves focus with editing and restores built-in causes", async () => {
+    const { calls } = routes({ superAdmin: true });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderApp("/admin?tab=patch-causes");
+    const table = await screen.findByRole("table", { name: "Patch error causes" });
+    await userEvent.click(within(table).getByRole("button", { name: "Delete 0x80070643" }));
+    expect(await within(table).findByRole("alert")).toHaveTextContent("Could not delete");
+
+    const editButton = within(table).getByRole("button", { name: "Edit 0x80070643" });
+    await userEvent.click(editButton);
+    const edit = screen.getByRole("form", { name: "Edit 0x80070643" });
+    expect(within(edit).getByLabelText("Meaning")).toHaveFocus();
+    await userEvent.click(within(edit).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(within(table).getByRole("button", { name: "Edit 0x80070643" })).toHaveFocus());
+
+    await userEvent.click(screen.getByRole("button", { name: "Restore deleted built-in causes" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === "/api/v1/patch-error-causes/restore-built-in/")).toBe(true));
+    expect(await screen.findByText("2 built-in causes restored.")).toBeInTheDocument();
   });
 });

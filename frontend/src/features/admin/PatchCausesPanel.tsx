@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 
 import { QueryBoundary } from "../../components/States";
@@ -17,6 +17,8 @@ function CauseForm({ label, initial, withCode, submit, onDone }: {
 }) {
   const qc = useQueryClient();
   const [d, setD] = useState(initial);
+  const meaningRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (!withCode) meaningRef.current?.focus(); }, [withCode]);
   const save = useMutation({
     mutationFn: () => withCode
       ? api.post<PatchErrorCause>("/patch-error-causes/", d)
@@ -33,8 +35,9 @@ function CauseForm({ label, initial, withCode, submit, onDone }: {
   return (
     <form aria-label={label} onSubmit={onSubmit} className="space-y-2 rounded border border-slate-200 bg-white p-4">
       <h3 className="text-sm font-semibold">{label}</h3>
-      {withCode ? <Field label="Error code" hint="0x followed by 8 hexadecimal digits, for example 0x80070643.">{(id, h) => <input id={id} aria-describedby={h} className="input w-40" value={d.code} onChange={set("code")} />}</Field> : null}
-      <Field label="Meaning" hint="The documented meaning of the code.">{(id, h) => <input id={id} aria-describedby={h} className="input w-full" maxLength={255} value={d.meaning} onChange={set("meaning")} />}</Field>
+      {withCode ? <Field label="Error code" hint="0x8 followed by 7 hexadecimal digits, for example 0x80070643 (failure codes only).">{(id, h) => <input id={id} aria-describedby={h} className="input w-40" value={d.code} onChange={set("code")} />}</Field> : null}
+      {/* Editing starts in the first editable field (the code is fixed). */}
+      <Field label="Meaning" hint="The documented meaning of the code.">{(id, h) => <input id={id} aria-describedby={h} className="input w-full" maxLength={255} value={d.meaning} onChange={set("meaning")} ref={meaningRef} />}</Field>
       <Field label="Likely cause">{(id, h) => <textarea id={id} aria-describedby={h} className="input w-full" rows={2} maxLength={1000} value={d.likely_cause} onChange={set("likely_cause")} />}</Field>
       <Field label="Fix">{(id, h) => <textarea id={id} aria-describedby={h} className="input w-full" rows={2} maxLength={1000} value={d.fix} onChange={set("fix")} />}</Field>
       <Field label="Reference link" hint="Optional. A page that documents the code.">{(id, h) => <input id={id} aria-describedby={h} className="input w-full" type="url" maxLength={500} value={d.reference_url} onChange={set("reference_url")} />}</Field>
@@ -55,8 +58,31 @@ function DeleteButton({ code }: { code: string }) {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: KEY }); void qc.invalidateQueries({ queryKey: ["patch-error-groups"] }); },
   });
   return (
-    <button type="button" className="text-xs font-medium text-red-700 hover:underline" aria-label={`Delete ${code}`} disabled={del.isPending}
-      onClick={() => { if (window.confirm(`Delete the cause for ${code}?`)) del.mutate(); }}>Delete</button>
+    <>
+      <button type="button" className="text-xs font-medium text-red-700 hover:underline" aria-label={`Delete ${code}`} disabled={del.isPending}
+        onClick={() => { if (window.confirm(`Delete the cause for ${code}?`)) del.mutate(); }}>Delete</button>
+      {del.isError ? <span role="alert" className="ml-2 text-xs text-red-700">Could not delete. {describeError(del.error)}</span> : null}
+    </>
+  );
+}
+
+/** Brings back built-in causes that were deleted; edited and added causes are kept as they are. */
+function RestoreBuiltIn() {
+  const qc = useQueryClient();
+  const restore = useMutation({
+    mutationFn: () => api.post<{ restored: number }>("/patch-error-causes/restore-built-in/"),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: KEY }); void qc.invalidateQueries({ queryKey: ["patch-error-groups"] }); },
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" className="btn-secondary" disabled={restore.isPending} onClick={() => restore.mutate()}>Restore deleted built-in causes</button>
+      {restore.isSuccess ? (
+        <span role="status" className="text-sm text-emerald-800">
+          {restore.data.restored ? `${restore.data.restored} built-in ${restore.data.restored === 1 ? "cause" : "causes"} restored.` : "No built-in cause was missing."}
+        </span>
+      ) : null}
+      {restore.isError ? <span role="alert" className="text-sm text-red-700">{describeError(restore.error)}</span> : null}
+    </div>
   );
 }
 
@@ -64,6 +90,12 @@ function DeleteButton({ code }: { code: string }) {
 export function PatchCausesPanel() {
   const [params] = useSearchParams();
   const [editing, setEditing] = useState<string | null>(null);
+  // After an edit closes, focus goes back to that row's Edit button.
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  const editButtons = useRef<Record<string, HTMLButtonElement | null>>({});
+  useEffect(() => {
+    if (returnTo && editing === null) { editButtons.current[returnTo]?.focus(); setReturnTo(null); }
+  }, [returnTo, editing]);
   const query = useQuery({ queryKey: KEY, queryFn: ({ signal }) => api.get<PatchErrorCause[]>("/patch-error-causes/", undefined, signal) });
   const prefill = /^0x[0-9a-f]{8}$/i.test(params.get("code") ?? "") ? (params.get("code") ?? "").toLowerCase() : "";
   return (
@@ -72,6 +104,7 @@ export function PatchCausesPanel() {
         Patching → Errors shows the meaning, likely cause and fix of each error code from this library. It started with common Windows Update and system error codes; meanings come from Microsoft's published references, the likely cause and fix are general guidance. Every change is audited.
       </p>
       <CauseForm key={`add-${prefill}`} label="Add a cause" initial={{ ...EMPTY, code: prefill }} withCode submit="Add" />
+      <RestoreBuiltIn />
       <QueryBoundary query={query}>
         {(rows) => (
           <div className="overflow-x-auto rounded border border-slate-200 bg-white">
@@ -82,7 +115,7 @@ export function PatchCausesPanel() {
               <tbody className="divide-y divide-slate-100">
                 {rows.map((c) => editing === c.code ? (
                   <tr key={c.code}><td colSpan={5} className="p-3">
-                    <CauseForm label={`Edit ${c.code}`} initial={{ code: c.code, meaning: c.meaning, likely_cause: c.likely_cause, fix: c.fix, reference_url: c.reference_url }} withCode={false} submit="Save" onDone={() => setEditing(null)} />
+                    <CauseForm label={`Edit ${c.code}`} initial={{ code: c.code, meaning: c.meaning, likely_cause: c.likely_cause, fix: c.fix, reference_url: c.reference_url }} withCode={false} submit="Save" onDone={() => { setReturnTo(c.code); setEditing(null); }} />
                   </td></tr>
                 ) : (
                   <tr key={c.code}>
@@ -91,7 +124,7 @@ export function PatchCausesPanel() {
                     <td className="px-3 py-2 text-xs text-slate-600">{c.likely_cause}{c.fix ? <span className="block text-slate-800">Fix: {c.fix}</span> : null}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-xs text-slate-500">{c.seeded ? "Seeded" : `${c.updated_by || "—"}, ${c.updated_at.slice(0, 10)}`}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-right">
-                      <button type="button" className="mr-3 text-xs font-medium text-sky-800 hover:underline" aria-label={`Edit ${c.code}`} onClick={() => setEditing(c.code)}>Edit</button>
+                      <button type="button" ref={(el) => { editButtons.current[c.code] = el; }} className="mr-3 text-xs font-medium text-sky-800 hover:underline" aria-label={`Edit ${c.code}`} onClick={() => setEditing(c.code)}>Edit</button>
                       <DeleteButton code={c.code} />
                     </td>
                   </tr>

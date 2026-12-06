@@ -67,16 +67,15 @@ def groups(
 
     days = window(days)
     qs = failures.failures(customer_id, kind=kind, q=q, days=days, asset=asset, device_scope=device_scope)
-    if kb:
-        qs = qs.filter(message__icontains=kb)
-    if code:
-        qs = qs.filter(message__icontains=code)
+    qs = failures.names_kb_or_code(qs, kb, code)
     if asset_ids is not None:
         qs = qs.filter(asset_id__in=asset_ids)
     rows = list(qs.values("asset_id", "occurred_at", "message", "fetch__observation__hostname"))
     where = placement(customer_id)
+    # The window is the last ``days`` x 24 hours, so it starts part-way through a day: that day is in the trend too.
     today = timezone.localdate()
-    day_list = [today - timedelta(days=i) for i in range(days - 1, -1, -1)]
+    first = timezone.localdate(timezone.now() - timedelta(days=days))
+    day_list = [first + timedelta(days=i) for i in range((today - first).days + 1)]
     acc: dict[str, dict[str, Any]] = {}
     for r in rows:
         host = r["fetch__observation__hostname"] or ""
@@ -127,6 +126,9 @@ def groups(
     if asset_ids is not None:
         in_scope = in_scope.filter(asset_id__in=asset_ids)
         fetches = fetches.filter(asset_id__in=asset_ids)
+    if asset:  # one device selected: coverage is about that device
+        in_scope = in_scope.filter(asset_id=asset)
+        fetches = fetches.filter(asset_id=asset)
     if device_scope:
         scoped = failures.assets_in_scope(customer_id, device_scope)
         in_scope = in_scope.filter(asset_id__in=scoped)

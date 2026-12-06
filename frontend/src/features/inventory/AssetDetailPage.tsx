@@ -64,11 +64,13 @@ function Summary({ detail }: { detail: AssetDetail }) {
   const ring = detail.ring;
   const ipv4 = (detail.details?.network_status === "collected" ? detail.details.adapters : [])
     .flatMap((ad) => ad.addresses.filter((x) => x.version === 4).map((x) => x.address));
+  // The source too, so a customer with two sources that reuse an ID opens only this device's site or group.
+  const src = a.instance_id ? `&instance=${encodeURIComponent(a.instance_id)}` : "";
   const items: [string, ReactNode][] = [
     ["Status", conn ? <span className="inline-flex items-center gap-1.5"><StatusIcon status={conn[0]} />{conn[1]}
       {h?.days_since_seen != null ? <span className="text-xs text-slate-500">({h.days_since_seen} days since seen)</span> : null}</span> : NOT_REPORTED],
-    ["Site", a.site_external_id ? <Link className="text-sky-800 hover:underline" to={`/assets?site=${encodeURIComponent(a.site_external_id)}`}>{a.site_name || a.site_external_id}</Link> : NOT_REPORTED],
-    ["Group", a.group_external_id ? <Link className="text-sky-800 hover:underline" to={`/assets?group_id=${encodeURIComponent(a.group_external_id)}`}>{a.group_name || a.group_external_id}</Link> : NOT_REPORTED],
+    ["Site", a.site_external_id ? <Link className="text-sky-800 hover:underline" to={`/assets?site=${encodeURIComponent(a.site_external_id)}${src}`}>{a.site_name || a.site_external_id}</Link> : NOT_REPORTED],
+    ["Group", a.group_external_id ? <Link className="text-sky-800 hover:underline" to={`/assets?group_id=${encodeURIComponent(a.group_external_id)}${src}`}>{a.group_name || a.group_external_id}</Link> : NOT_REPORTED],
     ["Ring", !ring || ring.status !== "collected" ? NOT_REPORTED : ring.value || <span className="text-slate-500">No ring set ({ring.field} is empty)</span>],
     ["Patch policy", detail.policies?.patch_policy_name || NOT_REPORTED],
     ["Disk", h && h.worst_disk_free_pct !== null ? <span className="inline-flex items-center gap-1.5">
@@ -103,7 +105,9 @@ function DevicePatching({ detail }: { detail: AssetDetail }) {
         <h2 className="text-sm font-semibold text-slate-800">Patch errors</h2>
         {!detail.in_current_dataset ? <Notice tone="warn">Not in the current dataset.</Notice> : <QueryBoundary query={errors}>
           {(d) => <DataTable caption="Patch errors" rows={d.results} total={d.count} getRowId={(r) => r.id}
-            emptyTitle="No patch errors reported for this device in the notifications collected."
+            emptyTitle={["collected", "carried_forward"].includes(detail.notifications?.status ?? "")
+              ? "No patch errors reported for this device in the notifications collected."
+              : "Not reported: notifications were not collected for this device, so its patch errors are unknown."}
             columns={[
               { header: "When", cell: ({ row }) => row.original.occurred_at ? formatUtc(row.original.occurred_at) : row.original.occurred_raw || "not reported" },
               { header: "Kind", cell: ({ row }) => row.original.kind === "os" ? "OS update" : "Third-party" },
@@ -370,7 +374,7 @@ function RefreshDetails({ assetId }: { assetId: string }) {
   const refresh = useMutation({ mutationFn: () => api.post<{ detail: string }>(`/assets/${assetId}/refresh-details/`) });
   if (refresh.isSuccess) return <span role="status" className="text-emerald-800">Refresh requested: updates, policies, notifications and custom fields are fetched on the sync that just started.</span>;
   return <span className="ml-auto inline-flex items-center gap-2">
-    {refresh.isError ? <span role="alert" className="text-rose-800">{refresh.error instanceof Error ? refresh.error.message : "Could not request a refresh."}</span> : null}
+    {refresh.isError ? <span role="alert" className="text-red-700">{refresh.error instanceof Error ? refresh.error.message : "Could not request a refresh."}</span> : null}
     <button type="button" className="btn-secondary" disabled={refresh.isPending} onClick={() => refresh.mutate()}
             title="Details are normally fetched once a day (patches, notifications) or once a week (policies, custom fields).">
       {refresh.isPending ? "Requesting…" : "Refresh details now"}

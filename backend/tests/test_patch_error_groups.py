@@ -97,7 +97,7 @@ def test_groups_by_code_with_cause(world, synced):
     assert sorted(g["kbs"]) == ["KB5099123", "KB5099999"]
     assert "installation" in g["cause"]["meaning"].lower()
     assert g["cause"]["reference_url"].startswith("https://learn.microsoft.com/")
-    assert len(g["trend"]) == 7 and sum(p["failures"] for p in g["trend"]) == 3
+    assert len(g["trend"]) == 8 and sum(p["failures"] for p in g["trend"]) == 3  # 7 x 24 h touch 8 days
     assert g["first_seen"] < g["last_seen"]
     assert data["groups"][0]["fingerprint"] == "code:0x80070643"  # most devices first (tie on devices: failures)
     assert data["coverage"]["devices"] == 4
@@ -131,7 +131,8 @@ def test_groups_filters_kind_kb_code(world, synced):
     assert [g["code"] for g in c.get(url(world.customer_a), {"code": "80070643"}).json()["groups"]] == ["0x80070643"]
     assert c.get(url(world.customer_a), {"code": "nonsense"}).status_code == 400
     one_day = c.get(url(world.customer_a), {"days": 1}).json()
-    assert one_day["days"] == 1 and len(one_day["groups"][0]["trend"]) == 1
+    # The last 24 hours reach into yesterday, so the trend shows yesterday and today.
+    assert one_day["days"] == 1 and len(one_day["groups"][0]["trend"]) == 2
     code_group = next(g for g in one_day["groups"] if g["code"])
     assert code_group["failures"] == 2  # the one 30 hours ago is outside the day
 
@@ -153,3 +154,42 @@ def test_groups_device_filters_scoped(world, synced):
     assert [(g["code"], g["devices"]) for g in r] == [("0x80070643", 1)]
     assert world.client(world.engineer_b).get(url(world.customer_a)).status_code in (403, 404)
     assert c.get(url(world.customer_b)).status_code in (403, 404)
+
+
+def test_kb_filter_matches_the_whole_number(world, synced):
+    """Deferred review minor: KB509912 is not KB5099123."""
+    c = world.client(world.viewer_a)
+    assert c.get(url(world.customer_a), {"kb": "KB509912"}).json()["groups"] == []
+    assert c.get(url(world.customer_a, ""), {"kb": "KB509912"}).json()["results"] == []
+    assert len(c.get(url(world.customer_a, ""), {"kb": "KB5099123"}).json()["results"]) == 2
+
+
+def test_errors_of_another_customer_are_not_readable(world, synced):
+    """Deferred review minor: the grouped errors, the failure list and a group's failures stay with their customer."""
+    other = world.client(world.engineer_b)
+    for suffix, params in (("groups/", {}), ("", {}), ("", {"fingerprint": "code:0x80070643"})):
+        assert other.get(url(world.customer_a, suffix), params).status_code in (403, 404)
+    mine = world.client(world.engineer_b).get(url(world.customer_b)).json()
+    assert mine["groups"] == [] and mine["coverage"]["devices"] == 0
+
+
+def test_trend_covers_the_first_partial_day(world, synced):
+    """Deferred review minor: a failure early in the window (yesterday, for "last day") is in the trend too."""
+    from django.utils import timezone
+
+    from apps.inventory.models import DeviceNotification
+
+    early = timezone.now() - timedelta(hours=23, minutes=59)
+    DeviceNotification.objects.filter(customer=world.customer_a, message=TP_2).update(occurred_at=early)
+    body = world.client(world.viewer_a).get(url(world.customer_a), {"days": 1}).json()
+    for g in body["groups"]:
+        assert sum(t["failures"] for t in g["trend"]) == g["failures"], g["fingerprint"]
+
+
+def test_coverage_follows_the_one_device_filter(world, synced):
+    """Deferred review minor: with one device selected, coverage counts that device only."""
+    from apps.inventory.queries import current_observations
+
+    one = current_observations(world.customer_a.id).get(hostname="PC2")
+    body = world.client(world.viewer_a).get(url(world.customer_a), {"asset": str(one.asset_id)}).json()
+    assert body["coverage"]["devices"] == 1

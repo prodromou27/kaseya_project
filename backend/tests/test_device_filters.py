@@ -244,3 +244,29 @@ def test_filters_are_validated_and_work_for_jobs_and_exports(world, demo):  # no
     # Another customer's devices never appear.
     other = world.client(world.engineer_b).get(f"/api/v1/customers/{world.customer_b.id}/assets/", {"role": "server"})
     assert other.status_code == 200 and other.json()["count"] == 0
+
+
+def test_devices_without_a_site(world, demo):  # noqa: F811
+    """Deferred review minor: the dashboard's "(no site)" row opens exactly the devices without a site."""
+    obs = current(world)
+    blank = {str(o.asset_id) for o in obs[:2]}
+    AssetObservation.objects.filter(pk__in=[o.pk for o in obs[:2]]).update(site_external_id="", site_name="")
+    assert ids(world, site="__none__") == blank
+    assert ids(world, site="__none__").isdisjoint(ids(world, site=obs[2].site_external_id))
+
+
+def test_offline_issue_keeps_its_day_count_on_other_lists(world, demo):  # noqa: F811
+    # Lists that take the device filters (compare, patch failures, reports) read them through population.asset_ids.
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.inventory import population
+
+    obs = current(world)
+    AssetObservation.objects.filter(pk__in=[o.pk for o in obs]).update(last_seen_online=timezone.now())
+    AssetObservation.objects.filter(pk=obs[0].pk).update(last_seen_online=timezone.now() - timedelta(days=10))
+    picked = population.asset_ids(world.customer_a, {"issue": "offline", "offline_days": "30"})
+    assert picked is not None and list(picked) == []
+    picked = population.asset_ids(world.customer_a, {"issue": "offline", "offline_days": "5"})
+    assert {p["asset_id"] for p in picked} == {obs[0].asset_id}

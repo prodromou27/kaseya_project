@@ -183,6 +183,16 @@ def fingerprint(message: str, hostname: str = "") -> tuple[str, str]:
     return "msg:" + hashlib.sha256(normalized(message, hostname).encode()).hexdigest()[:16], ""
 
 
+def names_kb_or_code(qs: Any, kb: str = "", code: str = "") -> Any:
+    """Failures whose message names this KB or error code as a whole number: KB509912 does not match KB5099123.
+    Both are validated first (``KB`` + digits, ``0x`` + 8 hex digits), so they are safe inside the pattern."""
+    if kb:
+        qs = qs.filter(message__iregex=rf"{re.escape(kb)}(?![0-9])")
+    if code:
+        qs = qs.filter(message__iregex=rf"{re.escape(code)}(?![0-9a-f])")
+    return qs
+
+
 def extract_kbs(message: str) -> list[str]:
     """KB numbers named in the message, uppercase, in order, without repeats."""
     return list(dict.fromkeys(f"KB{n}" for n in _KB.findall(message or "")))

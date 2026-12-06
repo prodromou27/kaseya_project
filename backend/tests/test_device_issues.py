@@ -77,3 +77,12 @@ def test_issue_counts_scoped(world, synced):  # noqa: F811
 
 def test_unknown_issue_is_rejected(world, synced):  # noqa: F811
     assert world.client(world.viewer_a).get(url(world.customer_a), {"issue": "pending_reboot"}).status_code == 400
+
+
+def test_low_disk_says_how_many_devices_did_not_report_disks(world, synced):  # noqa: F811
+    # A device whose disks were never collected is neither low on disk nor healthy: the tile says it is unknown.
+    AssetObservation.objects.filter(pk=obs(world, "PC4").pk).update(disks_status="not_collected")
+    body = world.client(world.viewer_a).get(url(world.customer_a, "issues/")).json()
+    by_key = {i["key"]: i for i in body["issues"]}
+    assert by_key["low_disk"]["not_reported"] == 1
+    assert all(i["not_reported"] == 0 for k, i in by_key.items() if k != "low_disk")

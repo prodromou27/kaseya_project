@@ -144,7 +144,7 @@ function FollowSettings() {
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <CheckRow id="follow-digest" label="Send me a daily email digest" hint="Once a day, the updates you have not read yet: titles and links only."
               checked={p.email_digest} disabled={!p.email_available || save.isPending} onChange={() => save.mutate({ email_digest: !p.email_digest })} />
-            {!p.email_available ? <p className="mt-2 text-xs text-amber-800">Email is not set up for this portal. A super administrator can set it up under Settings → Email.</p> : null}
+            {!p.email_available ? <p className="mt-2 text-xs text-amber-800">Email is not set up for this portal. A super administrator can set it up under Settings → Portal → Email (SMTP).</p> : null}
           </div>
           {save.isError ? <p role="alert" className="text-sm text-red-700">{describeError(save.error)}</p> : null}
         </div>

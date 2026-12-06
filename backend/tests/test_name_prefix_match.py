@@ -143,3 +143,15 @@ def test_ring_check_prefix_needs_assign_capability(world, ready):  # noqa: F811
     url = f"{base(world)}/custom-field-jobs/check-prefix/"
     assert world.client(world.viewer_a).post(url, body, format="json").status_code in (403, 404)
     assert world.client(world.engineer_b).post(url, body, format="json").status_code in (403, 404)
+
+
+def test_a_file_without_a_name_column_is_not_compared_to_names(world, demo):  # noqa: F811
+    """Deferred review minor: a serial or device ID is never compared with device names."""
+    obs = rename(world, ["PC-SERIAL-LOOKALIKE"])
+    records = matching.from_rows(
+        [(2, ["pc-serial-lookalike", ""]), (3, ["", "PC-SERIAL-LOOKALIKE"])], {"serial": 0, "hostname": 1}
+    )
+    items = matching.match_prefix(world.customer_a, demo, records)
+    assert [(i["input_row"], i["match_status"]) for i in items] == [(2, "invalid"), (3, "matched")]
+    assert items[0]["match_note"] == "No name on this line: match by name needs a name column"
+    assert items[1]["asset_id"] == obs[0].asset_id

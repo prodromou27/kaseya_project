@@ -195,4 +195,12 @@ describe("trend chart", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(4);
     expect(within(table).getByText("n/a")).toBeInTheDocument(); // gaps are shown, never interpolated
   });
+
+  it("takes every colour from the theme, so the dark theme applies", () => {
+    const { container } = render(<TrendChart {...props} />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.outerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+    expect(svg?.querySelector("polyline")?.getAttribute("style")).toContain("var(--color-chart-1)");
+  });
 });

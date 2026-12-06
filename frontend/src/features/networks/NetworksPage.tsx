@@ -33,7 +33,7 @@ function ExpectedSubnetsReview({ customer }: { customer: Customer }) {
   });
   const scopeLink = (r: ExpectedSubnet) => r.scope_type === "group"
     ? <Link className="text-sky-800 hover:underline" to={`/groups/${r.scope_external_id}${r.integration_instance ? `?instance=${r.integration_instance}` : ""}`}>group {r.scope_external_id}</Link>
-    : <Link className="text-sky-800 hover:underline" to={`/assets?site=${encodeURIComponent(r.scope_external_id)}`}>site {r.scope_external_id}</Link>;
+    : <Link className="text-sky-800 hover:underline" to={`/assets?site=${encodeURIComponent(r.scope_external_id)}${r.integration_instance ? `&instance=${r.integration_instance}` : ""}`}>site {r.scope_external_id}</Link>;
   return (
     <div className="space-y-3">
       <Field label="State">{(id) => (

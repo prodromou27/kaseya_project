@@ -17,7 +17,8 @@ export function GroupMovesNav() {
     { to: "/groups?view=list&purpose=onboarding", label: "Onboarding destinations",
       match: (p, q) => p === "/groups" && q.get("purpose") === "onboarding" },
     { to: "/placement", label: "Placement" },
-    { to: "/group-moves?tab=results", label: "History & jobs", match: tabIs("results") },
+    // Without the propose permission every Group moves tab shows History & jobs, so that link is the current one.
+    { to: "/group-moves?tab=results", label: "History & jobs", match: canList ? tabIs("results") : (p) => p === "/group-moves" },
     { to: "/onboarding", label: "Onboarding check" },
   ];
   return <AreaNav label="Group moves pages" pages={pages} />;

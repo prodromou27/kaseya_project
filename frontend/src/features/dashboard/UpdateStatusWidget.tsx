@@ -34,14 +34,17 @@ function Donut({ parts, label }: { parts: Slice[]; label: string }) {
   const r = 40;
   const circumference = 2 * Math.PI * r;
   let offset = 0;
+  const shown = parts.filter((p) => p.value);
+  const gap = shown.length > 1 ? 1 : 0; // a single slice is a closed ring
   return (
     <svg viewBox="0 0 100 100" className="h-32 w-32 shrink-0" role="img" aria-label={`${label}: ${parts.map((p) => `${p.label} ${p.value}`).join(", ")}`}>
-      <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-slate-100)" strokeWidth="14" />
-      {total ? parts.filter((p) => p.value).map((p) => {
+      {/* The grey track only for an empty ring: under segments it would show in the gaps instead of the card. */}
+      {total ? null : <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-slate-100)" strokeWidth="14" />}
+      {total ? shown.map((p) => {
         const len = (p.value / total) * circumference;
         const seg = (
           <circle key={p.label} cx="50" cy="50" r={r} fill="none" stroke={p.color} strokeWidth="14"
-            strokeDasharray={`${Math.max(0, len - 1)} ${circumference}`} strokeDashoffset={-offset} transform="rotate(-90 50 50)">
+            strokeDasharray={`${Math.max(0, len - gap)} ${circumference}`} strokeDashoffset={-offset} transform="rotate(-90 50 50)">
             <title>{`${p.label}: ${p.value}`}</title>
           </circle>
         );

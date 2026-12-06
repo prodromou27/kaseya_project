@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
+import { currentUrl, customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
 import { breadcrumbFor, NAV_ITEMS } from "./nav";
 
 const OLD_ROUTES = [
@@ -76,6 +76,21 @@ describe("main menu", () => {
     const device = await within(screen.getByRole("listbox", { name: "Search results" })).findByRole("option", { name: /PC1/ });
     await userEvent.click(device);
     await waitFor(() => expect(calls.some((c) => c.url.startsWith("/api/v1/assets/a1/"))).toBe(true));
+  });
+
+  it("Enter right after typing never opens a result of the earlier text", async () => {
+    const hit = { asset_id: "a1", hostname: "PC1", customer_id: customerA.id, customer_code: "ACME", customer_name: "Acme Ltd",
+      site: "HQ", group: "Office", os: "Windows 11", last_seen_online: null };
+    routes(makeMe(), {
+      "GET /api/v1/assets/lookup/": (_: unknown, url: URL) => ({ body: { results: url.searchParams.get("q") === "PC1" ? [hit] : [] } }),
+    });
+    renderApp("/");
+    const box = await screen.findByRole("combobox", { name: "Search everything" });
+    await userEvent.type(box, "PC1");
+    await within(screen.getByRole("listbox", { name: "Search results" })).findByRole("option", { name: /PC1/ });
+    await userEvent.type(box, "9{Enter}"); // the results still on screen are for "PC1"
+    await new Promise((r) => setTimeout(r, 400));
+    expect(currentUrl()).toBe("/");
   });
 
   it("breadcrumbFor places pages under their section and item", () => {

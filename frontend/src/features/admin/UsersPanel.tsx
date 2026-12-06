@@ -102,7 +102,19 @@ function DeleteUser({ user, onDone }: { user: PortalUser; onDone: (mode: string)
 export function UsersPanel() {
   const me = useMe();
   const qc = useQueryClient();
-  const query = useQuery({ queryKey: ["users"], queryFn: ({ signal }) => api.get<Paginated<PortalUser>>("/users/", { page_size: 200 }, signal) });
+  // Every page, so an install with more than 200 accounts still lists them all.
+  const query = useQuery({
+    queryKey: ["users"],
+    queryFn: async ({ signal }) => {
+      const all: PortalUser[] = [];
+      for (let page = 1; ; page += 1) {
+        const r = await api.get<Paginated<PortalUser>>("/users/", { page_size: 200, page }, signal);
+        all.push(...r.results);
+        if (!r.next) break;
+      }
+      return { count: all.length, next: null, previous: null, results: all } satisfies Paginated<PortalUser>;
+    },
+  });
   const sets = usePermissionSets();
   const [open, setOpen] = useState<{ id: string; kind: "edit" | "delete" } | null>(null);
   const [result, setResult] = useState("");

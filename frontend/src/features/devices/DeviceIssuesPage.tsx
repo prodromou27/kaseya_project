@@ -32,11 +32,16 @@ function Issues({ customer }: { customer: Customer }) {
         {(data) => (
           <>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {data.issues.map((i) => (
-                <KpiTile key={i.key} label={i.label} value={i.count} to={`/assets?issue=${i.key}&offline_days=${data.offline_days}`}
-                  status={i.count ? "warn" : "ok"} statusLabel={i.count ? `${i.count} devices need attention` : "No devices"}
-                  hint={i.count ? "View devices" : "Nothing to do"} />
-              ))}
+              {data.issues.map((i) => {
+                // Devices that did not report what the issue needs (disks) are unknown, so 0 is not "Nothing to do".
+                const unknown = i.not_reported ? `${i.not_reported} ${i.not_reported === 1 ? "device" : "devices"} did not report disks` : "";
+                return (
+                  <KpiTile key={i.key} label={i.label} value={i.count} to={`/assets?issue=${i.key}&offline_days=${data.offline_days}`}
+                    status={i.count ? "warn" : unknown ? "unknown" : "ok"}
+                    statusLabel={i.count ? `${i.count} devices need attention` : unknown || "No devices"}
+                    hint={i.count ? (unknown ? `View devices · ${unknown}` : "View devices") : unknown || "Nothing to do"} />
+                );
+              })}
               <div className="rounded-[var(--radius-card)] border border-dashed border-slate-300 bg-white p-3">
                 <span className="flex items-center justify-between text-xs font-medium text-slate-500">
                   <span>Pending reboot</span><StatusIcon status="unknown" label="Not collected" />

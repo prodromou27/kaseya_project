@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -179,3 +180,44 @@ def test_a_viewer_may_hide_an_alert_only_for_themselves(world, synced):
     assert list(IssueAck.objects.values_list("user_id", flat=True)) == [world.viewer_a.id]
     other = _by_key(world.client(world.engineer_a).get(url(world.customer_a)).json()["issues"])["low_disk"]
     assert other["acknowledged"] is False
+
+
+def test_stuck_in_onboarding_counts_from_the_move_into_the_group(world, synced):
+    """Deferred review minor: a device moved back into an onboarding group is not stuck the day it arrives."""
+    from apps.integrations.models import DatasetGeneration
+    from apps.inventory.models import Asset, AssetObservation, GroupSetting
+    from apps.inventory.queries import current_observations
+
+    obs = list(current_observations(world.customer_a.id).exclude(group_external_id=""))
+    moved = obs[0]
+    GroupSetting.objects.create(
+        customer=world.customer_a,
+        integration_instance=moved.generation.integration_instance,
+        group_external_id=moved.group_external_id,
+        is_onboarding=True,
+    )
+    in_group = [o for o in obs if o.group_external_id == moved.group_external_id]
+    Asset.objects.filter(pk__in=[o.asset_id for o in in_group]).update(created_at=timezone.now() - timedelta(days=60))
+    assert issues._stuck_onboarding(world.customer_a) == len(in_group)
+
+    # Three days ago an older snapshot still showed the device in another group: it has been waiting only 3 days.
+    gen = moved.generation
+    older = DatasetGeneration.objects.get(pk=gen.pk)
+    older.pk = None
+    older.id = uuid.uuid4()
+    older.state, older.is_current = DatasetGeneration.State.SUPERSEDED, False
+    older.save()
+    DatasetGeneration.objects.filter(pk=older.pk).update(created_at=timezone.now() - timedelta(days=3))
+    before = AssetObservation.objects.get(pk=moved.pk)
+    before.pk = None
+    before.id = uuid.uuid4()
+    before.generation, before.group_external_id = older, "elsewhere"
+    before.save()
+    assert issues._stuck_onboarding(world.customer_a) == len(in_group) - 1
+
+
+def test_unexpected_subnet_alert_opens_the_devices_it_counts():
+    # The count is devices in a subnet approved for another group or site: the Subnets list filtered to those.
+    from apps.alerts.issues import DEFINITIONS
+
+    assert DEFINITIONS["unexpected_subnet"][2] == "/networks?tab=subnets&subnet_outside=true"

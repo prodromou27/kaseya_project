@@ -48,6 +48,13 @@ def summary(customer: Any) -> dict[str, Any]:
     def budget_on(field: str) -> bool:
         return any(getattr(i, field) > 0 for i in instances)
 
+    def expected(field: str) -> int:
+        """Devices from the sources that read this kind: a source with it switched off is not missing anything."""
+        on = [g for g in gens if getattr(g.integration_instance, field) > 0]
+        if not on or len(on) == len(gens):
+            return devices  # off everywhere: shown as not read
+        return current_observations(customer.id).filter(generation__in=on).count()
+
     kinds: dict[str, dict[str, Any]] = {
         "installed_updates": {
             "enabled": budget_on("installed_updates_budget"),
@@ -56,7 +63,7 @@ def summary(customer: Any) -> dict[str, Any]:
                 "installed_status",
                 "installed_collected_at",
                 _ANSWERED,
-                devices,
+                expected("installed_updates_budget"),
             ),
         },
         "applied_policies": {
@@ -66,7 +73,7 @@ def summary(customer: Any) -> dict[str, Any]:
                 "status",
                 "collected_at",
                 _ANSWERED,
-                devices,
+                expected("applied_policies_budget"),
             ),
         },
     }
@@ -77,7 +84,7 @@ def summary(customer: Any) -> dict[str, Any]:
     ):
         kinds[kind] = {
             "enabled": budget_on(field) and extra,
-            **_count(fetches.filter(kind=kind), "status", "collected_at", ["collected"], devices),
+            **_count(fetches.filter(kind=kind), "status", "collected_at", ["collected"], expected(field)),
         }
 
     last = SyncRun.objects.filter(customer_id=customer.id).order_by("-created_at").first()

@@ -13,7 +13,10 @@ function summary(over: Partial<OperationsSummary["kpis"]> = {}): OperationsSumma
     update_status: { os: { compliant: 33, missing_critical: 2, missing_other: 3, not_reporting: 2 }, third_party: { current: 90, outdated: 12, unknown: 8 } },
     compliance_trend: [{ day: "2026-12-01", pct: 80 }, { day: "2026-12-02", pct: 81.2 }, { day: "2026-12-03", pct: 82.5 }],
     top_errors: [{ kind: "os", message: "Cumulative Update for Windows (KB…) failed with error 0x80070643", count: 6 }],
-    sites: [{ site_external_id: "5", site_name: "Head office", devices: 30, low_disk: 2, not_seen: 3, no_group: 0, issues: 4 }],
+    sites: [
+      { instance_id: "i1", site_external_id: "5", site_name: "Head office", devices: 30, low_disk: 2, not_seen: 3, no_group: 0, issues: 4 },
+      { instance_id: "i1", site_external_id: "", site_name: "", devices: 2, low_disk: 0, not_seen: 2, no_group: 2, issues: 2 },
+    ],
   };
 }
 
@@ -90,6 +93,39 @@ describe("operations dashboard (OPS-03)", () => {
     expect(within(alerts).getByRole("link", { name: "Plan moves" })).toHaveAttribute("href", "/group-moves?tab=placement");
   });
 
+  it("with two sources a site link names its source", async () => {
+    const data = summary();
+    data.sites = [
+      { ...data.sites[0]!, instance_id: "i1" },
+      { ...data.sites[0]!, instance_id: "i2", site_name: "Warehouse" },
+    ];
+    routes({ data });
+    renderApp("/");
+    const sites = await screen.findByRole("region", { name: "Sites needing attention" });
+    expect(within(sites).getByRole("link", { name: "Head office" })).toHaveAttribute("href", "/assets?site=5&instance=i1");
+    expect(within(sites).getByRole("link", { name: "Warehouse" })).toHaveAttribute("href", "/assets?site=5&instance=i2");
+  });
+
+  it("alert tabs work with the arrow keys and name their panel", async () => {
+    routes();
+    renderApp("/");
+    const alerts = await screen.findByRole("region", { name: "Alerts" });
+    await within(alerts).findByText("Low disk space");
+    const all = within(alerts).getByRole("tab", { name: /All/ });
+    expect(all).toHaveAttribute("tabindex", "0");
+    expect(within(alerts).getByRole("tab", { name: /Patching/ })).toHaveAttribute("tabindex", "-1");
+    all.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const patching = within(alerts).getByRole("tab", { name: /Patching/ });
+    expect(patching).toHaveFocus();
+    expect(patching).toHaveAttribute("aria-selected", "true");
+    const panel = within(alerts).getByRole("tabpanel");
+    expect(patching.getAttribute("aria-controls")).toBe(panel.id);
+    expect(panel).toHaveAttribute("aria-labelledby", patching.id);
+    await userEvent.keyboard("{End}");
+    expect(within(alerts).getByRole("tab", { name: /Placement/ })).toHaveFocus();
+  });
+
   it("acknowledge posts and hides the alert", async () => {
     const { calls } = routes();
     renderApp("/");
@@ -151,6 +187,8 @@ describe("operations dashboard (OPS-03)", () => {
     renderApp("/");
     const sites = await screen.findByRole("region", { name: "Sites needing attention" });
     expect(within(sites).getByRole("link", { name: "Head office" })).toHaveAttribute("href", "/assets?site=5");
+    // Devices without a site open filtered to exactly those, not the whole list.
+    expect(within(sites).getByRole("link", { name: "(no site)" })).toHaveAttribute("href", "/assets?site=__none__");
     const errors = screen.getByRole("region", { name: "Top patch errors" });
     expect(within(errors).getByText(/0x80070643/)).toBeInTheDocument();
     expect(within(errors).getByRole("link", { name: "View details" })).toHaveAttribute("href", "/patching/errors?days=7");

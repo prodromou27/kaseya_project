@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, LoadingState } from "../../components/States";
 import { Badge, PageHeader, statusTone } from "../../components/ui";
 import { useMe } from "../../lib/auth";
 import { useCustomers } from "../../lib/customerContext";
+import { roleOn } from "../../lib/roleLabel";
 import type { Customer, Me } from "../../lib/types";
 import { OperationsDashboard } from "./OperationsDashboard";
 import { SetupChecklist } from "./SetupChecklist";
@@ -15,12 +16,9 @@ import { DataSources } from "../inventory/DataSources";
 import { AllCustomersPage } from "../customers/AllCustomersPage";
 import { RecentReports, ScorecardButton } from "../customers/CustomerWorkspace";
 
-const ROLE_LABEL: Record<string, string> = { admin: "Customer admin", engineer: "Engineer", viewer: "Viewer" };
-
 function roleFor(me: Me, customer: Customer): string {
   if (me.is_super_admin) return "Super admin (all customers)";
-  const m = me.memberships.find((x) => x.customer.id === customer.id);
-  return m ? (ROLE_LABEL[m.role] ?? m.role) : "—";
+  return roleOn(me, customer) ?? "—";
 }
 
 /** Who and what you are looking at, in one line under the title. */

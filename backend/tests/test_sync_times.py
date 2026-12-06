@@ -102,8 +102,9 @@ def test_api_saves_times_and_audits(world, env, settings):  # noqa: F811
     s = SyncSchedule.objects.get(pk=sid)
     expected = schedule_times.next_slot(["07:00", "18:00"], timezone.now(), "Asia/Nicosia")
     assert abs((s.next_run_at - expected).total_seconds()) < 5
-    ev = AuditEvent.objects.filter(action="sync.schedule_saved", target_id=sid).order_by("-created_at").first()
-    assert ev.metadata["times"] == ["07:00", "18:00"]
+    # The create and the save can share a timestamp, so look for the save's event rather than the "latest".
+    events = AuditEvent.objects.filter(action="sync.schedule_saved", target_id=sid)
+    assert ["07:00", "18:00"] in [e.metadata.get("times") for e in events]
     assert sa.patch(f"/api/v1/sync-schedules/{sid}/", {"times": ["24:00"]}, format="json").status_code == 400
     assert world.client(world.admin_a).patch(f"/api/v1/sync-schedules/{sid}/", {"times": TIMES}).status_code == 403
     # Clearing the times falls back to the interval.

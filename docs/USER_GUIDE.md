@@ -462,7 +462,7 @@ Keyboard focus moves into the panel when it opens; Escape, a click elsewhere or 
   By default you follow failed syncs, your finished jobs, approvals and scheduled reports.
   **Send me a daily email digest** emails you once a day the updates you have not read yet (titles and links only,
   never report data), only for the kinds you still follow. It is available when an administrator has set up email
-  under Settings → Email and your account has an email address.
+  under Settings → Portal → Email (SMTP) and your account has an email address.
 - **My watches**: choose a customer and what you want to hear about: a new device, a device not seen for a number of
   days, a disk turning critical, a program appearing (for example remote-access tools) or a compliance score dropping
   below a percentage. After each sync you get one update per watch listing only what is new since the last check.
@@ -603,7 +603,9 @@ values not matched and devices with nothing proposed. Saving the setup, mappings
 Both compare the **whole name, to the last letter** (upper/lower case and a domain such as `.dmrid.local` are
 ignored): each line selects only the device with exactly that name, never other devices that start the same way
 (`insrasprou` finds `INSRASPROU`, not `INSRASPROU1`). The one exception is a name VSA X stores cut to the Windows limit
-of 15 characters: `MCWDCAL2CKALAPODAS` also finds a device stored as `MCWDCAL2CKALAPO`.
+of 15 characters: `MCWDCAL2CKALAPODAS` also finds a device stored as `MCWDCAL2CKALAPO`. In a CSV or Excel file the
+names come from the name column (Hostname, Computer name, Name, FQDN…); a line with only a serial number or device ID is
+shown as *No name on this line* and is never compared with device names.
 
 - **Group moves -> Match by name**: paste the names (one per line) or upload TXT, CSV or Excel, choose **Move to
   group** and press **Check list**. Each device shows its current group and the result: *move*, already in the group,
@@ -830,7 +832,9 @@ The Devices pages share one row of links under the title: **All devices**, **Iss
 **Issues** counts the devices that need attention: low disk space (below the approved disk warning level),
 offline or never seen (choose the number of days), agent not installed, no agent group, and missing data (software
 or OS updates not collected). Select a tile to open the device list with that filter; remove the *Issue* chip to
-go back to all devices. Pending reboot is not collected from VSA X, so it is shown as not available.
+go back to all devices. Pending reboot is not collected from VSA X, so it is shown as not available. A device
+that did not report its disks is never counted as low on disk; the *Low disk space* tile says how many devices did
+not report disks, so 0 does not mean every disk is fine.
 
 A **device page** opens on **Summary**: status (seen recently, offline, stale or never seen), site and group (each
 opens the device list for that site or group), ring (the value of the ring custom field set in Settings), patch

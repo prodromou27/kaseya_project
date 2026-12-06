@@ -78,6 +78,9 @@ describe("data coverage", () => {
     expect(policies).toHaveTextContent("930");
     expect(policies).toHaveTextContent("18");
     expect(policies).toHaveTextContent("Incomplete");
-    expect(within(table).getByRole("row", { name: /Custom fields/ })).toHaveTextContent("Off");
+    const off = within(table).getByRole("row", { name: /Custom fields/ });
+    expect(off).toHaveTextContent("Off");
+    expect(off).not.toHaveTextContent("961"); // a switched-off kind shows no counts
+    expect(within(off).getAllByText("—")).toHaveLength(5);
   });
 });

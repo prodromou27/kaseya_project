@@ -91,3 +91,29 @@ def test_next_sync_at_comes_from_the_schedule(world, env, synced):  # noqa: F811
 def test_customer_without_data(world):
     body = world.client(world.viewer_a).get(url(world.customer_a)).json()
     assert body["devices"] == 0 and body["last_sync"] is None and body["next_sync_at"] is None
+
+
+def test_a_source_with_the_kind_switched_off_does_not_block_complete(world, synced):
+    """Deferred review minor: only devices from sources that read a kind are expected to have it."""
+    from django.utils import timezone as tz
+
+    from apps.customers.models import CustomerSourceMapping
+
+    second = IntegrationInstance.objects.create(
+        name="VSA 2", provider="vsa_x", base_url="https://vsa2.invalid", is_fixture=True, enabled=True, max_rps=20
+    )  # every detail budget is 0: nothing is read from this source
+    mapping = CustomerSourceMapping.objects.create(
+        customer=world.customer_a,
+        integration_instance=second,
+        external_org_id="11",
+        mapping_status="approved",
+        reviewed_by=world.super_admin,
+        reviewed_at=tz.now(),
+    )
+    r = run(mapping, world.engineer_a, FixtureVsaTransport([asset(i, 11, ip=f"10.0.2.{i}") for i in range(31, 34)]))
+    assert r.state == "completed", r.error_code
+    body = world.client(world.viewer_a).get(url(world.customer_a)).json()
+    assert body["devices"] == 8
+    pol = body["kinds"]["applied_policies"]
+    assert pol["enabled"] and pol["read"] == 5 and pol["never_read"] == 0 and pol["complete"]
+    assert body["complete"] is True

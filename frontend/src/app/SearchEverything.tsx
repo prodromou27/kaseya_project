@@ -45,7 +45,9 @@ export function SearchEverything({ onNavigate }: { onNavigate: () => void }) {
         .slice(0, 6)
         .map(({ x, where }) => ({ kind: "page" as const, key: `page:${x.to}:${x.label}`, label: x.label, detail: where, to: x.to }))
     : [];
-  const deviceResults: Result[] = term.length >= 2 ? (devices.data?.results ?? []).map((hit) => ({
+  // Device hits belong to the debounced term: while it lags the typed text they are not shown (or picked by Enter).
+  const current = term === text.trim();
+  const deviceResults: Result[] = current && term.length >= 2 ? (devices.data?.results ?? []).map((hit) => ({
     kind: "device" as const, key: `device:${hit.asset_id}`, label: hit.hostname,
     detail: [hit.customer_code, hit.site, hit.group, hit.os].filter(Boolean).join(" · "), hit,
   })) : [];
@@ -88,8 +90,8 @@ export function SearchEverything({ onNavigate }: { onNavigate: () => void }) {
               <span className="block truncate text-xs text-slate-500">{r.detail}</span>
             </li>
           ))}
-          {term.length >= 2 && devices.isFetching && !deviceResults.length ? <li className="px-3 py-2 text-slate-500">Searching devices…</li> : null}
-          {term.length >= 2 && devices.isSuccess && !results.length ? <li className="px-3 py-2 text-slate-500">Nothing matches “{term}”.</li> : null}
+          {text.trim().length >= 2 && (!current || devices.isFetching) && !deviceResults.length ? <li className="px-3 py-2 text-slate-500">Searching devices…</li> : null}
+          {current && term.length >= 2 && devices.isSuccess && !results.length ? <li className="px-3 py-2 text-slate-500">Nothing matches “{term}”.</li> : null}
           {term.length < 2 && !pages.length ? <li className="px-3 py-2 text-slate-500">Type two or more characters to search devices.</li> : null}
           {devices.isError ? <li className="px-3 py-2 text-red-700">{describeError(devices.error)}</li> : null}
         </ul>

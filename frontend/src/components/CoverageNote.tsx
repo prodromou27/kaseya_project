@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 import { api, describeError } from "../lib/api";
 import { StatusIcon } from "./frame";
@@ -11,12 +12,46 @@ export const COVERAGE_LABELS: Record<CoverageKind, string> = {
   custom_fields: "Custom fields",
 };
 
-export function useDataCoverage(customerId: string) {
+const RUNNING = new Set(["queued", "running"]);
+const POLL_MS = 15_000;
+
+/** A customer's data coverage; checked again every 15 s while a sync is queued or running (or `poll` is set). */
+export function useDataCoverage(customerId: string, poll = false) {
   return useQuery({
     queryKey: ["data-coverage", customerId],
     queryFn: ({ signal }) => api.get<DataCoverage>(`/customers/${customerId}/data-coverage/`, undefined, signal),
     staleTime: 60_000,
+    refetchInterval: (q) => (poll || RUNNING.has(q.state.data?.last_sync?.state ?? "") ? POLL_MS : false),
   });
+}
+
+/**
+ * One "Sync now" for the header, the coverage note and Data coverage: after a start it says "Sync started" until the
+ * coverage shows that sync finished (seen running, or ended after the click), then offers "Sync now" again.
+ */
+export function useSyncNow(customerId: string) {
+  const qc = useQueryClient();
+  const sync = useMutation({
+    mutationFn: () => api.post<unknown>(`/customers/${customerId}/sync-runs/`),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["data-coverage", customerId] });
+      void qc.invalidateQueries({ queryKey: ["datasets", customerId] });
+    },
+  });
+  const started = sync.isSuccess;
+  const last = useDataCoverage(customerId, started).data?.last_sync;
+  const running = RUNNING.has(last?.state ?? "");
+  const [sawRunning, setSawRunning] = useState(false);
+  if (started && running && !sawRunning) setSawRunning(true);
+  const endedAfter = !!last?.ended_at && new Date(last.ended_at).getTime() >= sync.submittedAt;
+  const finished = started && !running && (sawRunning || endedAfter);
+  const { reset } = sync;
+  useEffect(() => {
+    if (finished) reset();
+  }, [finished, reset]);
+  if (!started && sawRunning) setSawRunning(false);
+  const label = sync.isPending ? "Starting…" : started ? "Sync started" : "Sync now";
+  return { sync, label, disabled: sync.isPending || started };
 }
 
 /**
@@ -24,16 +59,9 @@ export function useDataCoverage(customerId: string) {
  * kind is complete, switched off, or the coverage could not be loaded (the page's own numbers still show).
  */
 export function CoverageNote({ customer, kind }: { customer: Customer; kind: CoverageKind }) {
-  const qc = useQueryClient();
   const coverage = useDataCoverage(customer.id);
   const canSync = customer.my_capabilities.includes("customer.sync");
-  const sync = useMutation({
-    mutationFn: () => api.post<unknown>(`/customers/${customer.id}/sync-runs/`),
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["data-coverage", customer.id] });
-      void qc.invalidateQueries({ queryKey: ["datasets", customer.id] });
-    },
-  });
+  const { sync, label: syncLabel, disabled } = useSyncNow(customer.id);
   const c = coverage.data?.kinds[kind];
   if (!coverage.data || !c || !c.enabled || c.complete) return null;
   const label = COVERAGE_LABELS[kind];
@@ -49,9 +77,7 @@ export function CoverageNote({ customer, kind }: { customer: Customer; kind: Cov
         . Totals below count only those devices until the next sync finishes.
       </span>
       {canSync ? (
-        <button type="button" className="btn-secondary" disabled={sync.isPending || sync.isSuccess} onClick={() => sync.mutate()}>
-          {sync.isPending ? "Starting…" : sync.isSuccess ? "Sync started" : "Sync now"}
-        </button>
+        <button type="button" className="btn-secondary" disabled={disabled} onClick={() => sync.mutate()}>{syncLabel}</button>
       ) : null}
       {sync.isError ? <span role="alert" className="text-red-700">{describeError(sync.error)}</span> : null}
     </div>

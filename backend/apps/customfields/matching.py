@@ -360,12 +360,19 @@ def match_prefix(
     last letter (case and a line's domain part ignored): a line matches only the device with exactly that name, or the
     name VSA X stores cut to the Windows limit of 15 characters. ``length`` is ignored (kept for API compatibility).
     One dict per matched device, or one per line without a device (``not_found``, ``invalid``, ``duplicate``)."""
-    by_host = sorted((r for r in _rows(customer.id, instance.id) if r["host"]), key=lambda r: r["host"])
+    by_host: dict[str, list[dict[str, Any]]] = {}  # one lookup per line instead of a scan of every device
+    for r in sorted((r for r in _rows(customer.id, instance.id) if r["host"]), key=lambda r: r["host"]):
+        by_host.setdefault(r["host"], []).append(r)
     seen_keys: set[str] = set()
     seen_assets: set[str] = set()
     out: list[dict[str, Any]] = []
     for position, rec in enumerate(records):
         base = {"position": position, "input_identifier": rec.raw[:255], "input_row": rec.row}
+        if rec.ids and not (rec.ids.get("hostname") or rec.ids.get("fqdn")) and rec.row is not None:
+            # A file line with only a serial, device ID or asset tag: those are never compared with device names.
+            note = "No name on this line: match by name needs a name column"
+            out.append({**base, "key": "", "many": False, "match_status": "invalid", "match_note": note})
+            continue
         name = (rec.ids.get("hostname") or rec.ids.get("fqdn") or rec.raw).strip()
         host = name.split(".", 1)[0].strip().casefold()
         if not _valid("hostname", host):
@@ -377,7 +384,8 @@ def match_prefix(
             continue
         seen_keys.add(host)
         cut = host[:NETBIOS_MAX] if len(host) > NETBIOS_MAX else None
-        found = [r for r in by_host if r["host"] == host or r["host"] == cut]
+        # The cut name is a prefix of the whole name, so it sorts first, as before.
+        found = (by_host.get(cut, []) if cut else []) + by_host.get(host, [])
         fresh = [r for r in found if str(r["asset_id"]) not in seen_assets]
         if not found:
             out.append({**line, "match_status": "not_found", "match_note": ""})

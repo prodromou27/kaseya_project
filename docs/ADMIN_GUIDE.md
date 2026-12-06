@@ -4,14 +4,16 @@
 
 The internal group-move workflow adds `customer.group_move.propose` (engineer/admin/global admin) and `customer.group_move.approve` (customer/global admin). A reviewer must differ from the proposer even when legacy single-admin catalog approval is enabled. Proposed content and final decisions are database-immutable and audited. There is no execute action or vendor write credential in this implementation.
 
+FIX-01 adds `integrations 0021_sync_run_started_index` (one index on sync runs by integration and start time; additive, built during `migrate`). Rollback: `manage.py migrate integrations 0020` drops it, or the old code simply ignores it. **Send test email** is now limited to 5 per minute per administrator (`SMTP_TEST_THROTTLE_RATE`, default `5/min`), and a server that refuses, times out or cannot be reached always gives the same message. On start-up the portal checks `PORTAL_TIME_ZONE`: an unknown name (for example a typo) stops `migrate` and the server with error `core.E001` instead of failing later in the scheduler.
+
 GMP-01 adds the additive migration `inventory 0020_placement_rules` (placement rule and mapping tables); run `migrate` with the release. Rolling back the application leaves the tables unused.
 GMP-02 adds `inventory 0021_placement_pairs` (adds a text column that is blank by default; additive). Proposals only cover devices whose custom fields were read.
 PAT-03 adds `core 0003_portal_ring_field` (one blank text column, additive): **Ring custom field** under Settings → Portal → *Dashboard & alerts*, the custom field whose value is a device's patch ring (for example *Patch Ring*). The field must be on the customer's custom-field allowlist, otherwise its values are not read and every device shows *(no value)*. Rollback: `manage.py migrate core 0002`. DEV-03 also shows this value as **Ring** on each device page's Summary (*Not reported* when no ring field is set or custom fields were not collected for the device).
-PAT-01 adds `patching 0005_patch_error_cause` (one new table, additive): the **patch error cause library**, seeded with 30 common Windows Update and system error codes (meaning from Microsoft's published references, each with its reference link; likely cause and fix are general guidance). Every signed-in user can read it; super administrators add, edit and delete rows under Settings → Patch error causes (`/api/v1/patch-error-causes/`), audited as `patch_cause.created|updated|deleted` (code only). The seed runs once and never overwrites an edit. Rollback: the old code ignores the table; `manage.py migrate patching 0004` removes it.
+PAT-01 adds `patching 0005_patch_error_cause` (one new table, additive): the **patch error cause library**, seeded with 30 common Windows Update and system error codes (meaning from Microsoft's published references, each with its reference link; likely cause and fix are general guidance). Every signed-in user can read it; super administrators add, edit and delete rows under Settings → Patch error causes (`/api/v1/patch-error-causes/`), audited as `patch_cause.created|updated|deleted` (the code; an edit also lists the changed field names, never the texts). Only failure codes (`0x8…`) can be added. **Restore deleted built-in causes** (`POST /api/v1/patch-error-causes/restore-built-in/`, audited `patch_cause.restored` with the count) adds back deleted seed rows and never changes existing rows. The seed runs once and never overwrites an edit. Rollback: the old code ignores the table; `manage.py migrate patching 0004` removes it.
 OPS-02 adds `core 0002_portal_settings` (one settings row; additive): **patch compliance target** (default 95%, 50–100) and **days before a device counts as stuck in onboarding** (default 14, 1–365), via `GET/PATCH /api/v1/system/portal-settings/` (super administrators; saving is audited as `system.portal_settings_saved`) and Settings → Portal → *Dashboard & alerts*. Rollback: the old code ignores the table; `manage.py migrate core 0001` removes it.
 OPS-01 adds `alerts 0003_issue_state_ack` (two new tables: when each dashboard alert was first seen per customer, and each user's acknowledge/snooze; additive). Acknowledge, snooze and restore are audited (`issue.acknowledged`, `issue.snoozed`, `issue.restored`). Any member who can read the customer, viewers included, may acknowledge or snooze: it only hides the alert for that person (approved 2026-12-04; the permission sweep lists `/issues/` as a personal route). Rollback: the old code ignores the tables; `manage.py migrate alerts 0002` removes them.
 FRM-01 adds `accounts 0003_user_preferences` (a per-user preferences column, empty by default; additive). Rollback: the old code ignores it.
-DSF-05 adds `core 0001_smtp_settings` (one new table, additive). **Email (SMTP)** is under Settings → **Portal** → *Email (SMTP)* (super administrators): server, port, security (**STARTTLS** or **SSL/TLS** only; plain SMTP is refused and certificates are always verified), username, password, From address and on/off. The password is encrypted with `CONNECTOR_ENCRYPTION_KEY`, is never shown again (leave it empty to keep it) and never appears in the audit log. **Send test email** sends to your own address; saving and testing are audited (`system.smtp_saved`, `system.smtp_tested`, only the changed field names and the error type). The firewall must allow the API and worker containers to reach the relay on its port. Rollback: the old code ignores the table.
+DSF-05 adds `core 0001_smtp_settings` (one new table, additive). **Email (SMTP)** is under Settings → **Portal** → *Email (SMTP)* (super administrators): server, port, security (**STARTTLS** or **SSL/TLS** only; plain SMTP is refused and certificates are always verified), username, password, From address and on/off. The password is encrypted with `CONNECTOR_ENCRYPTION_KEY`, is never shown again (leave it empty to keep it; tick *Remove the saved password* and save to delete it, for a relay that needs no sign-in) and never appears in the audit log. **Send test email** sends to your own address; saving and testing are audited (`system.smtp_saved`, `system.smtp_tested`, only the changed field names and the error type). The firewall must allow the API and worker containers to reach the relay on its port. Rollback: the old code ignores the table.
 DSF-02 adds `integrations 0020_sync_schedule_times`: every existing sync schedule gets the daily times 06:00, 13:00 and 19:00 in the portal time zone (`PORTAL_TIME_ZONE` in `.env.prod`, default `Asia/Nicosia`; storage stays UTC). Its current next run is kept, then the times apply. Change or clear the times under Settings → Sync schedules (an empty list returns to the hourly interval). Rollback: the old code ignores the column and keeps the interval.
 DSF-01 adds `integrations 0019_hourly_detail_allowance`: the four per-device limits on an integration are now **per hour per VSA X endpoint**, shared by all syncs (scheduled and Sync now). The migration raises every existing limit between 1 and 2,999 to 3,000, so the next sync reads every due device; 0 stays off. Lower a limit only if other tools share the API token. Rollback: the old code reads the same columns as per-sync caps of 3,000, which is still within VSA X's documented 3,600/hour.
 
@@ -155,7 +157,7 @@ Weekly: failed sync review, quarantine mappings, stale dataset queue. Monthly: r
    *max requests per second* calls (default 5; VSA X documents about 3,000 per 5 minutes per token). Lower it if other
    tools share the token; a 429 from VSA X pauses the sync and it resumes later.
 8. **Scheduled syncs:** Administration → Sync schedules (approved mappings only). Requires the `beat` service in Compose.
-8a. **Data coverage (numbers check, DSF-04):** Administration → Connections & sync → *Data coverage* shows, for the selected customer, how many devices each kind of per-device data was read for (read, carried forward, failed, never read, oldest read) and whether reading is switched on. Use it when a total looks too low; *Sync now* is there too.
+8a. **Data coverage (numbers check, DSF-04):** Administration → Connections & sync → *Data coverage* shows, for the selected customer, how many devices each kind of per-device data was read for (read, carried forward, failed, never read, oldest read) and whether reading is switched on. A kind that is switched off shows — instead of counts. When a customer has more than one source and a kind is switched off for one of them, only the devices of the sources that read it are expected, so the kind can still be *complete*. Use it when a total looks too low; *Sync now* is there too.
 9. **Report schedules:** Reports → Definitions & schedules. Delivery is in-portal only (DEC-09). Recipients must currently have
    export access. Anyone who loses access is removed at the next run, and this is audited.
 10. **Retention:** report files are deleted after `REPORT_ARTIFACT_TTL_HOURS` (hourly purge job). Dataset generations are kept
@@ -336,13 +338,16 @@ Reports = Act). Everyone else stays on per-membership roles, so nobody's capabil
 
 Super administrators manage sets at `/api/v1/permission-sets/` (built-in sets can be edited, not deleted; a set
 in use cannot be deleted) and give a user a set and per-feature overrides with `PATCH /api/v1/users/{id}/`
-(`permission_set`, `permission_overrides`). Clearing the set puts the user back on their per-customer roles.
+(`permission_set`, `permission_overrides`). Clearing the set puts the user back on their per-customer roles and
+clears their overrides. A set's `users` counts active accounts; `inactive_users` counts disabled ones, which still
+block deleting the set (the refusal names both).
 
 `POST /api/v1/users/{id}/delete/` removes an account that nothing refers to. When history refers to it (audit
 events, approvals, memberships), the account is **anonymised** instead: email `deleted-<id>@deleted.invalid`,
 name `Deleted user #<id>`, no password, no SSO link, no role or set, memberships revoked; it disappears from the
 user list. Audit events keep the email that was recorded at the time (the audit trail is append-only). You cannot
-delete yourself or the last active super administrator. Every change is audited (`permission_set.*`,
+delete yourself or the last active super administrator; deleting, disabling or demoting a super administrator
+locks the active super administrators first, so two requests at the same moment cannot remove the last one. Every change is audited (`permission_set.*`,
 `user.updated`, `user.deleted`). Migration `accounts 0005_user_deleted_at` adds one nullable column; rollback
 `manage.py migrate accounts 0004`.
 
@@ -351,7 +356,9 @@ delete yourself or the last active super administrator. Every change is audited 
 Archive the customer first. Then a super administrator chooses **Delete customer** and types the customer code
 exactly (`POST /api/v1/customers/{id}/delete/` with `confirm_code`). A background job removes every row that
 belongs to the customer (devices, observations, syncs and source mappings, group moves, reports and their stored
-files, schedules, exceptions, memberships and settings). Progress: `GET /api/v1/customers/{id}/deletion/`.
+files, schedules, exceptions, memberships and settings). Progress: `GET /api/v1/customers/{id}/deletion/`; the
+customer page reads it when opened, so a running delete shows its progress again, and a delete that stopped offers
+**Try again** (a new request with the code).
 
 What stays: the audit trail (append-only) and a hidden tombstone row with the code, name, who deleted it and when,
 so audit events keep their link. The tombstone is never shown and returns 404 for everyone; its code stays
@@ -454,7 +461,7 @@ Expected subnets are reviewed on Networks → Expected subnets by users with the
   anyone to approve. Rollback: `manage.py migrate alerts 0003`.
 - **Email digest (NTF-02):** Celery beat task `send-notification-digests` (hourly, queue `maintenance`) emails each
   user who chose the digest at most once a day: their unread updates not emailed before, for customers they can still
-  read, as titles and links (never report data). Needs SMTP (Settings → Email); while it is off nothing is sent or
+  read, as titles and links (never report data). Needs SMTP (Settings → Portal → Email (SMTP)); while it is off nothing is sent or
   marked. Links start with `PORTAL_PUBLIC_URL` (environment; default the first `DJANGO_CSRF_TRUSTED_ORIGINS` entry).
   A send error is logged as `notification_digest_failed` (no message body) and retried next hour. Each digest is
   audited as `notification.digest_sent` (count only). No migration.

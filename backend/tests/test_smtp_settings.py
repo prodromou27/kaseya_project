@@ -33,7 +33,10 @@ VALID = {
 
 @pytest.fixture(autouse=True)
 def key(settings):
+    from django.core.cache import cache
+
     settings.CONNECTOR_ENCRYPTION_KEY = Fernet.generate_key().decode()
+    cache.clear()  # the test endpoint is rate limited per user
 
 
 class StubConnection:
@@ -178,3 +181,21 @@ def test_unexpected_send_error_is_a_400_and_audited(world, stub):
     assert "UnicodeError" in resp.content.decode()
     ev = AuditEvent.objects.get(action="system.smtp_tested")
     assert ev.outcome == "failure" and ev.metadata["reason"] == "UnicodeError"
+
+
+@pytest.mark.parametrize("error", [ConnectionRefusedError(), TimeoutError(), OSError("no route to host")])
+def test_network_failures_look_the_same(world, stub, error):
+    """Deferred review minor: refused, timed out and unreachable give one answer, so the test is no port scanner."""
+    sa = world.client(world.super_admin)
+    sa.patch(URL, VALID, format="json")
+    stub.fail = error
+    detail = sa.post(f"{URL}test/").json()["error"]["details"]["detail"]
+    assert detail == "The test email could not be sent: the server could not be reached."
+    assert AuditEvent.objects.get(action="system.smtp_tested").metadata["reason"] == type(error).__name__
+
+
+def test_send_test_is_rate_limited(world, stub, settings):
+    sa = world.client(world.super_admin)
+    sa.patch(URL, VALID, format="json")
+    codes = [sa.post(f"{URL}test/").status_code for _ in range(6)]
+    assert codes[:5] == [200] * 5 and codes[5] == 429

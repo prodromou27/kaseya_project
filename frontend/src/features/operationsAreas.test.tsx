@@ -10,11 +10,11 @@ const PAGES: [string, string][] = [
   ["History & jobs", "/group-moves?tab=results"], ["Onboarding check", "/onboarding"],
 ];
 
-function routes() {
+function routes(caps = CAPS) {
   window.sessionStorage.setItem("okp.selectedCustomer", customerA.id);
   return mockFetch({
     "GET /api/v1/auth/me/": { body: makeMe() },
-    "GET /api/v1/customers/": { body: page([{ ...customerA, my_capabilities: CAPS }]) },
+    "GET /api/v1/customers/": { body: page([{ ...customerA, my_capabilities: caps }]) },
   } as never);
 }
 
@@ -36,6 +36,14 @@ describe("group moves and rings areas (OPS-01)", () => {
     routes();
     renderApp("/group-moves");
     expect(within(await areaNav()).getByRole("link", { name: "History & jobs" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("a move page without the propose permission shows History & jobs as the current page", async () => {
+    routes(["customer.read"]);
+    renderApp("/group-moves?tab=list");
+    const nav = await areaNav();
+    expect(within(nav).queryByRole("link", { name: "By list" })).not.toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "History & jobs" })).toHaveAttribute("aria-current", "page");
   });
 
   it("the nav is on Placement and Onboarding check", async () => {

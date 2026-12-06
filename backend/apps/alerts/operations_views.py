@@ -53,6 +53,7 @@ class _TopError(serializers.Serializer):
 
 
 class _Site(serializers.Serializer):
+    instance_id = serializers.CharField(help_text="The source (integration) the site belongs to.")
     site_external_id = serializers.CharField()
     site_name = serializers.CharField()
     devices = serializers.IntegerField()

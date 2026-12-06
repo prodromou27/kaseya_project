@@ -36,15 +36,19 @@ def _levels(value: Any) -> dict[str, str]:
 class PermissionSetSerializer(serializers.ModelSerializer):
     """USR-03: a saved set of feature levels ({feature: view|act|approve}; missing features are View)."""
 
-    users = serializers.SerializerMethodField()
+    users = serializers.SerializerMethodField(help_text="Active users with this set.")
+    inactive_users = serializers.SerializerMethodField(help_text="Deactivated users who still have this set.")
 
     class Meta:
         model = PermissionSet
-        fields = ["id", "name", "description", "levels", "builtin", "users", "updated_at"]
-        read_only_fields = ["id", "builtin", "users", "updated_at"]
+        fields = ["id", "name", "description", "levels", "builtin", "users", "inactive_users", "updated_at"]
+        read_only_fields = ["id", "builtin", "users", "inactive_users", "updated_at"]
 
     def get_users(self, obj: PermissionSet) -> int:
-        return obj.users.filter(deleted_at__isnull=True).count()
+        return obj.users.filter(deleted_at__isnull=True, is_active=True).count()
+
+    def get_inactive_users(self, obj: PermissionSet) -> int:
+        return obj.users.filter(deleted_at__isnull=True, is_active=False).count()
 
     def validate_name(self, value: str) -> str:
         value = value.strip()
@@ -139,6 +143,9 @@ class UserSerializer(serializers.ModelSerializer):
         password = validated.pop("password", None)
         for key, value in validated.items():
             setattr(instance, key, value)
+        if instance.permission_set_id is None:
+            # Adjustments only refine a set: without one they would lie dormant and return with the next set.
+            instance.permission_overrides = {}
         if password:
             if instance.auth_source != User.AuthSource.LOCAL:
                 raise serializers.ValidationError({"password": "SSO users cannot have a local password."})

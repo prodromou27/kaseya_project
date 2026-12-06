@@ -279,7 +279,9 @@ class SyncRun(models.Model):
         indexes = [
             models.Index(
                 fields=["integration_instance", "customer", "dataset", "-created_at"], name="integrations_run_scope_idx"
-            )
+            ),
+            # DSF-01 hourly allowance: runs of one integration started within the last hour.
+            models.Index(fields=["integration_instance", "started_at"], name="integrations_run_started_idx"),
         ]
 
     def __str__(self) -> str:
