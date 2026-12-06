@@ -2,7 +2,7 @@ import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
+import { currentUrl, customerA, historyBack, makeMe, mockFetch, page, renderApp } from "../test/utils";
 import type { AssetRow, DatasetStatus, SoftwareSummary } from "../lib/types";
 
 const engineerCustomer = { ...customerA, my_capabilities: ["customer.read", "customer.export", "customer.sync"] };
@@ -179,6 +179,12 @@ describe("software versions", () => {
     const devices = await screen.findByRole("table", { name: "Outdated third-party installations" });
     expect(within(devices).getByText("PC-9")).toBeInTheDocument();
     expect(devices).toHaveTextContent("Servers monthly");
+    // Back from the device returns to the same coverage list.
+    await userEvent.click(within(devices).getByRole("link", { name: "PC-9" }));
+    expect(currentUrl()).toBe("/assets/a1");
+    await historyBack();
+    expect(await screen.findByRole("table", { name: "Outdated third-party installations" })).toHaveTextContent("PC-9");
+    expect(screen.getByRole("button", { name: /No rule in patch policy/ })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("hides exception management without the capability", async () => {

@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Link } from "react-router";
 
 import { QueryBoundary } from "../../components/States";
 import { Badge, PageHeader } from "../../components/ui";
 import { api } from "../../lib/api";
+import { useUrlFilters } from "../../lib/useUrlFilters";
 import { useCustomers } from "../../lib/customerContext";
 import { formatUtc } from "../../lib/format";
 
@@ -14,6 +14,7 @@ type Row = {
   compliance_pct: number | null; baselines: number; as_of: string | null; stale: boolean;
 };
 type Key = "code" | "devices" | "offline" | "disk_critical" | "antivirus_issues" | "critical_updates" | "outdated_software_devices" | "compliance_pct";
+const KEYS: Key[] = ["code", "devices", "offline", "disk_critical", "antivirus_issues", "critical_updates", "outdated_software_devices", "compliance_pct"];
 
 const COLUMNS: { key: Key; label: string; attention?: boolean; hint?: string }[] = [
   { key: "code", label: "Customer" },
@@ -73,7 +74,10 @@ function Totals({ rows }: { rows: Row[] }) {
  */
 export function AllCustomersPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { select } = useCustomers();
-  const [sort, setSort] = useState<{ key: Key; desc: boolean }>({ key: "code", desc: false });
+  // The sort is in the URL, so Back from a customer keeps it.
+  const { filters: { sort_by, sort_desc }, update } = useUrlFilters({ sort_by: "code", sort_desc: "" });
+  const sort = { key: (KEYS.includes(sort_by as Key) ? sort_by : "code") as Key, desc: sort_desc === "true" };
+  const setSort = (s: { key: Key; desc: boolean }) => update({ sort_by: s.key, sort_desc: s.desc ? "true" : "" }, true);
   const query = useQuery({
     queryKey: ["customers", "overview"],
     queryFn: ({ signal }) => api.get<{ results: Row[]; count: number; truncated: boolean }>("/customers/overview/", undefined, signal),

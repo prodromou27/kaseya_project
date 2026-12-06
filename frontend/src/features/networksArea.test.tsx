@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
+import { currentUrl, customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
 
 const base = `/api/v1/customers/${customerA.id}`;
 const listing = { subnets: 0, by_status: { assigned: 0, contained: 0, unassigned: 0 }, mixed_groups: 0, devices_outside_expected: 0, count: 0, results: [] };
@@ -60,5 +60,17 @@ describe("networks area (NET-01)", () => {
     renderApp("/groups?view=subnets");
     expect(await screen.findByRole("heading", { name: "Networks" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Subnets" })).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+describe("subnet filters in the address (NAV-02)", () => {
+  it("restores search and the 'spans several groups' filter from the URL and writes changes back", async () => {
+    const { calls } = routes();
+    renderApp("/networks?subnet_q=10.0&subnet_mixed=true");
+    expect(await screen.findByRole("searchbox", { name: "Search" })).toHaveValue("10.0");
+    expect(screen.getByRole("checkbox", { name: "Spans several groups" })).toBeChecked();
+    await waitFor(() => expect(calls.some((c) => c.url.startsWith(`${base}/subnets/?`) && c.url.includes("mixed=true") && c.url.includes("search=10.0"))).toBe(true));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Spans several groups" }));
+    expect(currentUrl()).toBe("/networks?subnet_q=10.0");
   });
 });

@@ -1,5 +1,10 @@
 # Changelog
 
+## NAV-02 - 2026-12-06 - More lists keep their view on Back
+
+- These now keep their filters, search, sort and page in the address, so the browser Back button and a reload return to the same view: **Customers** (search and page), **All customers** (sort), **Lifecycle** (operating systems or software, and the opened device list), **Device health** trend period, **Onboarding** previous comparisons and comparison results filter, **Software → Installed programs** (search and page), **Software → Third-party patching** (search, *only outdated*, coverage card, opened program and its page) and **Networks → Subnets** (search, filters and the opened subnet).
+- The Customers search no longer sends a request per letter.
+
 ## SEC-FIX - 2026-12-06 - Security scan fix
 
 - Patch error groups without an error code are now identified with SHA-256 instead of SHA-1 (the security scan blocks SHA-1). Groups are worked out each time, so nothing stored changes; an old bookmarked link to such a group opens empty.

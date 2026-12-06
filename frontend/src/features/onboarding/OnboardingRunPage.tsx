@@ -6,6 +6,7 @@ import { DataTable } from "../../components/DataTable";
 import { QueryBoundary } from "../../components/States";
 import { Badge, Notice, PageHeader, type Tone } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
+import { useUrlFilters } from "../../lib/useUrlFilters";
 import { useCustomers } from "../../lib/customerContext";
 import { formatUtc } from "../../lib/format";
 import {
@@ -98,8 +99,7 @@ function ReviewControls({ customer, run, item }: { customer: Customer; run: Reco
 }
 
 function Results({ customer, run }: { customer: Customer; run: ReconciliationRun }) {
-  const [filter, setFilter] = useState("all");
-  const [page, setPage] = useState(1);
+  const { filters: { result: filter }, update, page, setPage } = useUrlFilters({ result: "all" });
   const f = FILTERS.find((x) => x.id === filter) ?? { id: "all", label: "All expected" };
   const canReview = customer.my_capabilities.includes(CAP.sync);
   const query = useQuery({
@@ -117,7 +117,7 @@ function Results({ customer, run }: { customer: Customer; run: ReconciliationRun
         {FILTERS.map((x) => (
           <button key={x.id} type="button" aria-pressed={filter === x.id}
             className={filter === x.id ? "btn-primary py-1 text-xs" : "btn-secondary py-1 text-xs"}
-            onClick={() => { setFilter(x.id); setPage(1); }}>
+            onClick={() => update({ result: x.id }, true)}>
             {x.label}
           </button>
         ))}

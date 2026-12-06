@@ -211,7 +211,8 @@ function Devices({ customer, summary, filter, setFilter }: {
 
 /** HLT-TREND: how many devices needed attention per day for the three dashboard health dimensions. */
 function HealthTrend({ customer }: { customer: Customer }) {
-  const [days, setDays] = useState(90);
+  const { filters: { trend_days }, update } = useUrlFilters({ trend_days: "90" });
+  const days = ["30", "90", "365"].includes(trend_days) ? Number(trend_days) : 90;
   const query = useQuery({
     queryKey: ["trends", customer.id, days],
     queryFn: ({ signal }) => api.get<TrendResponse>(`/customers/${customer.id}/trends/`, { days }, signal),
@@ -223,7 +224,7 @@ function HealthTrend({ customer }: { customer: Customer }) {
         <h2 id="health-trend-h" className="text-sm font-semibold text-slate-900">Device health over time</h2>
         <div className="segmented" role="group" aria-label="Health trend range">
           {[[30, "30 days"], [90, "90 days"], [365, "1 year"]].map(([value, label]) => (
-            <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(Number(value))}>{label}</button>
+            <button key={value} type="button" aria-pressed={days === value} onClick={() => update({ trend_days: String(value) }, true, false)}>{label}</button>
           ))}
         </div>
       </div>

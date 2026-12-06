@@ -1,9 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import type { LifecycleSummary } from "../lib/types";
-import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
+import { currentUrl, customerA, historyBack, makeMe, mockFetch, page, renderApp } from "../test/utils";
 
 const base = `/api/v1/customers/${customerA.id}`;
 const entry = {
@@ -62,6 +62,19 @@ describe("lifecycle page", () => {
     expect(url).toContain("group=end_of_support%7Ce1");
     await userEvent.click(screen.getByRole("button", { name: "Show the 3 devices: Unknown: Windows 11 Enterprise" }));
     expect(await screen.findByRole("heading", { name: "Unknown: Windows 11 Enterprise" })).toBeInTheDocument();
+  });
+});
+
+describe("lifecycle page navigation", () => {
+  it("Back from a device reopens the release's device list", async () => {
+    routes();
+    renderApp("/lifecycle");
+    await userEvent.click(await screen.findByRole("button", { name: "Show the 2 devices: End of support: Windows 10 22H2" }));
+    await userEvent.click(await screen.findByRole("link", { name: "PC-OLD" }));
+    expect(currentUrl()).toBe("/assets/a1");
+    await waitFor(() => expect(screen.queryByRole("table", { name: "Devices: End of support: Windows 10 22H2" })).not.toBeInTheDocument());
+    await historyBack();
+    expect(await screen.findByRole("table", { name: "Devices: End of support: Windows 10 22H2" })).toHaveTextContent("PC-OLD");
   });
 });
 

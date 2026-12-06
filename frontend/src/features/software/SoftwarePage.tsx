@@ -53,8 +53,7 @@ type InstalledProgram = { name: string; publisher: string; devices: number; vers
 function InstalledPrograms({ customer }: { customer: Customer }) {
   const me = useMe();
   const [adding, setAdding] = useState<InstalledProgram | null>(null);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const { filters: { installed_q: search }, update, page, setPage } = useUrlFilters({ installed_q: "" }, "installed_page");
   const term = useDebouncedValue(search, 300);
   const query = useQuery({
     queryKey: ["software", customer.id, "installed", term, page],
@@ -77,7 +76,7 @@ function InstalledPrograms({ customer }: { customer: Customer }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-600">Everything the source reported as installed. No catalog needed; versions are shown as reported, without judging them.</p>
-      <label className="list-label">Find a program<input className="input max-w-md" type="search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Name or publisher" /></label>
+      <label className="list-label">Find a program<input className="input max-w-md" type="search" value={search} onChange={(e) => update({ installed_q: e.target.value }, true)} placeholder="Name or publisher" /></label>
       {adding ? <AddToCatalog key={`${adding.name}|${adding.publisher}`} program={adding} onClose={() => setAdding(null)} /> : null}
       <QueryBoundary query={query}>
         {(data) => <DataTable caption="Installed programs" columns={columns} rows={data.results} total={data.count} page={page} pageSize={50} onPageChange={setPage}

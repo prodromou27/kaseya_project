@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
@@ -8,6 +8,7 @@ import { SelectCustomer } from "../../components/SelectCustomer";
 import { QueryBoundary } from "../../components/States";
 import { Badge, Notice, PageHeader, type Tone } from "../../components/ui";
 import { api } from "../../lib/api";
+import { useUrlFilters } from "../../lib/useUrlFilters";
 import { useCustomers } from "../../lib/customerContext";
 import type { Customer, LifecycleGroup, LifecycleRow, LifecycleStatus, LifecycleSummary } from "../../lib/types";
 
@@ -99,12 +100,15 @@ function Devices({ customer, kind, pick, summary }: { customer: Customer; kind: 
 }
 
 function View({ customer }: { customer: Customer }) {
-  const [kind, setKind] = useState<Kind>("os");
-  const [pick, setPick] = useState<Pick | null>(null);
+  // Scope and the opened device list live in the URL, so Back from a device reopens them.
+  const { filters: { kind: rawKind, status, group }, update } = useUrlFilters({ kind: "os", status: "", group: "" });
+  const kind: Kind = rawKind === "software" ? "software" : "os";
+  const setPick = (p: Pick | null) => update({ status: p?.status ?? "", group: p?.group ?? "" }, true);
   const listRef = useRef<HTMLElement>(null);
+  const pickKey = status ? `${status}:${group}` : "";
   useEffect(() => {
-    if (pick) listRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-  }, [pick]);
+    if (pickKey) listRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [pickKey]);
   const query = useQuery({
     queryKey: ["lifecycle", customer.id],
     queryFn: ({ signal }) => api.get<LifecycleSummary>(`/customers/${customer.id}/lifecycle/`, undefined, signal),
@@ -113,6 +117,10 @@ function View({ customer }: { customer: Customer }) {
     <QueryBoundary query={query}>
       {(s) => {
         const part = kind === "os" ? s.os : s.software;
+        const picked = group ? part.groups.find((g) => g.key === group && g.status === status) : undefined;
+        const known = (Object.keys(s.labels) as LifecycleStatus[]).find((x) => x === status);
+        const pick: Pick | null = !known ? null : group ? (picked ? { status: known, group, title: groupTitle(s, picked) } : null)
+          : { status: known, title: s.labels[known] };
         return (
           <div className="space-y-4">
             <Notice tone="info">
@@ -125,7 +133,7 @@ function View({ customer }: { customer: Customer }) {
             <div role="tablist" aria-label="Lifecycle scope" className="flex gap-2">
               {(["os", "software"] as Kind[]).map((k) => (
                 <button key={k} type="button" role="tab" aria-selected={kind === k}
-                        className={kind === k ? "btn-primary" : "btn-secondary"} onClick={() => { setKind(k); setPick(null); }}>
+                        className={kind === k ? "btn-primary" : "btn-secondary"} onClick={() => update({ kind: k, status: "", group: "" }, true)}>
                   {k === "os" ? "Operating systems" : "Software"}
                 </button>
               ))}

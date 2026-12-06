@@ -1,9 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import type { HealthRow, HealthSummary } from "../lib/types";
-import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
+import { currentUrl, customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
 
 const base = `/api/v1/customers/${customerA.id}`;
 const summary: HealthSummary = {
@@ -81,5 +81,17 @@ describe("device health", () => {
     await userEvent.click(screen.getByRole("button", { name: "Propose thresholds" }));
     const post = calls.find((c) => c.method === "POST" && c.url === `${base}/health-thresholds/`);
     expect(JSON.parse(String(post?.init?.body))).toMatchObject({ minimum_agent_version: "5.1", offline_hours: 24, disk_critical_free_pct: 5 });
+  });
+});
+
+describe("health trend period in the address (NAV-02)", () => {
+  it("opens with the period from the URL and keeps the device filters when changed", async () => {
+    const { calls } = routes();
+    renderApp("/device-health?trend_days=365");
+    const range = await screen.findByRole("group", { name: "Health trend range" });
+    expect(within(range).getByRole("button", { name: "1 year" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(calls.some((c) => c.url.includes("/trends/?days=365"))).toBe(true));
+    await userEvent.click(within(range).getByRole("button", { name: "30 days" }));
+    expect(currentUrl()).toBe("/device-health?trend_days=30");
   });
 });

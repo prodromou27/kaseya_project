@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigationType, useSearchParams } from "react-router";
 
-/** URLs describe a view, never authorization. The API validates every filter and customer. */
-export function useUrlFilters<T extends Record<string, string>>(defaults: T) {
+/**
+ * URLs describe a view, never authorization. The API validates every filter and customer.
+ * ``pageKey`` names the page parameter, so two lists on one page keep separate page numbers.
+ */
+export function useUrlFilters<T extends Record<string, string>>(defaults: T, pageKey = "page") {
   const [committed, setParams] = useSearchParams();
   const navigationType = useNavigationType();
   const [params, setDraft] = useState(committed);
@@ -25,7 +28,7 @@ export function useUrlFilters<T extends Record<string, string>>(defaults: T) {
     setParams(next, { replace });
   };
   const filters = Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, params.get(key) ?? value])) as T;
-  const requestedPage = Number(params.get("page") ?? "1");
+  const requestedPage = Number(params.get(pageKey) ?? "1");
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const update = (values: Partial<T>, replace = false, resetPage = true) => {
     const next = new URLSearchParams(params);
@@ -33,18 +36,18 @@ export function useUrlFilters<T extends Record<string, string>>(defaults: T) {
       if (value !== undefined && value !== defaults[key]) next.set(key, value);
       else next.delete(key);
     }
-    if (resetPage) next.delete("page");
+    if (resetPage) next.delete(pageKey);
     navigate(next, replace);
   };
   const setPage = (value: number) => {
     const next = new URLSearchParams(params);
-    if (value > 1) next.set("page", String(value));
-    else next.delete("page");
+    if (value > 1) next.set(pageKey, String(value));
+    else next.delete(pageKey);
     navigate(next);
   };
   const reset = () => {
     const next = new URLSearchParams(params);
-    for (const key of [...Object.keys(defaults), "page"]) next.delete(key);
+    for (const key of [...Object.keys(defaults), pageKey]) next.delete(key);
     navigate(next);
   };
   return { filters, update, reset, page, setPage };

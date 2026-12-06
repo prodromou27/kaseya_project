@@ -8,6 +8,8 @@ import { QueryBoundary } from "../../components/States";
 import { Badge, Field, PageHeader, statusTone } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
 import { useMe } from "../../lib/auth";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
+import { useUrlFilters } from "../../lib/useUrlFilters";
 import type { Customer, Paginated } from "../../lib/types";
 
 const PAGE_SIZE = 50;
@@ -72,8 +74,9 @@ function CreateCustomerForm({ onDone }: { onDone: () => void }) {
 
 export function CustomersPage() {
   const me = useMe();
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  // In the URL, so Back from a customer returns to the same search and page.
+  const { filters: { search: typed }, update, page, setPage } = useUrlFilters({ search: "" });
+  const search = useDebouncedValue(typed);
   const [creating, setCreating] = useState(false);
   const query = useQuery({
     queryKey: ["customers", "list", search, page],
@@ -104,12 +107,9 @@ export function CustomersPage() {
           type="search"
           placeholder="Search by code or name"
           className="input w-72"
-          value={search}
+          value={typed}
           maxLength={100}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
+          onChange={(e) => update({ search: e.target.value }, true)}
         />
       </div>
       <QueryBoundary query={query}>

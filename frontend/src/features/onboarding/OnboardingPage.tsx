@@ -6,6 +6,7 @@ import { DataTable } from "../../components/DataTable";
 import { QueryBoundary } from "../../components/States";
 import { Badge, Field, Notice, PageHeader, statusTone } from "../../components/ui";
 import { api, apiUpload, describeError } from "../../lib/api";
+import { useUrlFilters } from "../../lib/useUrlFilters";
 import { useCustomers } from "../../lib/customerContext";
 import { formatUtc } from "../../lib/format";
 import {
@@ -188,7 +189,7 @@ function NewComparison({ customer }: { customer: Customer }) {
 }
 
 function Runs({ customer }: { customer: Customer }) {
-  const [page, setPage] = useState(1);
+  const { page, setPage } = useUrlFilters({}); // in the URL, so Back from a comparison returns to the same page
   const query = useQuery({
     queryKey: ["onboarding-runs", customer.id, page],
     queryFn: ({ signal }) => api.get<Paginated<ReconciliationRun>>(`/customers/${customer.id}/onboarding/runs/`, { page }, signal),

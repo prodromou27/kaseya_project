@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useState } from "react";
 import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
 import { QueryBoundary } from "../../components/States";
 import { Badge } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
+import { useUrlFilters } from "../../lib/useUrlFilters";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { CAP, type Customer } from "../../lib/types";
 import { useOneStep } from "../../lib/auth";
@@ -67,12 +67,13 @@ export function SubnetInventory({ customer, lockStatus }: { customer: Customer; 
     }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["subnets", customer.id] }),
   });
-  const [chosen, setStatus] = useState<Status | "">("");
-  const status = lockStatus ?? chosen;
-  const [mixed, setMixed] = useState(false);
-  const [outside, setOutside] = useState(false);
-  const [search, setSearch] = useState("");
-  const [open, setOpen] = useState<Subnet | null>(null);
+  // Filters and the opened subnet live in the URL, so Back from a device returns to them.
+  const { filters: f, update } = useUrlFilters({ subnet_status: "", subnet_mixed: "", subnet_outside: "", subnet_q: "", subnet: "" });
+  const status = lockStatus ?? (f.subnet_status as Status | "");
+  const mixed = f.subnet_mixed === "true";
+  const outside = f.subnet_outside === "true";
+  const search = f.subnet_q;
+  const setOpen = (s: Subnet | null) => update({ subnet: s?.cidr ?? "" }, true);
   const term = useDebouncedValue(search, 300);
   const query = useQuery({
     queryKey: ["subnets", customer.id, status, mixed, outside, term],
@@ -121,18 +122,18 @@ export function SubnetInventory({ customer, lockStatus }: { customer: Customer; 
             ))}
           </div>
           <div className="flex flex-wrap items-end gap-4">
-            <label className="list-label">Search<input type="search" className="input w-64" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Subnet, group or gateway" /></label>
+            <label className="list-label">Search<input type="search" className="input w-64" value={search} onChange={(e) => update({ subnet_q: e.target.value }, true)} placeholder="Subnet, group or gateway" /></label>
             {lockStatus ? null : <label className="list-label">Approved subnet
-              <select className="input" value={status} onChange={(e) => setStatus(e.target.value as Status | "")}>
+              <select className="input" value={status} onChange={(e) => update({ subnet_status: e.target.value }, true)}>
                 <option value="">All</option><option value="unassigned">Not in any approved subnet</option><option value="contained">Inside an approved range</option><option value="assigned">Approved subnet</option>
               </select>
             </label>}
-            <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={mixed} onChange={(e) => setMixed(e.target.checked)} />Spans several groups</label>
-            <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={outside} onChange={(e) => setOutside(e.target.checked)} />Has devices outside approved scope</label>
+            <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={mixed} onChange={(e) => update({ subnet_mixed: e.target.checked ? "true" : "" }, true)} />Spans several groups</label>
+            <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={outside} onChange={(e) => update({ subnet_outside: e.target.checked ? "true" : "" }, true)} />Has devices outside approved scope</label>
           </div>
           {propose.isError ? <p role="alert" className="text-sm text-red-700">{describeError(propose.error)}</p> : null}
           <DataTable caption="Observed subnets" columns={columns} rows={l.results} getRowId={(s) => s.cidr} emptyTitle="No subnets match. Subnets appear when VSA X reports addresses with a subnet mask." />
-          {open ? <SubnetDevices key={open.cidr} customer={customer} subnet={open} onClose={() => setOpen(null)} /> : null}
+          {(() => { const open = l.results.find((s) => s.cidr === f.subnet); return open ? <SubnetDevices key={open.cidr} customer={customer} subnet={open} onClose={() => setOpen(null)} /> : null; })()}
           <p className="text-xs text-slate-500">Subnets are derived from endpoint-reported addresses and masks, not from network topology. Proposals are approved under the group's network page; approved subnets drive onboarding destination suggestions and the "outside" review signal.</p>
         </div>
       )}

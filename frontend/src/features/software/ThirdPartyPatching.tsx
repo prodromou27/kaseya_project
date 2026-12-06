@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
@@ -8,10 +8,12 @@ import { QueryBoundary } from "../../components/States";
 import { Badge } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
+import { useUrlFilters } from "../../lib/useUrlFilters";
 import type { ComplianceState, Customer } from "../../lib/types";
 import { DeviceFilterBar, useDeviceFilters } from "../inventory/DeviceFilterBar";
 
 type Coverage = "covered" | "not_covered" | "no_policy" | "unknown";
+const COVERAGES: Coverage[] = ["covered", "not_covered", "no_policy", "unknown"];
 type Counts = Record<Coverage, number>;
 type Program = {
   program_key: string; program: string; publisher: string; catalog_product: string | null; reference_version: string | null;
@@ -40,10 +42,14 @@ function Stat({ label, value, hint, onClick, active }: { label: string; value: n
   ) : <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">{body}</div>;
 }
 
-function Devices({ customer, program, coverage, onClear }: { customer: Customer; program: Program | null; coverage: Coverage | ""; onClear: () => void }) {
-  const [page, setPage] = useState(1);
+function Devices({ customer, program, coverage, onClear }: { customer: Customer; program: { program_key: string; program: string } | null; coverage: Coverage | ""; onClear: () => void }) {
+  // Remounted per program and coverage; a device filter change returns to the first page.
+  const { page, setPage } = useUrlFilters({}, "tp_page");
   const devices = useDeviceFilters();
-  useEffect(() => setPage(1), [devices.key, program?.program_key, coverage]);
+  const lastKey = useRef(devices.key);
+  useEffect(() => {
+    if (lastKey.current !== devices.key) { lastKey.current = devices.key; setPage(1); }
+  }, [devices.key, setPage]);
   const query = useQuery({
     queryKey: ["software", customer.id, "third-party-devices", program?.program_key ?? "", coverage, devices.key, page],
     queryFn: ({ signal }) => api.get<{ count: number; page_size: number; results: DeviceRow[] }>(
@@ -81,16 +87,18 @@ function Devices({ customer, program, coverage, onClear }: { customer: Customer;
 
 /** Third-party patch exposure: catalog version state crossed with patch-policy rule coverage (configuration only). */
 export function ThirdPartyPatching({ customer }: { customer: Customer }) {
-  const [search, setSearch] = useState("");
-  const [onlyOutdated, setOnlyOutdated] = useState(true);
-  const [coverage, setCoverage] = useState<Coverage | "">("");
-  const [program, setProgram] = useState<Program | null>(null);
+  // Search, coverage and the opened program live in the URL, so Back from a device returns to them.
+  const { filters: f, update } = useUrlFilters({ tp_q: "", tp_all: "", tp_coverage: "", tp_program: "" }, "tp_page");
+  const search = f.tp_q;
+  const onlyOutdated = f.tp_all !== "true";
+  const coverage = (COVERAGES.includes(f.tp_coverage as Coverage) ? f.tp_coverage : "") as Coverage | "";
+  const setProgram = (p: Program | null) => update({ tp_program: p?.program_key ?? "" }, true);
   const term = useDebouncedValue(search, 300);
   const query = useQuery({
     queryKey: ["software", customer.id, "third-party", term, onlyOutdated],
     queryFn: ({ signal }) => api.get<Summary>(`/customers/${customer.id}/software/third-party/`, { search: term, outdated: onlyOutdated ? "true" : "" }, signal),
   });
-  const pick = (c: Coverage) => setCoverage(coverage === c ? "" : c);
+  const pick = (c: Coverage) => update({ tp_coverage: coverage === c ? "" : c }, true);
   const columns: ColumnDef<Program, unknown>[] = [
     { header: "Program", cell: ({ row }) => (
       <span><span className="font-medium text-slate-900">{row.original.program}</span>
@@ -112,7 +120,9 @@ export function ThirdPartyPatching({ customer }: { customer: Customer }) {
   ];
   return (
     <QueryBoundary query={query}>
-      {(s) => (
+      {(s) => {
+        const program = f.tp_program ? { program_key: f.tp_program, program: s.programs.find((p) => p.program_key === f.tp_program)?.program ?? f.tp_program } : null;
+        return (
         <div className="space-y-4">
           <p className="text-sm text-slate-600">
             Outdated versions (from the reviewed catalog) split by whether the device's VSA patch policy has a software rule for the program.
@@ -126,14 +136,15 @@ export function ThirdPartyPatching({ customer }: { customer: Customer }) {
             <Stat label="Policy not collected" value={s.totals.outdated_unknown} hint="Coverage unknown" onClick={() => pick("unknown")} active={coverage === "unknown"} />
           </div>
           <div className="flex flex-wrap items-end gap-4">
-            <label className="list-label">Find a program<input type="search" className="input w-72" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name or publisher" /></label>
-            <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={onlyOutdated} onChange={(e) => setOnlyOutdated(e.target.checked)} />Only programs with outdated installs</label>
+            <label className="list-label">Find a program<input type="search" className="input w-72" value={search} onChange={(e) => update({ tp_q: e.target.value }, true)} placeholder="Name or publisher" /></label>
+            <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={onlyOutdated} onChange={(e) => update({ tp_all: e.target.checked ? "" : "true" }, true)} />Only programs with outdated installs</label>
           </div>
           <DataTable caption="Third-party programs" columns={columns} rows={s.programs} getRowId={(p) => p.program_key}
             emptyTitle={onlyOutdated ? "No outdated programs. Programs need a catalog entry to be compared." : "No installed programs."} />
           {program || coverage ? <Devices key={`${program?.program_key ?? ""}-${coverage}`} customer={customer} program={program} coverage={coverage} onClear={() => setProgram(null)} /> : null}
         </div>
-      )}
+        );
+      }}
     </QueryBoundary>
   );
 }
