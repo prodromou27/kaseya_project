@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 
+import { rememberPage } from "../lib/lastPage";
 import { LoadingState } from "../components/States";
 import { useMe } from "../lib/auth";
 import { Header } from "./Header";
@@ -123,6 +124,8 @@ function MainNav({ onNavigate, railed, onToggleRail, onExpand }: { onNavigate: (
 const RAIL_KEY = "okp.navRail";
 
 export function AppShell() {
+  const location = useLocation();
+  useEffect(() => rememberPage(location.pathname, location.search), [location.pathname, location.search]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [railed, setRailed] = useState(() => {
     try { return window.localStorage.getItem(RAIL_KEY) === "1"; } catch { return false; }

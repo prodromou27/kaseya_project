@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import type { ChangeDevice, ChangeSummary } from "../lib/types";
-import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
+import { currentUrl, customerA, historyBack, makeMe, mockFetch, page, renderApp } from "../test/utils";
 
 const base = `/api/v1/customers/${customerA.id}`;
 const summary: ChangeSummary = {
@@ -30,6 +30,20 @@ function routes(singleSnapshot = false) {
 }
 
 describe("inventory changes", () => {
+  it("Back from a device restores the chosen kind and search", async () => {
+    routes();
+    renderApp("/changes");
+    await userEvent.click(await screen.findByRole("button", { name: /Software changed/ }));
+    await userEvent.type(screen.getByRole("searchbox", { name: /^Device/ }), "PC1");
+    expect(currentUrl()).toBe("/changes?kind=software&q=PC1");
+    await userEvent.click(await screen.findByRole("link", { name: "PC1-RENAMED" }));
+    expect(currentUrl()).toBe("/assets/a1");
+    await historyBack(); // one step: typing did not add history entries
+    expect(currentUrl()).toBe("/changes?kind=software&q=PC1");
+    expect(await screen.findByRole("button", { name: /Software changed/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("searchbox", { name: /^Device/ })).toHaveValue("PC1");
+  });
+
   it("never offers a From snapshot that is not older than To", async () => {
     routes();
     renderApp("/changes");

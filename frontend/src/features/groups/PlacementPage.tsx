@@ -9,6 +9,7 @@ import { QueryBoundary } from "../../components/States";
 import { PageHeader } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
+import { useUrlFilters } from "../../lib/useUrlFilters";
 import type { Customer, Paginated } from "../../lib/types";
 import { GroupMovesNav } from "./GroupMovesNav";
 import { ProposeGroupMove } from "./GroupMovesPage";
@@ -44,7 +45,7 @@ function EvidenceCell({ e }: { e: Evidence | undefined }) {
 
 function View({ customer }: { customer: Customer }) {
   const [params] = useSearchParams();
-  const [page, setPage] = useState(1);
+  const { page, setPage } = useUrlFilters({}); // in the URL, so Back from a device returns to the same page
   const [moving, setMoving] = useState<PlacementRow | null>(null);
   const filters = Object.fromEntries([...params.entries()].filter(([k]) => k !== "page"));
   const canMove = customer.my_capabilities.includes("customer.group_move.propose") || customer.my_capabilities.includes("customer.group_move.approve");

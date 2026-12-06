@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
 import { EmptyState, ErrorState, LoadingState, QueryBoundary } from "../../components/States";
 import { Badge, Field, Notice, PageHeader } from "../../components/ui";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { api } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
@@ -34,11 +34,10 @@ function describe(c: ChangeItem): string {
 }
 
 function View({ customer }: { customer: Customer }) {
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [kind, setKind] = useState<ChangeKind | "">("");
-  const [page, setPage] = useState(1);
-  const { filters: { q }, update } = useUrlFilters({ q: "" }); // DEV-03: the device page links here with ?q=<hostname>
+  // The snapshot pair, kind, device search and page live in the URL, so Back from a device returns to the same view.
+  const { filters: { q: typed, from, to, kind: rawKind }, update, page, setPage } = useUrlFilters({ q: "", from: "", to: "", kind: "" }); // DEV-03: ?q=<hostname>
+  const kind = rawKind as ChangeKind | "";
+  const q = useDebouncedValue(typed);
   const pair = { from, to };
   const snaps = useQuery({
     queryKey: ["change-snapshots", customer.id],
@@ -69,24 +68,22 @@ function View({ customer }: { customer: Customer }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <Field label="From snapshot">{(id) => (
-          <select id={id} className="input" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }}>
+          <select id={id} className="input" value={from} onChange={(e) => update({ from: e.target.value }, true)}>
             <option value="">Previous complete snapshot</option>
             {options.map((s) => <option key={s.id} value={s.id} disabled={Boolean(toAt) && (s.published_at ?? "") >= toAt}>{label(s)}</option>)}
           </select>)}</Field>
         <Field label="To snapshot">{(id) => (
           <select id={id} className="input" value={to} onChange={(e) => {
             const next = e.target.value;
-            setTo(next);
             const nextAt = at(next) || options.find((s) => s.is_current)?.published_at || "";
-            if (fromAt && nextAt && fromAt >= nextAt) setFrom(""); // keep the pair valid
-            setPage(1);
+            update({ to: next, ...(fromAt && nextAt && fromAt >= nextAt ? { from: "" } : {}) }, true); // keep the pair valid
           }}>
             <option value="">Current snapshot</option>
             {options.map((s) => <option key={s.id} value={s.id} disabled={Boolean(fromAt) && (s.published_at ?? "") <= fromAt}>{label(s)}</option>)}
           </select>)}</Field>
         <Field label="Device" hint="Part of the hostname">{(id) => (
-          <input id={id} type="search" className="input" maxLength={100} value={q}
-                 onChange={(e) => { update({ q: e.target.value }); setPage(1); }} />)}</Field>
+          <input id={id} type="search" className="input" maxLength={100} value={typed}
+                 onChange={(e) => update({ q: e.target.value }, true)} />)}</Field>
       </div>
       {options.length < 2 ? <EmptyState title="A second complete snapshot is needed.">
         Inventory changes compare two successful snapshots of the same VSA source. Run another sync before comparing.
@@ -105,7 +102,7 @@ function View({ customer }: { customer: Customer }) {
               {(Object.keys(s.counts) as ChangeKind[]).map((k) => (
                 <button key={k} type="button" aria-pressed={kind === k} disabled={s.counts[k] === 0}
                   className={`rounded border px-3 py-2 text-left ${kind === k ? "border-sky-700 bg-sky-50" : "border-slate-200 bg-white"} disabled:opacity-50`}
-                  onClick={() => { setKind(kind === k ? "" : k); setPage(1); }}>
+                  onClick={() => update({ kind: kind === k ? "" : k }, true)}>
                   <span className="block text-xs text-slate-500">{CHANGE_LABEL[k]}</span>
                   <span className="text-lg font-semibold">{s.counts[k]}</span>
                 </button>

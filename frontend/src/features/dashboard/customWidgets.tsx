@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { Widget } from "../../components/frame";
 import { ErrorState, LoadingState } from "../../components/States";
-import { api } from "../../lib/api";
+import { api, ApiError } from "../../lib/api";
 import type { Customer, DashboardFilters, DashboardWidget, DashboardWidgetSize, DashboardWidgetType, IssueCategory, ReportDefinitionRow } from "../../lib/types";
 import { ReportChart, type ChartKind, type ReportGroup } from "../reports/ReportChart";
 import { AlertsWidget } from "./AlertsWidget";
@@ -63,7 +63,7 @@ type ReportData = {
 
 const ROWS_SHOWN = 10;
 
-function ReportWidget({ customer, definition, filters }: { customer: Customer; definition: string; filters: DashboardFilters }) {
+function ReportWidget({ customer, definition, filters, title }: { customer: Customer; definition: string; filters: DashboardFilters; title?: string }) {
   const params = filterParams(filters);
   const query = useQuery({
     queryKey: ["dashboard-report", customer.id, definition, params],
@@ -71,12 +71,14 @@ function ReportWidget({ customer, definition, filters }: { customer: Customer; d
     staleTime: 60_000,
   });
   const data = query.data;
+  const gone = query.error instanceof ApiError && query.error.status === 404;
   const wanted = { devices: Boolean(filters.device_filters && Object.values(filters.device_filters).some(Boolean)), days: Boolean(filters.days) };
   const skipped = data ? [wanted.devices && !data.filters_applied.devices ? "device filters" : "", wanted.days && !data.filters_applied.days ? "time range" : ""].filter(Boolean) : [];
   return (
-    <Widget title={data?.name ?? "Saved report"} detailsTo="/reports?tab=saved">
+    <Widget title={title || (data?.name ?? "Saved report")} detailsTo="/reports?tab=saved">
       {query.isPending ? <LoadingState label="Loading the report…" /> : null}
-      {query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
+      {query.isError && gone ? <p className="text-sm text-slate-600">This saved report is no longer available. Remove the widget.</p> : null}
+      {query.isError && !gone ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {data ? (
         <div className="space-y-2">
           {data.groups ? (
@@ -108,13 +110,13 @@ function SummaryWidget({ customer, widget }: { customer: Customer; widget: Dashb
   if (query.isPending) return <LoadingState label="Loading…" />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (widget.type === "kpi") return <KpiFigure metric={(widget.config.metric ?? "devices") as KpiMetric} data={query.data} />;
-  if (widget.type === "update_status") return <UpdateStatusWidget data={query.data} />;
-  if (widget.type === "top_errors") return <TopErrorsWidget data={query.data} />;
-  return <SitesWidget data={query.data} />;
+  if (widget.type === "update_status") return <UpdateStatusWidget data={query.data} title={widget.title} />;
+  if (widget.type === "top_errors") return <TopErrorsWidget data={query.data} title={widget.title} />;
+  return <SitesWidget data={query.data} title={widget.title} />;
 }
 
 export function DashboardWidgetView({ customer, widget, filters }: { customer: Customer; widget: DashboardWidget; filters: DashboardFilters }) {
-  if (widget.type === "report") return <ReportWidget customer={customer} definition={widget.config.definition ?? ""} filters={filters} />;
-  if (widget.type === "alerts") return <AlertsWidget customer={customer} category={(widget.config.category ?? "all") as "all" | IssueCategory} />;
+  if (widget.type === "report") return <ReportWidget customer={customer} definition={widget.config.definition ?? ""} filters={filters} title={widget.title} />;
+  if (widget.type === "alerts") return <AlertsWidget customer={customer} category={(widget.config.category ?? "all") as "all" | IssueCategory} title={widget.title} />;
   return <SummaryWidget customer={customer} widget={widget} />;
 }

@@ -18,7 +18,7 @@ const hidden = (i: Issue) => i.acknowledged || i.snoozed_until !== null;
 const day = (iso: string) => iso.slice(0, 10);
 
 /** OPS-03: computed issues for the selected customer, with per-user acknowledge and snooze (spec §8.1). */
-export function AlertsWidget({ customer, category = "all" }: { customer: Customer; category?: "all" | IssueCategory }) {
+export function AlertsWidget({ customer, category = "all", title }: { customer: Customer; category?: "all" | IssueCategory; title?: string }) {
   const qc = useQueryClient();
   const key = ["issues", customer.id];
   const query = useQuery({
@@ -47,7 +47,7 @@ export function AlertsWidget({ customer, category = "all" }: { customer: Custome
   const visible = inTab.filter((i) => showHidden || !hidden(i));
   const hiddenCount = inTab.filter(hidden).length;
   return (
-    <Widget title="Alerts">
+    <Widget title={title || "Alerts"}>
       {query.isPending ? <LoadingState label="Checking for alerts…" /> : null}
       {query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {query.data ? (

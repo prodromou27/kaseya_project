@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
 
@@ -10,13 +10,13 @@ const MANAGE = [...READ, "customer.dashboards.manage"];
 const PIN = [...MANAGE, "customer.dashboards.pin"];
 
 const dash = (over: Record<string, unknown>) => ({
-  id: "x", name: "X", visibility: "private", pinned: false, widgets: [], filters: {}, is_mine: true, can_edit: true,
+  id: "x", name: "X", visibility: "private", pinned: false, widgets: [], filters: {}, is_mine: true, can_edit: true, can_delete: true,
   owner_name: "Me", created_at: "2026-12-04T00:00:00Z", updated_at: "2026-12-04T00:00:00Z", ...over,
 });
 const LIST = [
-  dash({ id: "p1", name: "Team board", visibility: "shared", pinned: true, is_mine: false, can_edit: false, owner_name: "Ann" }),
+  dash({ id: "p1", name: "Team board", visibility: "shared", pinned: true, is_mine: false, can_edit: false, can_delete: false, owner_name: "Ann" }),
   dash({ id: "m1", name: "My board" }),
-  dash({ id: "s1", name: "Ann's patching", visibility: "shared", is_mine: false, can_edit: false, owner_name: "Ann" }),
+  dash({ id: "s1", name: "Ann's patching", visibility: "shared", is_mine: false, can_edit: false, can_delete: false, owner_name: "Ann" }),
 ];
 const BOARD = dash({
   id: "b1", name: "Patch board", visibility: "shared",
@@ -136,6 +136,52 @@ describe("custom dashboards (DSH-02)", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
     const body = bodyOf(calls, "PATCH", `${base}/dashboards/b1/`);
     expect(body.widgets.map((w: { type: string }) => w.type)).toEqual(["kpi", "report", "sites"]);
+  });
+
+  it("renames a widget, and the board shows the new title", async () => {
+    const { calls } = routes(MANAGE);
+    renderApp("/dashboards/b1");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit dashboard" }));
+    expect(screen.queryByLabelText(/Title of Devices/)).not.toBeInTheDocument(); // key figures keep their label
+    await userEvent.type(screen.getByLabelText("Title of Errors by code"), "Patch failures");
+    await userEvent.click(screen.getByRole("button", { name: "Save dashboard" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(bodyOf(calls, "PATCH", `${base}/dashboards/b1/`).widgets[1].title).toBe("Patch failures");
+  });
+
+  it("shows a widget's own title", async () => {
+    routes(READ, { [`GET ${base}/dashboards/b1/`]: { body: { ...BOARD, widgets: [
+      { id: "w2", type: "report", size: "m", title: "Patch failures", config: { definition: "d1" } },
+      { id: "w3", type: "sites", size: "m", title: "Problem sites", config: {} },
+    ] } } });
+    renderApp("/dashboards/b1");
+    expect(await screen.findByRole("heading", { name: "Patch failures" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Problem sites" })).toBeInTheDocument();
+  });
+
+  it("a report widget whose report is gone says so", async () => {
+    routes(READ, { [`GET ${base}/report-definitions/d1/data/`]: { status: 404, body: { error: { code: "not_found", message: "Not found.", request_id: "r", details: {} } } } });
+    renderApp("/dashboards/b1");
+    expect(await screen.findByText("This saved report is no longer available. Remove the widget.")).toBeInTheDocument();
+  });
+
+  it("an approver can delete a dashboard whose owner left", async () => {
+    const { calls } = routes(PIN, {
+      [`GET ${base}/dashboards/b1/`]: { body: { ...BOARD, is_mine: false, can_edit: false, can_delete: true } },
+      [`DELETE ${base}/dashboards/b1/`]: { status: 204, body: null },
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderApp("/dashboards/b1");
+    await userEvent.click(await screen.findByRole("button", { name: "Delete dashboard" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.url === `${base}/dashboards/b1/`)).toBe(true));
+    confirm.mockRestore();
+  });
+
+  it("no delete without the API's permission", async () => {
+    routes(MANAGE, { [`GET ${base}/dashboards/b1/`]: { body: { ...BOARD, is_mine: false, can_edit: false, can_delete: false } } });
+    renderApp("/dashboards/b1");
+    await screen.findByRole("heading", { name: "Patch board" });
+    expect(screen.queryByRole("button", { name: "Delete dashboard" })).not.toBeInTheDocument();
   });
 
   it("marks Dashboards as the current menu page on a dashboard", async () => {

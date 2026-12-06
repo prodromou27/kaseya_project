@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
@@ -8,6 +7,8 @@ import { Badge, Field, Notice, PageHeader, type Tone } from "../../components/ui
 import { api } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
 import { formatUtc } from "../../lib/format";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
+import { useUrlFilters } from "../../lib/useUrlFilters";
 import type { Customer, NotificationRow, NotificationSummary, Paginated } from "../../lib/types";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { DevicesNav } from "../devices/DevicesNav";
@@ -15,9 +16,8 @@ import { DevicesNav } from "../devices/DevicesNav";
 export const PRIORITY_TONE: Record<string, Tone> = { critical: "bad", high: "bad", elevated: "warn", normal: "neutral", low: "neutral" };
 
 function View({ customer }: { customer: Customer }) {
-  const [priority, setPriority] = useState("");
-  const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  const { filters: { priority, q: typed }, update, page, setPage } = useUrlFilters({ priority: "", q: "" });
+  const q = useDebouncedValue(typed);
   const summary = useQuery({
     queryKey: ["notifications", customer.id, "summary"],
     queryFn: ({ signal }) => api.get<NotificationSummary>(`/customers/${customer.id}/notifications/summary/`, undefined, signal),
@@ -60,11 +60,11 @@ function View({ customer }: { customer: Customer }) {
             ) : null}
             <div className="flex flex-wrap items-end gap-2">
               <Field label="Priority">{(id) => (
-                <select id={id} className="input" value={priority} onChange={(e) => { setPriority(e.target.value); setPage(1); }}>
+                <select id={id} className="input" value={priority} onChange={(e) => update({ priority: e.target.value }, true)}>
                   <option value="">All</option>
                   {Object.keys(s.by_priority).map((p) => <option key={p} value={p}>{p}</option>)}
                 </select>)}</Field>
-              <Field label="Message contains">{(id) => <input id={id} className="input" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />}</Field>
+              <Field label="Message contains">{(id) => <input id={id} className="input" value={typed} onChange={(e) => update({ q: e.target.value }, true)} />}</Field>
             </div>
             <QueryBoundary query={list}>
               {(d) => (

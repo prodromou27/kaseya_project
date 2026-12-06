@@ -45,6 +45,29 @@ function setup(detail: object) {
   } as never);
 }
 
+describe("device page Back link", () => {
+  it("returns to the page the device was opened from, with its filters", async () => {
+    setup(full);
+    window.sessionStorage.setItem("okp.lastPage", "/patching/errors?kb=KB5099999");
+    renderApp("/assets/a1");
+    expect(await screen.findByRole("link", { name: "Back to Patching: Errors" })).toHaveAttribute("href", "/patching/errors?kb=KB5099999");
+  });
+
+  it("returns to the device list with its filters", async () => {
+    setup(full);
+    window.sessionStorage.setItem("okp.lastPage", "/assets?os=Windows+11");
+    renderApp("/assets/a1");
+    expect(await screen.findByRole("link", { name: "Back to devices" })).toHaveAttribute("href", "/assets?os=Windows+11");
+  });
+
+  it("never links outside the portal", async () => {
+    setup(full);
+    window.sessionStorage.setItem("okp.lastPage", "//evil.example/x");
+    renderApp("/assets/a1");
+    expect(await screen.findByRole("link", { name: "Back to devices" })).toHaveAttribute("href", "/assets");
+  });
+});
+
 function summaryItem(name: string) {
   const term = within(screen.getByRole("region", { name: "Summary" })).getByText(name, { selector: "dt" });
   return term.nextElementSibling as HTMLElement;

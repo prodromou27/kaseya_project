@@ -112,6 +112,9 @@ function EditCard({ widget, title, first, last, onChange, onMove, onRemove }: {
         <p className="text-xs text-slate-500">{TYPE_LABEL[widget.type]}</p>
       </div>
       <div className="flex flex-wrap items-end gap-2">
+        {widget.type === "kpi" ? null : <Field label={`Title of ${title}`} hint="Leave empty for the default title.">{(id, h) => (
+          <input id={id} aria-describedby={h} className="input w-56" maxLength={80} value={widget.title}
+            onChange={(e) => onChange({ ...widget, title: e.target.value })} />)}</Field>}
         <Field label={`Size of ${title}`}>{(id) => (
           <select id={id} className="input w-44" value={widget.size} onChange={(e) => onChange({ ...widget, size: e.target.value as DashboardWidgetSize })}>
             {(Object.keys(SIZE_LABEL) as DashboardWidgetSize[]).map((s) => <option key={s} value={s}>{SIZE_LABEL[s]}</option>)}
@@ -183,9 +186,12 @@ function Board({ customer, dashboard }: { customer: Customer; dashboard: CustomD
             {dashboard.can_edit ? <button type="button" className="btn-primary" onClick={() => setDraft({ name: dashboard.name, visibility: dashboard.visibility, widgets: dashboard.widgets })}>Edit dashboard</button> : null}
             {canPin && !dashboard.pinned ? <button type="button" className="btn-secondary" disabled={pin.isPending} onClick={() => pin.mutate(true)}>Pin for everyone</button> : null}
             {caps.includes(CAP.dashboardsPin) && dashboard.pinned ? <button type="button" className="btn-secondary" disabled={pin.isPending} onClick={() => pin.mutate(false)}>Unpin</button> : null}
+            {dashboard.can_delete && !dashboard.can_edit ? <button type="button" className="btn-secondary text-red-700" disabled={remove.isPending}
+              onClick={() => { if (window.confirm(`Delete the dashboard "${dashboard.name}"? Its owner has left.`)) remove.mutate(); }}>Delete dashboard</button> : null}
           </CommandBar>
         )} />
       {pin.isError ? <Notice tone="bad">{describeError(pin.error)}</Notice> : null}
+      {!draft && remove.isError ? <Notice tone="bad">{describeError(remove.error)}</Notice> : null}
 
       {draft ? (
         <section aria-label="Edit dashboard" className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -198,7 +204,7 @@ function Board({ customer, dashboard }: { customer: Customer; dashboard: CustomD
           <button type="button" className="btn-secondary" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add a widget</button>
           <button type="button" className="btn-primary" disabled={save.isPending || !draft.name.trim()} onClick={() => save.mutate(draft)}>Save dashboard</button>
           <button type="button" className="btn-secondary" onClick={() => { setDraft(null); setAdding(false); save.reset(); }}>Cancel</button>
-          {dashboard.is_mine ? (
+          {dashboard.can_delete ? (
             <button type="button" className="btn-secondary ml-auto text-red-700" disabled={remove.isPending}
               onClick={() => { if (window.confirm(`Delete the dashboard "${dashboard.name}"?`)) remove.mutate(); }}>Delete dashboard</button>
           ) : null}

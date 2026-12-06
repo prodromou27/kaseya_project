@@ -132,9 +132,7 @@ function Baselines({ customer, summary }: { customer: Customer; summary: PolicyS
 }
 
 function Devices({ customer, summary }: { customer: Customer; summary: PolicySummary }) {
-  const [state, setState] = useState("");
-  const [drift, setDrift] = useState("");
-  const [page, setPage] = useState(1);
+  const { filters: { patch_state: state, drift }, update, page, setPage } = useUrlFilters({ patch_state: "", drift: "" });
   const query = useQuery({
     queryKey: ["patch-policies", customer.id, "devices", state, drift, page],
     queryFn: ({ signal }) => api.get<Paginated<PolicyDeviceRow>>(`/customers/${customer.id}/patch-policies/devices/`, { patch_state: state, drift, page }, signal),
@@ -144,12 +142,12 @@ function Devices({ customer, summary }: { customer: Customer; summary: PolicySum
       <h2 id="devices-h" className="mb-2 text-sm font-semibold">Devices</h2>
       <div className="mb-2 flex flex-wrap gap-2">
         <Field label="Assignment">{(id) => (
-          <select id={id} className="input" value={state} onChange={(e) => { setState(e.target.value); setPage(1); }}>
+          <select id={id} className="input" value={state} onChange={(e) => update({ patch_state: e.target.value }, true)}>
             <option value="">All</option>
             {(Object.keys(PATCH_STATE_LABEL) as PatchPolicyState[]).map((s) => <option key={s} value={s}>{PATCH_STATE_LABEL[s]}</option>)}
           </select>)}</Field>
         <Field label="Drift">{(id) => (
-          <select id={id} className="input" value={drift} onChange={(e) => { setDrift(e.target.value); setPage(1); }}>
+          <select id={id} className="input" value={drift} onChange={(e) => update({ drift: e.target.value }, true)}>
             <option value="">All</option>
             {(Object.keys(summary.drift_labels) as DriftState[]).map((d) => <option key={d} value={d}>{summary.drift_labels[d]}</option>)}
           </select>)}</Field>

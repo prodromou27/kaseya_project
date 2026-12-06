@@ -98,9 +98,12 @@ Administrators change the patch compliance target and the onboarding days under 
 - **Edit dashboard** (owner only): rename it, choose **Who can see it** (*Only me* or *Everyone on the team*),
   **Add a widget** from the catalogue (the four key figures, Alerts, Update status, Top patch errors, Sites needing
   attention, or one of your saved custom reports), set each widget's size (a third, half or full width), move it up or
-  down, or remove it, then **Save dashboard**. **Delete dashboard** is in the same bar.
+  down, or remove it, then **Save dashboard**. Every widget except the key figures can have its own **Title** (leave it
+  empty for the default). **Delete dashboard** is in the same bar.
 - A **Saved report** widget shows the report's chart (with *Show as table*) or its first 10 rows. A shared dashboard
-  can only show shared reports; share the report under Reports → Saved reports first.
+  can only show shared reports; share the report under Reports → Saved reports first. If the report is deleted or
+  no longer shared, the widget says so; remove the widget.
+- When a shared dashboard's owner leaves the portal, a user with *Dashboards* at *Approve* can **Delete dashboard**.
 - **Dashboard filters** (site, group, time range) apply to report widgets only; the key figures, alerts and other
   Operations widgets always show the whole customer. They narrow a report further and never widen it: a report saved
   for one site shows nothing on a dashboard filtered to another, and the shorter time range wins. When a report has no devices or no dates, the widget says that
@@ -117,6 +120,10 @@ The dashboard summarizes device inventory, installed software, version-complianc
 **Fastest:** type part of the name, the serial number or the VSA device ID into **Search everything** at the top of the
 menu. Matching devices from every customer you may read appear as you type (up to 10, with customer, site, group and OS); choose one (or use
 the arrow keys and Enter) to open the device. Its customer becomes the selected customer.
+
+From a device, the link at the top (*Back to ...*) returns to the page you opened it from, with the same filters,
+search and page. The browser Back button does the same: lists keep their filters in the address, so a reload or a
+shared link shows the same view.
 
 To browse or filter instead:
 
@@ -208,7 +215,9 @@ Open **Autotask PSA → Tickets**. Filter by customer, status, priority, created
     them.
   * *Build your own* is the custom builder (below).
 * **Saved reports**: your reports and the reports your team shared, marked *Shared* or *Private*. Only the owner can
-  share, stop sharing or delete a report. Custom reports open in the builder.
+  share, stop sharing or delete a report, and only custom reports can be shared. When a shared report's owner leaves
+  the portal, a user with *Reports* at *Approve* can delete it. Custom reports open in the builder. In grouped reports
+  the groups past the first 50 (or past 8 slices in a donut) are counted together as **(others)**.
 * **Schedules**: your saved reports with their daily, weekly or monthly schedules and recipients.
 * **Downloads**: the reports generated for this customer (download, regenerate from the same snapshot) and the
   scheduled reports delivered to you.
@@ -404,7 +413,9 @@ endpoints report, not the physical network.
 4. **Sort and output:** sort, **Group by** (counts rows per value) and **Chart** (bar, donut, or line by day for a
    date). The chart has **Show as table** for the exact counts.
 
-**Preview** shows the chart and the first 100 rows. **Generate report** creates the file (Excel, CSV, PDF or Word);
+**Preview** shows the chart and the first 100 rows; when you change a setting afterwards it says the preview is out of
+date. Your unsaved builder work stays when you look at another Reports page or a device and come back (in the same
+browser tab); **Start over** clears it. **Generate report** creates the file (Excel, CSV, PDF or Word);
 a grouped report exports the value and row-count table. **Save report** keeps the report under *Saved reports*.
 Tick **Share with the team** to let everyone with export on this customer use it, and add it to a dashboard.
 **Send this report regularly** saves it with a schedule in one step. Every file states its data source, snapshot

@@ -5,12 +5,16 @@ export type ChartKind = "table" | "bar" | "line" | "donut";
 
 /** Dataviz reference categorical order (light / dark selected per theme via CSS variables in the SVG). */
 const SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"];
-const DONUT_SLICES = 8; // the 9th category never gets a generated hue: it folds into "Other"
+const DONUT_SLICES = 8; // the 9th category never gets a generated hue: it folds into "(others)"
 
-function donutGroups(groups: ReportGroup[]): ReportGroup[] {
+export const OTHERS = "(others)"; // the backend uses the same name for groups past its limit
+
+export function donutGroups(groups: ReportGroup[]): ReportGroup[] {
   if (groups.length <= DONUT_SLICES) return groups;
-  const head = groups.slice(0, DONUT_SLICES - 1);
-  return [...head, { value: "Other", count: groups.slice(DONUT_SLICES - 1).reduce((n, g) => n + g.count, 0) }];
+  const real = groups.filter((g) => g.value !== OTHERS);
+  const rest = groups.filter((g) => g.value === OTHERS).reduce((n, g) => n + g.count, 0);
+  const head = real.slice(0, DONUT_SLICES - 1);
+  return [...head, { value: OTHERS, count: rest + real.slice(DONUT_SLICES - 1).reduce((n, g) => n + g.count, 0) }];
 }
 
 function Bars({ groups, name }: { groups: ReportGroup[]; name: string }) {
@@ -114,7 +118,7 @@ export function ReportChart({ groups, chart, label, truncated = false }: { group
       ) : chart === "bar" ? <Bars groups={groups} name={name} />
         : chart === "line" ? <Line groups={groups} name={name} />
         : <Donut groups={groups} name={name} />}
-      {truncated ? <p className="text-xs text-slate-500">{chart === "line" ? "Only the latest 50 days are shown." : "Only the 50 largest groups are listed; the rest are counted as Other."}</p> : null}
+      {truncated ? <p className="text-xs text-slate-500">{chart === "line" ? "Only the latest 50 days are shown." : "Only the 50 largest groups are listed; the rest are counted as (others)."}</p> : null}
       {chart === "bar" && groups.length > 20 && !asTable ? <p className="text-xs text-slate-500">The chart shows the 20 largest groups; the table lists all.</p> : null}
     </figure>
   );

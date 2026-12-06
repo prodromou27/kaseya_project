@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { act, render } from "@testing-library/react";
+import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from "react-router";
 import { vi } from "vitest";
 
 import { AppRoutes, makeQueryClient } from "../app/App";
@@ -34,6 +34,18 @@ export function mockFetch(routes: Routes) {
   return { fn, calls };
 }
 
+const probe: { navigate?: NavigateFunction; url: string } = { url: "" };
+function HistoryProbe() {
+  const location = useLocation();
+  probe.navigate = useNavigate();
+  probe.url = location.pathname + location.search;
+  return null;
+}
+/** The browser Back button, for tests of what a page restores. */
+export const historyBack = () => act(async () => { await probe.navigate?.(-1); });
+/** The current in-app URL (path and query). */
+export const currentUrl = () => probe.url;
+
 export function renderApp(path = "/") {
   const client = makeQueryClient();
   client.setDefaultOptions({ queries: { retry: false, refetchOnWindowFocus: false } });
@@ -41,6 +53,7 @@ export function renderApp(path = "/") {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <AppRoutes />
+        <HistoryProbe />
       </MemoryRouter>
     </QueryClientProvider>,
   );

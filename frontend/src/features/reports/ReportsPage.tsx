@@ -359,17 +359,15 @@ function SavedReports({ customer, onOpen }: { customer: Customer; onOpen: (spec:
       return (
         <span className="flex flex-wrap gap-2 text-xs">
           {d.report_type === "custom" ? <button type="button" className="text-sky-800 underline" onClick={() => onOpen(d.filters, d.id)}>Open in builder</button> : null}
-          {d.is_mine ? <>
-            <button type="button" className="text-sky-800 underline" onClick={() => share.mutate(d)}>{d.shared ? "Stop sharing" : "Share with the team"}</button>
-            <button type="button" className="text-red-700 underline" aria-label={`Delete ${d.name}`} onClick={() => remove.mutate(d)}>Delete</button>
-          </> : null}
+          {d.is_mine && d.report_type === "custom" ? <button type="button" className="text-sky-800 underline" onClick={() => share.mutate(d)}>{d.shared ? "Stop sharing" : "Share with the team"}</button> : null}
+          {d.can_delete ? <button type="button" className="text-red-700 underline" aria-label={`Delete ${d.name}`} onClick={() => remove.mutate(d)}>Delete</button> : null}
         </span>
       );
     } },
   ];
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-600">Your reports and the reports your team shared. Only the owner can change or delete a report. Saved custom reports can be added to a dashboard.</p>
+      <p className="text-sm text-slate-600">Your reports and the reports your team shared. Only the owner can change or delete a report; a report whose owner has left can be deleted by a Reports approver. Saved custom reports can be added to a dashboard.</p>
       {[share, remove].map((m, i) => m.isError ? <p key={i} role="alert" className="text-sm text-red-700">{describeError(m.error)}</p> : null)}
       <QueryBoundary query={defs}>
         {(d) => <DataTable caption="Saved reports" columns={columns} rows={d.results} getRowId={(r) => r.id}
@@ -380,8 +378,11 @@ function SavedReports({ customer, onOpen }: { customer: Customer; onOpen: (spec:
 }
 
 const LEGACY_TAB: Record<string, string> = { new: "builder", custom: "builder", history: "downloads", inbox: "downloads", scheduled: "schedules" };
+const REPORT_TABS = new Set(["builder", "saved", "schedules", "downloads"]);
+/** The page a tab value opens; an unknown value opens the Report builder. */
+const reportTab = (raw: string) => { const t = LEGACY_TAB[raw] ?? raw; return REPORT_TABS.has(t) ? t : "builder"; };
 const pageIs = (tab: string) => (pathname: string, params: URLSearchParams) =>
-  pathname === "/reports" && (LEGACY_TAB[params.get("tab") ?? ""] ?? (params.get("tab") || "builder")) === tab;
+  pathname === "/reports" && reportTab(params.get("tab") ?? "") === tab;
 
 /** RPB-04: Reports area pages (spec §5): Report builder · Saved reports · Schedules · Downloads. */
 export function ReportsNav() {
@@ -397,10 +398,11 @@ export function ReportsPage() {
   const { selected } = useCustomers();
   const templates = useTemplates();
   const { filters: { tab: raw, mode: rawMode }, update } = useUrlFilters({ tab: "builder", mode: "" });
-  const tab = LEGACY_TAB[raw] ?? raw;
+  const tab = reportTab(raw);
   const mode = rawMode || (raw === "custom" ? "custom" : "templates");
   const [initial, setInitial] = useState<{ spec: Record<string, unknown>; key: string } | null>(null);
-  const openBuilder = (spec: Record<string, unknown>, key: string) => { setInitial({ spec, key }); update({ tab: "builder", mode: "custom" }); };
+  // Each "Open in builder" starts from the chosen report; edits after that survive leaving the builder.
+  const openBuilder = (spec: Record<string, unknown>, key: string) => { setInitial({ spec, key: `${key}:${Date.now()}` }); update({ tab: "builder", mode: "custom" }); };
   const canExport = selected?.my_capabilities.includes(CAP.export) ?? false;
   const gate = (content: (c: Customer) => ReactNode) => !selected ? <SelectCustomer>Reports are generated for exactly one customer.</SelectCustomer>
     : !canExport ? <EmptyState title="You do not have export permission for this customer." /> : content(selected);

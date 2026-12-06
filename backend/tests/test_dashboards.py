@@ -181,3 +181,47 @@ def test_customer_purge_removes_dashboards(world, django_capture_on_commit_callb
         assert _delete(world, world.customer_a).status_code == 202
     assert not Dashboard.objects.filter(customer=world.customer_a).exists()
     assert Dashboard.objects.filter(customer=world.customer_b).count() == 1
+
+
+# --- stage 7 review follow-ups --------------------------------------------------------------------------------------
+
+
+def test_owner_can_save_after_a_report_was_unshared(world):
+    d = definition(world, world.admin_a, shared=True)
+    board = create(world, visibility="shared", widgets=[KPI, report_widget(d)]).json()
+    d.shared = False
+    d.save()
+    url = f"{base(world.customer_a)}{board['id']}/"
+    client = world.client(world.engineer_a)
+    # Renaming (the UI sends every widget back) keeps the stored report widget as it was.
+    resp = client.patch(url, {"name": "Renamed", "widgets": board["widgets"]}, format="json")
+    assert resp.status_code == 200, resp.content
+    # A newly added widget for that report is still checked.
+    extra = {**report_widget(d), "id": "r2"}
+    assert client.patch(url, {"widgets": [*board["widgets"], extra]}, format="json").status_code == 400
+    # The kept widget never shows the private report to others.
+    data = f"/api/v1/customers/{world.customer_a.id}/report-definitions/{d.id}/data/"
+    assert world.client(world.viewer_a).get(data).status_code == 404
+
+
+def test_departed_owners_shared_dashboard_can_be_removed_by_approver(world):
+    board = create(world, visibility="shared").json()
+    url = f"{base(world.customer_a)}{board['id']}/"
+    assert world.client(world.admin_a).delete(url).status_code == 403  # owner still active
+    world.engineer_a.is_active = False
+    world.engineer_a.save(update_fields=["is_active"])
+    assert world.client(world.viewer_a).delete(url).status_code in (403, 404)  # no pin permission
+    assert world.client(world.admin_a).patch(url, {"name": "x"}, format="json").status_code == 403  # delete only
+    assert world.client(world.admin_a).delete(url).status_code == 204
+    assert AuditEvent.objects.filter(action="dashboard.deleted", actor=world.admin_a).exists()
+
+
+def test_can_delete_flag(world):
+    board = create(world, visibility="shared").json()
+    assert board["can_delete"] is True
+    url = f"{base(world.customer_a)}{board['id']}/"
+    assert world.client(world.admin_a).get(url).json()["can_delete"] is False
+    world.engineer_a.is_active = False
+    world.engineer_a.save(update_fields=["is_active"])
+    assert world.client(world.admin_a).get(url).json()["can_delete"] is True
+    assert world.client(world.viewer_a).get(url).json()["can_delete"] is False

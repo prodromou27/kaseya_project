@@ -17,7 +17,8 @@ from rest_framework import serializers
 
 MAX_COLUMNS = 40
 MAX_CONDITIONS = 20
-MAX_GROUPS = 50  # RPB-02: the rest is summed into "Other"
+MAX_GROUPS = 50  # RPB-02: the rest is summed into REST_GROUP
+REST_GROUP = "(others)"  # in brackets like "(empty)", so a real value "Other" is never merged with it
 CHARTS = ("table", "bar", "line", "donut")
 EMPTY_GROUP = "(empty)"
 
@@ -867,7 +868,8 @@ SOURCES: dict[str, Source] = {
         },
         ("hostname", "kind", "from", "to"),
         _load_changes,
-        "Empty until two complete snapshots exist.",
+        "Empty until two complete snapshots exist. Device filters match devices in the current inventory, so removed "
+        "devices are left out when a device filter is set.",
     ),
 }
 
@@ -1088,10 +1090,24 @@ def execute(
             if check(_test(source.fields[c["field"]], c["op"], r.get(c["field"]), c["value"], now) for c in conds)
         ]
     key = spec["sort"]
+    return spec["columns"], sort_rows(rows, key, spec["descending"], dates=source.fields[key].type == "date")
+
+
+def sort_rows(rows: list[dict[str, Any]], key: str, descending: bool, dates: bool = False) -> list[dict[str, Any]]:
+    """Rows ordered by ``key``, empty values last. Values of different kinds never fail the sort: numbers come before
+    text, and a date column compares as dates whether a value is a datetime or ISO text, with or without a zone."""
+
+    def order(v: Any) -> tuple[int, Any]:
+        if dates and (d := _as_dt(v)) is not None:
+            return (1, d if d.tzinfo else d.replace(tzinfo=timezone.get_current_timezone()))
+        if isinstance(v, bool | int | float):
+            return (0, float(v))
+        return (2, str(v).casefold())
+
     present = [r for r in rows if r.get(key) not in (None, "")]
     missing = [r for r in rows if r.get(key) in (None, "")]
-    present.sort(key=lambda r: r[key].casefold() if isinstance(r[key], str) else r[key], reverse=spec["descending"])
-    return spec["columns"], present + missing
+    present.sort(key=lambda r: order(r[key]), reverse=descending)
+    return present + missing
 
 
 def _group_value(f: F, v: Any) -> str:
@@ -1107,7 +1123,7 @@ def _group_value(f: F, v: Any) -> str:
 
 def grouped(spec: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], bool]:
     """RPB-02: ``([{value, count}], truncated)`` for ``group_by``. Counts add up to the number of rows; a line chart
-    is ordered by day, everything else by count (largest first). Past ``MAX_GROUPS`` the rest is one "Other"."""
+    is ordered by day, everything else by count (largest first). Past ``MAX_GROUPS`` the rest is one REST_GROUP."""
     f = SOURCES[spec["source"]].fields[spec["group_by"]]
     counts: dict[str, int] = {}
     for r in rows:
@@ -1123,7 +1139,7 @@ def grouped(spec: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[list[dict
     items = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].casefold()))
     truncated = len(items) > MAX_GROUPS
     if truncated:
-        items = [*items[: MAX_GROUPS - 1], ("Other", sum(n for _, n in items[MAX_GROUPS - 1 :]))]
+        items = [*items[: MAX_GROUPS - 1], (REST_GROUP, sum(n for _, n in items[MAX_GROUPS - 1 :]))]
     return [{"value": k, "count": n} for k, n in items], truncated
 
 

@@ -10,6 +10,7 @@ import { Badge, Field, Notice, PageHeader } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
 import { useCustomers } from "../../lib/customerContext";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
+import { useUrlFilters } from "../../lib/useUrlFilters";
 import { CAP, type Customer, type Paginated } from "../../lib/types";
 import {
   RULE_PARAMS, STATE_LABEL, STATE_TONE,
@@ -197,10 +198,9 @@ function DetailView({ customer, id }: { customer: Customer; id: string }) {
   const navigate = useNavigate();
   const canManage = customer.my_capabilities.includes(CAP.patchingManage);
   const [editing, setEditing] = useState(false);
-  const [status, setStatus] = useState<"" | RuleState>("");
-  const [rule, setRule] = useState("");
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  // Filters and page live in the URL, so Back from a device returns to the same view.
+  const { filters: { status: rawStatus, rule, search }, update, page, setPage } = useUrlFilters({ status: "", rule: "", search: "" });
+  const status = rawStatus as "" | RuleState;
   const term = useDebouncedValue(search, 300);
   const baseline = useQuery({ queryKey: ["compliance", customer.id, "baseline", id], queryFn: ({ signal }) => api.get<Baseline>(`${base(customer)}${id}/`, undefined, signal) });
   const kinds = useQuery({ queryKey: ["compliance", customer.id, "overview"], queryFn: ({ signal }) => api.get<Overview>(`${base(customer)}overview/`, undefined, signal), enabled: editing });
@@ -265,7 +265,7 @@ function DetailView({ customer, id }: { customer: Customer; id: string }) {
                 <ul className="space-y-1.5">
                   {r.rules.map((x) => (
                     <li key={x.id}>
-                      <button type="button" aria-pressed={rule === x.id} onClick={() => { setRule(rule === x.id ? "" : x.id); setPage(1); }}
+                      <button type="button" aria-pressed={rule === x.id} onClick={() => update({ rule: rule === x.id ? "" : x.id }, true)}
                         className={`flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm hover:border-sky-300 ${rule === x.id ? "border-sky-300 bg-sky-50" : "border-slate-200"}`}>
                         <span className="flex items-center gap-2"><Badge tone={SEVERITY_TONE[x.severity]}>{x.severity}</Badge>{x.label}</span>
                         <span className="text-xs text-slate-600"><span className="font-semibold text-red-800">{x.counts.fail} failing</span> · {x.counts.pass} pass · {x.counts.unknown} unknown</span>
@@ -278,13 +278,13 @@ function DetailView({ customer, id }: { customer: Customer; id: string }) {
             <section aria-labelledby="cmp-dev-h" className="space-y-2">
               <h3 id="cmp-dev-h" className="text-sm font-semibold text-slate-900">Devices</h3>
               <div className="flex flex-wrap items-end gap-3">
-                <label className="list-label">Search<input type="search" className="input w-64" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Device name" /></label>
+                <label className="list-label">Search<input type="search" className="input w-64" value={search} onChange={(e) => update({ search: e.target.value }, true)} placeholder="Device name" /></label>
                 <label className="list-label">Status
-                  <select className="input" value={status} onChange={(e) => { setStatus(e.target.value as "" | RuleState); setPage(1); }}>
+                  <select className="input" value={status} onChange={(e) => update({ status: e.target.value }, true)}>
                     <option value="">All</option><option value="fail">Not compliant</option><option value="unknown">Unknown</option><option value="pass">Compliant</option>
                   </select>
                 </label>
-                {rule ? <button type="button" className="filter-chip" onClick={() => setRule("")}>Rule: {ruleLabel[rule]} ✕</button> : null}
+                {rule ? <button type="button" className="filter-chip" onClick={() => update({ rule: "" }, true)}>Rule: {ruleLabel[rule]} ✕</button> : null}
               </div>
               <DataTable caption="Compliance by device" columns={columns} rows={r.results} total={r.count} page={page} pageSize={r.page_size} onPageChange={setPage}
                 getRowId={(d) => d.asset_id} emptyTitle="No devices match." />

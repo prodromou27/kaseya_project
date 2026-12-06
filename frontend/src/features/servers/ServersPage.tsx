@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
@@ -131,10 +131,9 @@ function BulkActions({ customer, rows, groups }: { customer: Customer; rows: Ser
 }
 
 function ServersTab({ customer, groups }: { customer: Customer; groups: OwnerGroup[] }) {
-  const { filters, update } = useUrlFilters({ scope: "servers", owner: "", attention: "", search: "" });
-  const [page, setPage] = useState(1);
+  // Filters and page live in the URL (device filter changes reset the page), so Back from a server returns here.
+  const { filters, update, page, setPage } = useUrlFilters({ scope: "servers", owner: "", attention: "", search: "" });
   const devices = useDeviceFilters();
-  useEffect(() => setPage(1), [devices.key]);
   const canManage = customer.my_capabilities.includes("customer.devices.manage");
   const query = useQuery({
     queryKey: ["servers", customer.id, filters.scope, filters.owner, filters.attention, filters.search, devices.key],
@@ -142,7 +141,7 @@ function ServersTab({ customer, groups }: { customer: Customer; groups: OwnerGro
       ...devices.params, scope: filters.scope === "all" ? "all" : "", owner_group: filters.owner, attention: filters.attention, search: filters.search,
     }, signal),
   });
-  const set = (patch: Record<string, string>) => { setPage(1); update(patch); };
+  const set = (patch: Record<string, string>) => update(patch);
   const columns: ColumnDef<ServerRow, unknown>[] = [
     { id: "device", header: "Server", cell: ({ row }) => (
       <span>

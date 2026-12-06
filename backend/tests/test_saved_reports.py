@@ -134,3 +134,35 @@ def test_data_dashboard_filters_narrow_saved_filters(world, synced):  # noqa: F8
     errs = save(world, world.engineer_a, True, spec={"source": "patch_errors", "days": 7}, name="E7")
     body = viewer.get(f"{base(world)}{errs['id']}/data/", {"days": "90"}).json()
     assert body["spec"]["days"] == 7  # the shorter range wins
+
+
+def test_departed_owners_shared_report_can_be_removed_by_reports_approver(world, synced):  # noqa: F811
+    d = save(world, world.engineer_a, True)
+    url = f"{base(world)}{d['id']}/"
+    assert world.client(world.admin_a).delete(url).status_code == 403
+    world.engineer_a.is_active = False
+    world.engineer_a.save(update_fields=["is_active"])
+    assert world.client(world.admin_a).patch(url, {"name": "x"}, format="json").status_code == 403
+    assert world.client(world.admin_a).delete(url).status_code == 204
+    from apps.audit.models import AuditEvent
+
+    ev = AuditEvent.objects.get(action="report_definition.deleted", target_id=d["id"])
+    assert ev.actor_id == world.admin_a.pk and ev.metadata == {"owner_departed": True}
+
+
+def test_only_custom_reports_can_be_shared(world, synced):  # noqa: F811
+    resp = world.client(world.engineer_a).post(
+        base(world),
+        {"name": "Stale", "report_type": "stale_devices", "format": "csv", "filters": {}, "shared": True},
+        format="json",
+    )
+    assert resp.status_code == 400 and "shared" in resp.json()["error"]["details"]
+
+
+def test_report_can_delete_flag(world, synced):  # noqa: F811
+    d = save(world, world.engineer_a, True)
+    assert d["can_delete"] is True
+    assert names(world, world.admin_a)["Rings"]["can_delete"] is False
+    world.engineer_a.is_active = False
+    world.engineer_a.save(update_fields=["is_active"])
+    assert names(world, world.admin_a)["Rings"]["can_delete"] is True

@@ -542,7 +542,7 @@ export type ReportTemplate = {
 
 export type ReportDefinitionRow = {
   id: string; name: string; report_type: string; format: string; filters: Record<string, unknown>; options?: Record<string, unknown>; owner: string;
-  shared?: boolean; is_mine?: boolean;
+  shared?: boolean; is_mine?: boolean; can_delete?: boolean;
 };
 
 export type ReportScheduleRow = {
@@ -1193,5 +1193,5 @@ export type DashboardWidget = { id: string; type: DashboardWidgetType; size: Das
 export type DashboardFilters = { device_filters?: { site?: string; group?: string; os?: string }; days?: number };
 export type CustomDashboard = {
   id: string; name: string; visibility: "private" | "shared"; pinned: boolean; widgets: DashboardWidget[]; filters: DashboardFilters;
-  is_mine: boolean; can_edit: boolean; owner_name: string; created_at: string; updated_at: string;
+  is_mine: boolean; can_edit: boolean; can_delete: boolean; owner_name: string; created_at: string; updated_at: string;
 };

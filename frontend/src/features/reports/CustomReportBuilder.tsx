@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { QueryBoundary } from "../../components/States";
 import { Field } from "../../components/ui";
@@ -73,7 +73,7 @@ function ConditionRow({ source, c, onChange, onRemove }: { source: Source; c: Co
         <Field label="Value">{(id) => (
           <input id={id} className="input w-48" type={numeric ? "number" : f.type === "date" ? "date" : "text"}
             value={c.value === null || Array.isArray(c.value) ? "" : c.value}
-            onChange={(e) => onChange({ ...c, value: numeric ? Number(e.target.value) : e.target.value })} />
+            onChange={(e) => onChange({ ...c, value: numeric && e.target.value !== "" && String(Number(e.target.value)) === e.target.value ? Number(e.target.value) : e.target.value })} />
         )}</Field>
       )}
       <button type="button" className="btn-secondary" onClick={onRemove}>Remove</button>
@@ -120,13 +120,31 @@ function deviceParams(devices: Record<string, string>): Record<string, string> {
   return out;
 }
 
-function Builder({ customer, sources, initial }: { customer: Customer; sources: Source[]; initial?: Record<string, unknown> }) {
+type Draft = { key: string; spec: Spec; devices: Record<string, string>; format: string };
+const draftKey = (customerId: string) => `okp.reportDraft.${customerId}`;
+
+/** The unsaved builder state of this browser tab, so leaving the builder (another tab, a device) and coming back keeps it. */
+function readDraft(customerId: string, key: string, sources: Source[]): Draft | null {
+  try {
+    const d = JSON.parse(window.sessionStorage.getItem(draftKey(customerId)) ?? "null") as Draft | null;
+    // A report opened from Saved reports or a template starts from that report unless this draft is of it.
+    return d && (!key || d.key === key) && sources.some((s) => s.key === d.spec?.source) ? d : null;
+  } catch { return null; }
+}
+
+function Builder({ customer, sources, initial, initialKey }: { customer: Customer; sources: Source[]; initial?: Record<string, unknown>; initialKey: string }) {
   const qc = useQueryClient();
   const first = sources[0];
-  const start = specFrom(sources, initial);
+  const [start] = useState(() => {
+    const draft = readDraft(customer.id, initialKey, sources);
+    return draft ?? { ...specFrom(sources, initial), format: "xlsx" };
+  });
   const [spec, setSpec] = useState<Spec>(start.spec);
   const [devices, setDevices] = useState<Record<string, string>>(start.devices);
-  const [format, setFormat] = useState("xlsx");
+  const [format, setFormat] = useState(start.format);
+  useEffect(() => {
+    try { window.sessionStorage.setItem(draftKey(customer.id), JSON.stringify({ key: initialKey, spec, devices, format })); } catch { /* convenience only */ }
+  }, [customer.id, initialKey, spec, devices, format]);
   const [saveName, setSaveName] = useState("");
   const [share, setShare] = useState(false);
   const source = sources.find((s) => s.key === spec.source) ?? first;
@@ -134,12 +152,19 @@ function Builder({ customer, sources, initial }: { customer: Customer; sources: 
     queryKey: ["assets", customer.id, "facets"],
     queryFn: ({ signal }) => api.get<Facets>(`/customers/${customer.id}/assets/facets/`, undefined, signal),
   });
+  const numericOf = (c: Condition) => {
+    const f = source?.fields.find((x) => x.key === c.field);
+    return f?.type === "number" || c.op === "within_days" || c.op === "older_than_days";
+  };
   const body = () => ({
     ...spec, sort: spec.sort || spec.columns[0] || "",
+    // Number boxes keep the typed text ("1.") while editing; the server receives the number.
+    conditions: spec.conditions.map((c) => (typeof c.value === "string" && c.value.trim() !== "" && numericOf(c) && Number.isFinite(Number(c.value)) ? { ...c, value: Number(c.value) } : c)),
     device_filters: source?.device_based ? deviceParams(devices) : {},
     days: source?.time_field ? spec.days : null,
   });
-  const preview = useMutation({ mutationFn: () => api.post<Preview>(`/customers/${customer.id}/custom-reports/preview/`, body()) });
+  const preview = useMutation({ mutationFn: (b: ReturnType<typeof body>) => api.post<Preview>(`/customers/${customer.id}/custom-reports/preview/`, b) });
+  const stale = preview.data !== undefined && JSON.stringify(preview.variables) !== JSON.stringify(body());
   const generate = useMutation({
     mutationFn: () => api.post<ReportRun>(`/customers/${customer.id}/reports/`, { report_type: "custom", format, filters: body() }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["reports", customer.id] }),
@@ -256,7 +281,13 @@ function Builder({ customer, sources, initial }: { customer: Customer; sources: 
           <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={spec.descending} onChange={(e) => setSpec({ ...spec, descending: e.target.checked })} />Descending</label>
           <Field label="Group by" hint="Counts rows per value">{(id, h) => (
             <select id={id} aria-describedby={h} className="input w-52" value={spec.group_by}
-              onChange={(e) => setSpec({ ...spec, group_by: e.target.value, chart: e.target.value ? (spec.chart === "table" ? "bar" : spec.chart) : "table" })}>
+              onChange={(e) => {
+                const g = e.target.value;
+                const isDate = source.fields.find((x) => x.key === g)?.type === "date";
+                // A line chart is by day: it needs a date field, otherwise fall back to bars.
+                const chart = !g ? "table" : spec.chart === "table" || (spec.chart === "line" && !isDate) ? "bar" : spec.chart;
+                setSpec({ ...spec, group_by: g, chart });
+              }}>
               <option value="">No grouping</option>
               {source.fields.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
             </select>)}</Field>
@@ -272,8 +303,12 @@ function Builder({ customer, sources, initial }: { customer: Customer; sources: 
             </select>)}</Field>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className="btn-secondary" disabled={!spec.columns.length || preview.isPending} onClick={() => preview.mutate()}>{preview.isPending ? "Loading…" : "Preview"}</button>
+          <button type="button" className="btn-secondary" disabled={!spec.columns.length || preview.isPending} onClick={() => preview.mutate(body())}>{preview.isPending ? "Loading…" : "Preview"}</button>
           <button type="button" className="btn-primary" disabled={!spec.columns.length || generate.isPending} onClick={() => generate.mutate()}>Generate report</button>
+          <button type="button" className="btn-secondary" onClick={() => {
+            const fresh = specFrom(sources, { source: spec.source });
+            setSpec(fresh.spec); setDevices(fresh.devices); preview.reset();
+          }}>Start over</button>
         </div>
         {generate.data ? <div className="mt-2"><LatestRun key={generate.data.id} runId={generate.data.id} /></div> : null}
         <div className="mt-3 flex flex-wrap items-end gap-3 rounded border border-slate-200 bg-slate-50 p-3">
@@ -290,6 +325,7 @@ function Builder({ customer, sources, initial }: { customer: Customer; sources: 
         {errors.map((m, i) => <p key={i} role="alert" className="mt-2 text-sm text-red-700">{describeError(m.error)}</p>)}
       </section>
 
+      {stale ? <p role="status" className="text-sm text-amber-800">The settings changed since this preview. Press Preview to update it.</p> : null}
       {preview.data?.groups ? (
         <section aria-label="Chart" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <ReportChart groups={preview.data.groups} chart={preview.data.chart ?? "table"} label={preview.data.group_label ?? ""} truncated={preview.data.groups_truncated} />
@@ -303,5 +339,5 @@ function Builder({ customer, sources, initial }: { customer: Customer; sources: 
 /** Custom report builder: data source, columns, filters, sort; preview, generate, save and schedule. */
 export function CustomReportBuilder({ customer, initial, initialKey = "" }: { customer: Customer; initial?: Record<string, unknown>; initialKey?: string }) {
   const sources = useQuery({ queryKey: ["report-sources"], queryFn: ({ signal }) => api.get<Source[]>("/report-sources/", undefined, signal), staleTime: 300_000 });
-  return <QueryBoundary query={sources}>{(s) => <Builder key={`${customer.id}:${initialKey}`} customer={customer} sources={s} initial={initial} />}</QueryBoundary>;
+  return <QueryBoundary query={sources}>{(s) => <Builder key={`${customer.id}:${initialKey}`} customer={customer} sources={s} initial={initial} initialKey={initialKey} />}</QueryBoundary>;
 }

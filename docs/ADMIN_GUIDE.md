@@ -428,6 +428,15 @@ Expected subnets are reviewed on Networks → Expected subnets by users with the
   owns or that is shared (a shared dashboard needs a shared report). Audit events: `dashboard.created`, `.updated`,
   `.deleted`, `.pinned`, `.unpinned`. Rollback: `manage.py migrate dashboards zero` and `manage.py migrate accounts
   0005`.
+- **Review follow-ups (DSH-03):** data migration `reporting 0008_unshare_fixed_reports` makes every shared non-custom
+  report definition private (only custom reports can be shared; the API now rejects `shared` on other types). It is
+  one-way: rollback with `manage.py migrate reporting 0007` keeps the definitions private. A *departed* owner is a
+  deactivated or deleted user. Their shared dashboard can be deleted by a user with `customer.dashboards.pin`
+  (*Dashboards* at *Approve*) and their saved report by a user with `customer.audit.read` (*Reports* at *Approve*);
+  both are audited (`dashboard.deleted`; the new `report_definition.deleted` records `owner_departed`, and every
+  report definition delete is now audited). Dashboards and report definitions
+  carry `can_delete` in the API. Saving a dashboard keeps an unchanged report widget even when its report is no longer
+  available, so the owner can still edit the rest. Grouped report data names the remainder group `(others)`.
 
 ## Stage 8 status updates (NTF)
 

@@ -174,9 +174,9 @@ function Errors({ customer }: { customer: Customer }) {
             </select>
           )}
         </Field>
-        <Field label="KB">{(id, d) => <input id={id} aria-describedby={d} className="input w-36" placeholder="KB5034441" value={filters.kb} onChange={(e) => update({ kb: e.target.value.trim() })} />}</Field>
-        <Field label="Error code">{(id, d) => <input id={id} aria-describedby={d} className="input w-36" placeholder="0x80070643" value={filters.code} onChange={(e) => update({ code: e.target.value.trim() })} />}</Field>
-        <Field label="Message contains">{(id, d) => <input id={id} aria-describedby={d} className="input w-48" value={filters.q} onChange={(e) => update({ q: e.target.value })} />}</Field>
+        <Field label="KB">{(id, d) => <input id={id} aria-describedby={d} className="input w-36" placeholder="KB5034441" value={filters.kb} onChange={(e) => update({ kb: e.target.value.trim() }, true)} />}</Field>
+        <Field label="Error code">{(id, d) => <input id={id} aria-describedby={d} className="input w-36" placeholder="0x80070643" value={filters.code} onChange={(e) => update({ code: e.target.value.trim() }, true)} />}</Field>
+        <Field label="Message contains">{(id, d) => <input id={id} aria-describedby={d} className="input w-48" value={filters.q} onChange={(e) => update({ q: e.target.value }, true)} />}</Field>
         {filters.asset ? <button type="button" className="btn-secondary" onClick={() => update({ asset: "" })}>Show all devices (one device selected)</button> : null}
       </div>
       <QueryBoundary query={query}>

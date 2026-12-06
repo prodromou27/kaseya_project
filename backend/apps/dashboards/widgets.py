@@ -35,7 +35,17 @@ def _report(customer: Any, owner: Any, visibility: str, value: Any, title: str) 
     return {"definition": str(d.pk)}
 
 
-def clean(customer: Any, owner: Any, visibility: str, widgets: Any) -> list[dict[str, Any]]:
+def clean(
+    customer: Any, owner: Any, visibility: str, widgets: Any, existing: list[dict[str, Any]] | None = None
+) -> list[dict[str, Any]]:
+    """``existing``: the stored widgets. A report widget saved unchanged (same id and report) is kept as it was, so
+    unsharing or deleting a report never blocks other edits; its data endpoint still refuses what the viewer may not
+    see. New or changed report widgets are checked."""
+    kept = {
+        w["id"]: w["config"].get("definition")
+        for w in existing or []
+        if isinstance(w, dict) and w.get("type") == "report" and isinstance(w.get("config"), dict)
+    }
     if not isinstance(widgets, list):
         raise _bad("Widgets must be a list.")
     if len(widgets) > MAX_WIDGETS:
@@ -65,7 +75,11 @@ def clean(customer: Any, owner: Any, visibility: str, widgets: Any) -> list[dict
                 raise _bad(f"{label}: unknown alert category.")
             config = {"category": category}
         elif kind == "report":
-            config = _report(customer, owner, visibility, config.get("definition"), label)
+            ref = config.get("definition")
+            if wid in kept and kept[wid] == ref and ref:
+                config = {"definition": str(ref)}
+            else:
+                config = _report(customer, owner, visibility, ref, label)
         else:
             config = {}
         out.append({"id": wid, "type": kind, "size": size, "title": title, "config": config})

@@ -122,3 +122,26 @@ def test_line_keeps_newest_days():
     assert truncated and "Other" not in values and len(values) == custom.MAX_GROUPS
     assert values[-1] == (start + timedelta(days=custom.MAX_GROUPS + 19)).date().isoformat()
     assert values == sorted(values)
+
+
+def test_synthetic_groups_do_not_clash_with_real_values():
+    from apps.reporting import custom
+
+    rows = [{"group": "Other"}] + [{"group": f"G{i:02d}"} for i in range(custom.MAX_GROUPS + 5)]
+    groups, truncated = custom.grouped({"source": "devices", "group_by": "group", "chart": "bar"}, rows)
+    values = [g["value"] for g in groups]
+    assert truncated and values.count("Other") <= 1 and values[-1] == custom.REST_GROUP
+    assert custom.REST_GROUP.startswith("(") and custom.EMPTY_GROUP.startswith("(")
+
+
+def test_sort_tolerates_mixed_value_types():
+    """A column holding numbers and text, or dates with and without a time zone, sorts instead of failing."""
+    from datetime import datetime
+
+    from apps.reporting.custom import sort_rows
+
+    rows = [{"v": "b"}, {"v": 3}, {"v": None}, {"v": "A"}, {"v": 1.5}, {"v": True}]
+    assert [r["v"] for r in sort_rows(rows, "v", False)] == [True, 1.5, 3, "A", "b", None]
+    dates = [{"d": datetime(2026, 1, 2, tzinfo=UTC)}, {"d": "2026-01-01T00:00:00"}, {"d": datetime(2026, 1, 3)}]
+    out = sort_rows(dates, "d", True, dates=True)
+    assert out[0]["d"] == datetime(2026, 1, 3) and out[-1]["d"] == "2026-01-01T00:00:00"

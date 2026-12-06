@@ -142,3 +142,11 @@ export function breadcrumbFor(pathname: string, search = ""): Crumb | undefined 
   }
   return best?.crumb;
 }
+
+/** A readable name for a portal page from its menu position ("Patching: Errors"), or undefined when off the menu. */
+export function pageName(to: string): string | undefined {
+  const [pathname = "", search = ""] = to.split("?");
+  const crumb = breadcrumbFor(pathname, search ? `?${search}` : "");
+  if (!crumb?.item) return undefined;
+  return !crumb.page || crumb.page === crumb.item || crumb.page === "Overview" ? crumb.item : `${crumb.item}: ${crumb.page}`;
+}

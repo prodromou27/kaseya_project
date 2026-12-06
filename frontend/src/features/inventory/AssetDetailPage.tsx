@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
@@ -9,6 +9,8 @@ import { Tabs } from "../../components/Tabs";
 import { Badge, Notice, PageHeader, statusTone, type Tone } from "../../components/ui";
 import { StatusIcon, type Status } from "../../components/frame";
 import { ThirdPartyPatchNotice } from "../../components/ThirdPartyPatchNotice";
+import { pageName } from "../../app/nav";
+import { lastPage } from "../../lib/lastPage";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { useCustomers } from "../../lib/customerContext";
 import { DeviceCustomFields } from "../customfields/DeviceCustomFields";
@@ -376,12 +378,24 @@ function RefreshDetails({ assetId }: { assetId: string }) {
   </span>;
 }
 
+/** Where "Back" goes: an explicit investigation origin, the device list with its filters, or the page shown before. */
+function backLink(origin: string, inventorySearch: string, came: string): { to: string; label: string } {
+  if (origin) return { to: origin, label: origin.startsWith("/software") ? "Back to software" : "Back to Windows updates" };
+  if (inventorySearch || !came) return { to: `/assets${inventorySearch}`, label: "Back to devices" };
+  if (came === "/assets" || came.startsWith("/assets?")) return { to: came, label: "Back to devices" };
+  const name = pageName(came);
+  return name ? { to: came, label: `Back to ${name}` } : { to: "/assets", label: "Back to devices" };
+}
+
 export function AssetDetailPage() {
   const { assetId = "" } = useParams();
   const { filters: { tab, inventory, return_to }, update } = useUrlFilters({ tab: "summary", inventory: "", return_to: "" });
   const { select, selected } = useCustomers();
   const origin = return_to.length <= 4096 && /^\/(software|windows-updates)(\?|$)/.test(return_to) ? return_to : "";
   const inventorySearch = inventory.startsWith("?") && inventory.length <= 4096 ? inventory : "";
+  // Opened from any other page (Patch errors, Changes, a dashboard...): link back to that page with its filters.
+  const [came] = useState(lastPage);
+  const back = backLink(origin, inventorySearch, came);
   const query = useQuery({
     queryKey: ["asset", assetId],
     queryFn: ({ signal }) => api.get<AssetDetail>(`/assets/${assetId}/`, undefined, signal),
@@ -394,7 +408,7 @@ export function AssetDetailPage() {
     <QueryBoundary query={query}>
       {(detail) => (
         <>
-          <p className="mb-2 text-xs"><Link to={origin || `/assets${inventorySearch}`} className="font-medium text-sky-800 hover:underline">{origin ? origin.startsWith("/software") ? "Back to software" : "Back to Windows updates" : "Back to devices"}</Link></p>
+          <p className="mb-2 text-xs"><Link to={back.to} className="font-medium text-sky-800 hover:underline">{back.label}</Link></p>
           <PageHeader title={detail.asset?.hostname || detail.external_id}
                       subtitle={detail.active ? "Active in current inventory" : "Inactive (absent from latest complete inventory)"} />
           {detail.asset ? <div className="mb-4 flex flex-wrap gap-x-5 gap-y-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">

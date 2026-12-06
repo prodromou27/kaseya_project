@@ -469,16 +469,28 @@ class ReportDefinitionSerializer(serializers.ModelSerializer):
             "options",
             "shared",
             "is_mine",
+            "can_delete",
             "owner",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "owner", "is_mine", "created_at", "updated_at"]
+        read_only_fields = ["id", "owner", "is_mine", "can_delete", "created_at", "updated_at"]
 
     is_mine = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
 
     def get_is_mine(self, obj: ReportDefinition) -> bool:
         return obj.owner_id == self.context["request"].user.pk
+
+    def get_can_delete(self, obj: ReportDefinition) -> bool:
+        """The owner, or someone with Reports at Approve once the owner has left (USR-03)."""
+        from apps.accounts.scope import has_customer_capability
+        from apps.dashboards.views import departed
+
+        user = self.context["request"].user
+        if obj.owner_id == user.pk:
+            return True
+        return departed(obj.owner) and has_customer_capability(user, obj.customer_id, Cap.CUSTOMER_AUDIT_READ)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         rt = REPORT_TYPES[attrs.get("report_type") or self.instance.report_type]
@@ -491,6 +503,9 @@ class ReportDefinitionSerializer(serializers.ModelSerializer):
         if "options" in attrs or self.instance is None:
             attrs["options"] = validate_options(rt, attrs["filters"], attrs.get("options") or {})
         _require_report_caps(self.context["request"].user, self.context["customer"], rt.key)
+        shared = attrs.get("shared", getattr(self.instance, "shared", False))
+        if shared and rt.key != "custom":
+            raise ValidationError({"shared": "Only custom reports can be shared with the team."})
         return attrs
 
 
@@ -530,12 +545,24 @@ class CustomerReportDefinitionViewSet(_OwnedCustomerViewSet):
     def get_object(self) -> ReportDefinition:
         obj = super().get_object()
         if self.action in ("update", "partial_update", "destroy"):
-            self._owner_only(obj)  # before any input validation: a shared report is read-only for others
+            # Before any input validation: a shared report is read-only for others.
+            self._owner_only(obj, takeover=self.action == "destroy")
         return obj
 
-    def _owner_only(self, instance: ReportDefinition) -> None:
-        if instance.owner_id != self.request.user.pk:
-            raise PermissionDenied("Only the owner can change a shared report.")
+    def _owner_only(self, instance: ReportDefinition, takeover: bool = False) -> None:
+        if instance.owner_id == self.request.user.pk:
+            return
+        # A departed owner's shared report can be deleted (not edited) by someone with Reports at Approve.
+        from apps.accounts.scope import has_customer_capability
+        from apps.dashboards.views import departed
+
+        if (
+            takeover
+            and departed(instance.owner)
+            and has_customer_capability(self.request.user, instance.customer_id, Cap.CUSTOMER_AUDIT_READ)
+        ):
+            return
+        raise PermissionDenied("Only the owner can change a shared report.")
 
     def _audit_share(self, d: ReportDefinition) -> None:
         record_event(
@@ -570,9 +597,19 @@ class CustomerReportDefinitionViewSet(_OwnedCustomerViewSet):
             self._audit_share(d)
 
     def perform_destroy(self, instance: ReportDefinition) -> None:
-        self._owner_only(instance)
+        self._owner_only(instance, takeover=True)
         if instance.schedules.exists():
             raise ValidationError({"detail": "Delete the schedules first."})
+        record_event(
+            action="report_definition.deleted",
+            outcome="success",
+            actor=self.request.user,
+            customer=instance.customer,
+            target_type="report_definition",
+            target_id=str(instance.id),
+            request=self.request,
+            metadata={"owner_departed": instance.owner_id != self.request.user.pk},
+        )
         instance.delete()
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})

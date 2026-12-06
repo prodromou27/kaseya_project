@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
@@ -111,7 +110,7 @@ function Config({ c }: { c: PolicyConfig | null }) {
 }
 
 function Devices({ customer, row, issue, onIssue }: { customer: Customer; row: PolicyStatusRow; issue: string; onIssue: (i: string) => void }) {
-  const [page, setPage] = useState(1);
+  const { page, setPage } = useUrlFilters({}); // choosing a policy or issue resets it
   const query = useQuery({
     queryKey: ["patch-policies", customer.id, "status-devices", row.key, issue, page],
     queryFn: ({ signal }) => api.get<Paginated<PolicyStatusDevice>>(`/customers/${customer.id}/patch-policies/status-devices/`, { policy: row.key, issue, page }, signal),
@@ -120,7 +119,7 @@ function Devices({ customer, row, issue, onIssue }: { customer: Customer; row: P
     <section aria-labelledby="pps-devices-h" className="mt-4">
       <h2 id="pps-devices-h" className="mb-2 text-sm font-semibold">
         Devices on {row.name}{issue ? `: ${ISSUE_LABEL[issue as Issue] ?? issue}` : ""}
-        {issue ? <button type="button" className="btn-secondary ml-2" onClick={() => { onIssue(""); setPage(1); }}>Show all devices</button> : null}
+        {issue ? <button type="button" className="btn-secondary ml-2" onClick={() => onIssue("")}>Show all devices</button> : null}
       </h2>
       <QueryBoundary query={query}>
         {(data) => (

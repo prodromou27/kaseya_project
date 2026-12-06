@@ -9682,6 +9682,9 @@ components:
         is_mine:
           type: boolean
           readOnly: true
+        can_delete:
+          type: boolean
+          readOnly: true
         can_edit:
           type: boolean
           readOnly: true
@@ -9697,6 +9700,7 @@ components:
           format: date-time
           readOnly: true
       required:
+      - can_delete
       - can_edit
       - created_at
       - id
@@ -12707,6 +12711,9 @@ components:
         is_mine:
           type: boolean
           readOnly: true
+        can_delete:
+          type: boolean
+          readOnly: true
         can_edit:
           type: boolean
           readOnly: true
@@ -13241,6 +13248,11 @@ components:
             only the owner edits it.'
         is_mine:
           type: boolean
+          readOnly: true
+        can_delete:
+          type: boolean
+          description: The owner, or someone with Reports at Approve once the owner
+            has left (USR-03).
           readOnly: true
         owner:
           type: string
@@ -14016,6 +14028,11 @@ components:
         is_mine:
           type: boolean
           readOnly: true
+        can_delete:
+          type: boolean
+          description: The owner, or someone with Reports at Approve once the owner
+            has left (USR-03).
+          readOnly: true
         owner:
           type: string
           format: email
@@ -14029,6 +14046,7 @@ components:
           format: date-time
           readOnly: true
       required:
+      - can_delete
       - created_at
       - id
       - is_mine

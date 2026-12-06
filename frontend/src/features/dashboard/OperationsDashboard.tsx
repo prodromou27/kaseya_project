@@ -51,9 +51,9 @@ export function useOperationsSummary(customer: Customer) {
   });
 }
 
-export function SitesWidget({ data }: { data: OperationsSummary }) {
+export function SitesWidget({ data, title }: { data: OperationsSummary; title?: string }) {
   return (
-    <Widget title="Sites needing attention" detailsTo="/groups">
+    <Widget title={title || "Sites needing attention"} detailsTo="/groups">
       {data.sites.length ? (
         <table className="w-full text-sm">
           <caption className="sr-only">Sites with devices that need attention</caption>
@@ -87,9 +87,9 @@ export function SitesWidget({ data }: { data: OperationsSummary }) {
   );
 }
 
-export function TopErrorsWidget({ data }: { data: OperationsSummary }) {
+export function TopErrorsWidget({ data, title }: { data: OperationsSummary; title?: string }) {
   return (
-    <Widget title="Top patch errors" detailsTo="/patching/errors?days=7">
+    <Widget title={title || "Top patch errors"} detailsTo="/patching/errors?days=7">
       {data.top_errors.length ? (
         <ul className="divide-y divide-slate-100 text-sm">
           {data.top_errors.map((e) => (

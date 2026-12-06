@@ -53,13 +53,13 @@ function Donut({ parts, label }: { parts: Slice[]; label: string }) {
   );
 }
 
-export function UpdateStatusWidget({ data }: { data: OperationsSummary }) {
+export function UpdateStatusWidget({ data, title }: { data: OperationsSummary; title?: string }) {
   const [view, setView] = useState<"os" | "third_party">("os");
   const parts = slices(data.update_status, view);
   const name = view === "os" ? "OS update status" : "Third-party update status";
   const target = data.kpis.patch_target_pct;
   return (
-    <Widget title="Update status" detailsTo={view === "os" ? "/windows-updates" : "/software"}>
+    <Widget title={title || "Update status"} detailsTo={view === "os" ? "/windows-updates" : "/software"}>
       <div role="group" aria-label="Update type" className="mb-3 inline-flex rounded-md border border-slate-200 p-0.5 text-xs">
         {([["os", "OS"], ["third_party", "Third-party"]] as const).map(([id, label]) => (
           <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}

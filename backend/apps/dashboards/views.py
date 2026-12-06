@@ -21,11 +21,17 @@ from . import widgets
 from .models import Dashboard
 
 
+def departed(user: Any) -> bool:
+    """The account was deactivated or deleted (anonymised, USR-03)."""
+    return not user.is_active or user.deleted_at is not None
+
+
 class DashboardSerializer(serializers.ModelSerializer):
     widgets = serializers.JSONField(required=False)
     filters = serializers.JSONField(required=False)
     is_mine = serializers.SerializerMethodField()
     can_edit = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
     owner_name = serializers.SerializerMethodField()
 
     class Meta:
@@ -38,12 +44,22 @@ class DashboardSerializer(serializers.ModelSerializer):
             "widgets",
             "filters",
             "is_mine",
+            "can_delete",
             "can_edit",
             "owner_name",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "pinned", "is_mine", "can_edit", "owner_name", "created_at", "updated_at"]
+        read_only_fields = [
+            "id",
+            "pinned",
+            "is_mine",
+            "can_delete",
+            "can_edit",
+            "owner_name",
+            "created_at",
+            "updated_at",
+        ]
 
     def _user(self) -> Any:
         return self.context["request"].user
@@ -54,6 +70,12 @@ class DashboardSerializer(serializers.ModelSerializer):
     def get_can_edit(self, obj: Dashboard) -> bool:
         return obj.owner_id == self._user().pk and Cap.CUSTOMER_DASHBOARDS_MANAGE in self.context.get("caps", ())
 
+    def get_can_delete(self, obj: Dashboard) -> bool:
+        caps = self.context.get("caps", ())
+        if Cap.CUSTOMER_DASHBOARDS_MANAGE not in caps:
+            return False
+        return obj.owner_id == self._user().pk or (departed(obj.owner) and Cap.CUSTOMER_DASHBOARDS_PIN in caps)
+
     def get_owner_name(self, obj: Dashboard) -> str:
         return obj.owner.display_name or obj.owner.email
 
@@ -62,7 +84,7 @@ class DashboardSerializer(serializers.ModelSerializer):
         owner = self.instance.owner if self.instance is not None else self._user()
         visibility = attrs.get("visibility") or getattr(self.instance, "visibility", Dashboard.Visibility.PRIVATE)
         current = self.instance.widgets if self.instance is not None else []
-        attrs["widgets"] = widgets.clean(customer, owner, visibility, attrs.get("widgets", current))
+        attrs["widgets"] = widgets.clean(customer, owner, visibility, attrs.get("widgets", current), existing=current)
         if "filters" in attrs or self.instance is None:
             attrs["filters"] = widgets.clean_filters(customer, attrs.get("filters"))
         return attrs
@@ -103,9 +125,19 @@ class CustomerDashboardViewSet(CustomerScopedMixin, viewsets.ModelViewSet):
 
     def get_object(self) -> Dashboard:
         obj = super().get_object()
-        if self.action in ("update", "partial_update", "destroy") and obj.owner_id != self.request.user.pk:
+        changing = self.action in ("update", "partial_update", "destroy")
+        takeover = self.action == "destroy" and self._may_remove_orphan(obj)
+        if changing and obj.owner_id != self.request.user.pk and not takeover:
             raise PermissionDenied("Only the owner can change this dashboard.")
         return obj
+
+    def _may_remove_orphan(self, obj: Dashboard) -> bool:
+        """A departed owner's shared dashboard can be deleted (not edited) by someone who may pin dashboards."""
+        from apps.accounts.scope import has_customer_capability
+
+        return departed(obj.owner) and has_customer_capability(
+            self.request.user, obj.customer_id, Cap.CUSTOMER_DASHBOARDS_PIN
+        )
 
     def _audit(self, action_name: str, d: Dashboard) -> None:
         record_event(

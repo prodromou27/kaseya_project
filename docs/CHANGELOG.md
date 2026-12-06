@@ -1,5 +1,23 @@
 # Changelog
 
+## NAV-01 - 2026-12-06 - Going back and forth: filters kept, Back to where you came from, report builder
+
+- **Back from a device** returns to the page you opened it from, with its filters: the link on the device page now says, for example, *Back to Patching: Errors* or *Back to Devices: Inventory changes* (it used to always go to the device list).
+- These lists now keep their filters and page in the address, so the browser Back button and a reload show the same view: **Changes** (snapshot pair, kind, device search), **Compliance** results, **Device notifications**, **Patch policies** devices, **Policy status** devices, **Servers** and **Placement**.
+- Typing in a search box (Patch errors KB / error code / message, Changes, Device notifications) no longer adds one browser history step per letter, and no longer sends a request per letter.
+- **Report builder:** unsaved work is kept when you look at another Reports page or a device and come back; **Start over** clears it. *Open in builder* always starts from the chosen report. The preview says when the settings changed since it was made. Grouping by a non-date field switches a line chart to bars. A number filter can be cleared (it used to turn into 0).
+- Reports and dashboard widgets no longer fail when a sort column holds values of different kinds (for example text and numbers, or dates with and without a time zone).
+
+## DSH-03 - 2026-12-05 - Dashboards and saved reports: review follow-ups
+
+- Dashboard widgets (except key figures) can have their own **title**, set in edit mode.
+- A report widget whose saved report was deleted or unshared says *This saved report is no longer available. Remove the widget.* The owner can still save the dashboard while such a widget is unchanged.
+- A shared dashboard or saved report whose owner has left the portal can be deleted: dashboards by users with *Dashboards* at *Approve*, reports by users with *Reports* at *Approve*.
+- Only custom reports can be shared with the team; fixed reports that were shared become private again.
+- Grouped reports name the remainder **(others)**, so a real value called "Other" is never merged with it.
+- An unknown Reports page link opens the Report builder and marks it as the current page.
+- Deleting a saved report is now recorded in the audit log.
+
 ## NTF-06 - 2026-12-04 - Status updates: quieter batches and alerts, safer digest, bell keyboard use
 
 - A group-move batch sends one summary update when it ends instead of one per device (approvers: "N group moves wait for approval"; requester: "N of M moved").
