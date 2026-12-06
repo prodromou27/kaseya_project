@@ -180,7 +180,7 @@ def fingerprint(message: str, hostname: str = "") -> tuple[str, str]:
     if m:
         code = f"0x{m.group(1).lower()}"
         return f"code:{code}", code
-    return "msg:" + hashlib.sha1(normalized(message, hostname).encode(), usedforsecurity=False).hexdigest()[:16], ""
+    return "msg:" + hashlib.sha256(normalized(message, hostname).encode()).hexdigest()[:16], ""
 
 
 def extract_kbs(message: str) -> list[str]:

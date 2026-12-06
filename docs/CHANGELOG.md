@@ -1,5 +1,9 @@
 # Changelog
 
+## SEC-FIX - 2026-12-06 - Security scan fix
+
+- Patch error groups without an error code are now identified with SHA-256 instead of SHA-1 (the security scan blocks SHA-1). Groups are worked out each time, so nothing stored changes; an old bookmarked link to such a group opens empty.
+
 ## NAV-01 - 2026-12-06 - Going back and forth: filters kept, Back to where you came from, report builder
 
 - **Back from a device** returns to the page you opened it from, with its filters: the link on the device page now says, for example, *Back to Patching: Errors* or *Back to Devices: Inventory changes* (it used to always go to the device list).
