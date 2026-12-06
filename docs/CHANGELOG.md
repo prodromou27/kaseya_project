@@ -1,5 +1,9 @@
 # Changelog
 
+## SW-RPT-01 - 2026-12-07 - Installed programs report
+
+- New report **Installed programs** (Reports → Software, and **Export installed programs** on Software → Installed programs): every program reported on the customer's devices, one row per version, with the devices that have that version and the devices that have the program. Microsoft and Windows components (publisher Microsoft, or a name starting with Microsoft or Windows) are left out unless *Include Microsoft and Windows components* is ticked. Excel, CSV, PDF or Word. It follows the page's search and, from Reports, the device filters. Needs the export permission, like other reports; only the selected customer's devices are included.
+
 ## FIX-01 - 2026-12-06 - Review follow-ups: data coverage, email settings, start-up check
 
 - **Data coverage:** a kind of data that is switched off shows — instead of counts. A customer with two sources, where one source does not read a kind, can now reach *complete* for that kind (only the devices of the sources that read it are expected).

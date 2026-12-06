@@ -339,6 +339,56 @@ def _distribution_rows(customer: Any, filters: dict[str, Any], pins: dict[str, A
         ]
 
 
+class InstalledProgramFilters(DeviceFilterFields):  # type: ignore[valid-type,misc]
+    search = serializers.CharField(required=False, allow_blank=True, max_length=100)
+    include_microsoft = serializers.BooleanField(required=False, default=False)
+
+
+# Microsoft and Windows components (Windows parts, Office, Edge, runtimes, updates): by publisher, or by name when the
+# source sent no publisher (for example "Windows Driver Package - ...").
+MICROSOFT_Q = (
+    Q(raw_publisher__icontains="microsoft") | Q(raw_name__istartswith="microsoft") | Q(raw_name__istartswith="windows")
+)
+
+
+def _installed_program_rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any]) -> Iterator[list[Any]]:
+    """Every program the source reported on the pinned snapshot, one row per name, publisher and version, with how
+    many devices have that version and how many have the program at all. No catalog needed."""
+    from apps.software.models import SoftwareInstallation
+
+    qs = SoftwareInstallation.objects.filter(customer=customer, generation_id__in=pins["generation_ids"])
+    if term := (filters.get("search") or "").strip():
+        qs = qs.filter(Q(raw_name__icontains=term) | Q(raw_publisher__icontains=term))
+    if not filters.get("include_microsoft"):
+        qs = qs.exclude(MICROSOFT_Q)
+    qs = narrow_devices(customer, qs, filters)
+    per_version = (
+        qs.values("raw_name", "raw_publisher", "raw_version").annotate(devices=Count("asset_id", distinct=True))
+    ).order_by()
+    per_program = {
+        (r["raw_name"], r["raw_publisher"]): r["devices"]
+        for r in qs.values("raw_name", "raw_publisher").annotate(devices=Count("asset_id", distinct=True)).order_by()
+    }
+    rows = sorted(
+        per_version,
+        key=lambda r: (
+            -per_program[(r["raw_name"], r["raw_publisher"])],
+            r["raw_name"].casefold(),
+            r["raw_publisher"].casefold(),
+            -r["devices"],
+            r["raw_version"],
+        ),
+    )
+    for r in rows:
+        yield [
+            r["raw_name"],
+            r["raw_publisher"],
+            r["raw_version"] or "(not reported)",
+            r["devices"],
+            per_program[(r["raw_name"], r["raw_publisher"])],
+        ]
+
+
 SOFTWARE_LIMITATIONS = (
     "Version comparison against a reviewed reference catalog only; NOT evidence of missing third-party patches or "
     "vulnerabilities. VSA X InstalledSoftware does not report architecture or channel; those come from catalog aliases."
@@ -1285,6 +1335,24 @@ REPORT_TYPES: dict[str, ReportType] = {
             "AvailableUpdates section, or non-Windows devices, are listed in the status counts above and are NOT "
             "counted as having zero missing updates. The API documents no scan timestamp; InstalledAt has no timezone."
         ),
+    ),
+    "installed_programs": ReportType(
+        key="installed_programs",
+        title="Installed programs",
+        description="Every program reported on the customer's devices, per version, with the number of devices "
+        "that have each version and the program.",
+        formats=ALL_FORMATS,
+        required_capabilities=SNAPSHOT_CAPS,
+        filter_serializer=InstalledProgramFilters,
+        ui_filters=("search", "include_microsoft"),
+        columns=("program", "publisher", "version", "devices_with_version", "devices_with_program"),
+        rows=_installed_program_rows,
+        pin=_pin_generations,
+        limitations="Microsoft and Windows components (publisher containing Microsoft, or a name starting with "
+        "Microsoft or Windows) are left out unless Include Microsoft and Windows components is chosen. "
+        "As reported by VSA X InstalledSoftware: names, publishers and versions are shown exactly as "
+        "the source sent them (no catalog, no judgement of whether a version is current). Devices whose software "
+        "list was not collected are not counted.",
     ),
     "software_distribution": ReportType(
         key="software_distribution",

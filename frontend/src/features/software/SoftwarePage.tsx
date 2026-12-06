@@ -53,6 +53,7 @@ type InstalledProgram = { name: string; publisher: string; devices: number; vers
 function InstalledPrograms({ customer }: { customer: Customer }) {
   const me = useMe();
   const [adding, setAdding] = useState<InstalledProgram | null>(null);
+  const [withMicrosoft, setWithMicrosoft] = useState(false);
   const { filters: { installed_q: search }, update, page, setPage } = useUrlFilters({ installed_q: "" }, "installed_page");
   const term = useDebouncedValue(search, 300);
   const query = useQuery({
@@ -76,7 +77,21 @@ function InstalledPrograms({ customer }: { customer: Customer }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-600">Everything the source reported as installed. No catalog needed; versions are shown as reported, without judging them.</p>
-      <label className="list-label">Find a program<input className="input max-w-md" type="search" value={search} onChange={(e) => update({ installed_q: e.target.value }, true)} placeholder="Name or publisher" /></label>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <label className="list-label">Find a program<input className="input max-w-md" type="search" value={search} onChange={(e) => update({ installed_q: e.target.value }, true)} placeholder="Name or publisher" /></label>
+        {/* Every program and version with its device counts (the table above shows only the top versions). */}
+        {customer.my_capabilities.includes(CAP.export) ? (
+          <span className="flex flex-wrap items-center gap-3">
+            {/* Third-party programs by default: Windows parts, Office, Edge and Microsoft runtimes only when asked. */}
+            <label className="flex items-center gap-1.5 text-sm text-slate-700">
+              <input type="checkbox" checked={withMicrosoft} onChange={(e) => setWithMicrosoft(e.target.checked)} />
+              Include Microsoft and Windows components
+            </label>
+            <ExportButton customer={customer} reportType="installed_programs" label="Export installed programs" formats={["xlsx", "csv", "pdf", "docx"]}
+              filters={{ search: term.trim(), include_microsoft: withMicrosoft ? "true" : "" }} />
+          </span>
+        ) : null}
+      </div>
       {adding ? <AddToCatalog key={`${adding.name}|${adding.publisher}`} program={adding} onClose={() => setAdding(null)} /> : null}
       <QueryBoundary query={query}>
         {(data) => <DataTable caption="Installed programs" columns={columns} rows={data.results} total={data.count} page={page} pageSize={50} onPageChange={setPage}

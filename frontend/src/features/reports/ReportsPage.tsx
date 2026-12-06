@@ -46,6 +46,7 @@ const FILTER_LABELS: Record<string, string> = {
   kind: "Kind", field: "Field", since: "From (date)", until: "To (date)", priority: "Priority", drift: "Drift",
   title: "Title", outcome: "Outcome", action_prefix: "Action", requested_by: "Requested by",
   owner_group: "Server owner group", attention_only: "Only servers needing attention",
+  include_microsoft: "Include Microsoft and Windows components",
 };
 const filterLabel = (name: string) => FILTER_LABELS[name] ?? name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, " ");
 
@@ -123,7 +124,7 @@ const REPORT_GROUPS: { label: string; keys: string[] }[] = [
   { label: "Devices", keys: ["asset_inventory", "stale_devices", "agent_health", "disk_hardware", "security_observations",
     "inventory_changes", "device_notifications", "group_network", "server_owner_patching"] },
   { label: "Patching", keys: ["patch_status", "patch_policy_status", "patch_policy_coverage", "patch_failures", "os_updates", "os_update_coverage"] },
-  { label: "Software", keys: ["software_compliance", "software_distribution", "lifecycle"] },
+  { label: "Software", keys: ["installed_programs", "software_compliance", "software_distribution", "lifecycle"] },
 ];
 
 /** "Asset inventory (RPT-01)", "Agent health (R09)" -> the name only: the internal code is not useful in the gallery. */

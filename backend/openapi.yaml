@@ -14275,6 +14275,7 @@ components:
       - device_notifications
       - disk_hardware
       - group_network
+      - installed_programs
       - inventory_changes
       - lifecycle
       - os_update_coverage
@@ -14298,6 +14299,7 @@ components:
         * `device_notifications` - device_notifications
         * `disk_hardware` - disk_hardware
         * `group_network` - group_network
+        * `installed_programs` - installed_programs
         * `inventory_changes` - inventory_changes
         * `lifecycle` - lifecycle
         * `os_update_coverage` - os_update_coverage

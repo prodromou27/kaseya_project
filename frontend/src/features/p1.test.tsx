@@ -156,6 +156,30 @@ describe("software versions", () => {
     expect(within(table).getByText("131.0")).toBeInTheDocument();
   });
 
+  it("exports installed programs with their versions and device counts, using the search", async () => {
+    const { calls } = routes({
+      [`GET ${base}/software/installed/`]: { body: page([
+        { name: "7-Zip 23.01 (x64)", publisher: "Igor Pavlov", devices: 3, version_count: 1, versions: [{ version: "23.01", devices: 3 }] },
+      ]) },
+      [`POST ${base}/reports/`]: { status: 202, body: { id: "r1", state: "queued" } },
+      [`GET /api/v1/reports/r1/`]: { body: { id: "r1", state: "completed", format: "xlsx", download_available: true, row_count: 1 } },
+    });
+    renderApp("/software?view=programs&installed_q=zip");
+    await screen.findByRole("table", { name: "Installed programs" });
+    await userEvent.selectOptions(screen.getByLabelText("Export installed programs format"), "xlsx");
+    await userEvent.click(screen.getByRole("button", { name: "Export installed programs" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === `${base}/reports/`)).toBe(true));
+    const body = JSON.parse(String(calls.find((c) => c.method === "POST" && c.url === `${base}/reports/`)?.init?.body));
+    expect(body).toEqual({ report_type: "installed_programs", format: "xlsx", filters: { search: "zip" } });
+    expect(await screen.findByRole("link", { name: /Download Excel/ })).toHaveAttribute("href", "/api/v1/reports/r1/download/");
+    // Microsoft and Windows components are left out unless asked for.
+    expect(screen.getByRole("checkbox", { name: "Include Microsoft and Windows components" })).not.toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Include Microsoft and Windows components" }));
+    await userEvent.click(screen.getByRole("button", { name: "Export installed programs" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST").length).toBe(2));
+    expect(JSON.parse(String(calls.filter((c) => c.method === "POST")[1]?.init?.body)).filters).toEqual({ search: "zip", include_microsoft: "true" });
+  });
+
   it("splits outdated third-party installs by patch-policy rule coverage without claiming deployment", async () => {
     routes({
       [`GET ${base}/software/third-party/`]: { body: {

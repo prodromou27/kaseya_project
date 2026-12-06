@@ -366,6 +366,17 @@ Groups & network starts with a searchable group list. Search names, site, organi
 
 Software opens Overview. Find a product or click a classification/product count to investigate Installations; Exceptions has its own tab and retains administrator controls. Installation search includes name, publisher, version and device hostname. Use Classification and Product to narrow the population, Columns to adjust the table, and Export installations for all matching rows.
 
+**Installed programs** lists everything the source reported as installed, with or without a catalog. **Export
+installed programs** (Excel, CSV, PDF or Word) downloads every program with each of its versions: program, publisher,
+version, the number of devices with that version and the number of devices with the program. Microsoft and
+Windows components (publisher Microsoft, or a name starting with *Microsoft* or *Windows*: Windows parts, Office,
+Edge, Teams, Visual C++ runtimes and updates) are left out unless you tick *Include Microsoft and Windows
+components*. It uses the search box,
+so searching *chrome* exports only matching programs; the table on the page shows the five most common versions,
+the export shows all of them. The same report is under **Reports → Software → Installed programs**, where the
+device filters (site, group and so on) can narrow it. Versions are shown exactly as reported, without judging whether
+they are current; devices whose software list was not collected are not counted.
+
 Windows updates starts with Update records. Search title, KB or device and refine by state/severity. Common updates shows frequent available KBs; click one to open matching records. Collection coverage shows one row per device, including unknown/failed/unsupported evidence. Find device searches hostname/source ID; filter the available-update collection state and page through the complete population. Export device coverage exports these device rows, while Export update records exports device-by-update rows. Summary tiles always describe the full current customer snapshot.
 
 Clicking a device opens its relevant investigation tab. Back to software or Back to Windows updates restores the originating search/page; reload also retains URL filters. Reported zero requires collected evidence; Unknown never means zero. This portal does not deploy patches or establish third-party missing-patch applicability.
