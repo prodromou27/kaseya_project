@@ -83,3 +83,25 @@ def test_patch_status_check_explains_counts(world, demo):  # noqa: F811
     text = out.getvalue()
     assert "Patch status of" in text and ": 8 devices" in text
     assert "imported VSA X scopes:" in text and "_Ring0: 8 devices of this customer" in text
+
+
+def test_patch_status_check_explains_policy_counts(world, demo):  # noqa: F811
+    """Support: why a policy shows fewer devices than VSA X (devices not read, read failed, budget used up)."""
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    from apps.patching.models import AppliedPolicyObservation, PatchPolicyState
+    from apps.patching.policy_status import status
+
+    out = StringIO()
+    call_command("patch_status_check", customer=world.customer_a.code, stdout=out)
+    text = out.getvalue()
+    assert "== Patch policy assignment (current snapshot) ==" in text
+    rows = AppliedPolicyObservation.objects.filter(customer=world.customer_a)
+    assigned = status(world.customer_a.id)["policies"][0]
+    assert f"{assigned['devices']:>5}  {assigned['name']}" in text
+    unknown = rows.filter(patch_state=PatchPolicyState.UNKNOWN).count()
+    assert f"Not collected (policy never read for the device): {unknown}" in text
+    assert "Applied policies per hour on" in text and "used in the last hour" in text
+    assert "refreshed every" in text

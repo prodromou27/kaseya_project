@@ -75,7 +75,11 @@ endpoint's 3600 requests/hour limit is tight; set it to 0 to stop refreshing mem
 [--probe-scopes]` explains why devices are Failed / Pending / Up to date / Not reported (the pending OS updates,
 outdated third-party programs and failure messages behind the counts) and whether VSA X scopes were imported;
 `--probe-scopes` makes read-only GET calls to test the scope import. Only counts, titles and redacted messages are
-printed.
+printed. Its **Patch policy assignment** section explains a policy showing fewer devices than VSA X: devices per
+policy, how many devices' policies were read, carried forward, failed or never read (*Not collected*), the
+"Applied policies per hour" allowance and what the last hour used. Many *Not collected* devices with the allowance
+used up means the allowance is too low for the tenant (it is shared by every customer synced from the same
+integration); raise it in Administration → Integrations (at most 3,000).
 
 If a connector reports unauthorized or TLS failures: suspend only that integration, preserve last published data, and show stale status. Do not disable TLS verification.
 

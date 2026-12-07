@@ -88,8 +88,10 @@ class Command(BaseCommand):
         if not patterns:
             out("  none")
 
-        out("\n== VSA X scope import ==")
         mappings = list(CustomerSourceMapping.objects.filter(customer=customer, mapping_status="approved"))
+        self._policies(customer, mappings, out)
+
+        out("\n== VSA X scope import ==")
         for m in mappings:
             run = SyncRun.objects.filter(mapping=m).order_by("-created_at").first()
             when = run.ended_at or run.created_at if run else None
@@ -109,6 +111,43 @@ class Command(BaseCommand):
         if options["probe_scopes"]:
             self._probe(mappings, out)
         out("\nNo values, tokens or headers were printed.")
+
+    def _policies(self, customer: Any, mappings: list, out: Any) -> None:
+        """Why a policy can show fewer devices than VSA X: devices whose policy was never read (budget used up or
+        off), read failures, and responses without a Patch Management entry."""
+        from django.conf import settings
+
+        from apps.integrations import allowance
+        from apps.integrations.models import SyncRun
+        from apps.inventory.queries import current_generations
+        from apps.patching import policy_status
+        from apps.patching.models import AppliedPolicyObservation, PatchPolicyState
+
+        out("\n== Patch policy assignment (current snapshot) ==")
+        st = policy_status.status(customer.id)
+        out(f"  devices: {st['devices']}")
+        for p in st["policies"]:
+            out(f"  {p['devices']:>5}  {p['name']}" + (f" (ID {p['policy_id']})" if p["policy_id"] else ""))
+        rows = AppliedPolicyObservation.objects.filter(
+            customer=customer, generation__in=current_generations(customer.id)
+        )
+        read = Counter(rows.values_list("status", flat=True))
+        out("  read status: " + ", ".join(f"{k}: {n}" for k, n in sorted(read.items())))
+        unknown = rows.filter(patch_state=PatchPolicyState.UNKNOWN).count()
+        out(f"  Not collected (policy never read for the device): {unknown}")
+        out(
+            f"  policy refreshed every {settings.DETAIL_REFRESH_HOURS_APPLIED_POLICIES} h once the device was online "
+            f"(at most {settings.DETAIL_REFRESH_MAX_HOURS} h)"
+        )
+        for m in mappings:
+            inst = m.integration_instance
+            run = SyncRun.objects.filter(mapping=m).order_by("-created_at").first()
+            budget = inst.applied_policies_budget
+            used = budget - allowance.remaining(run, "applied_policies") if run is not None and budget else 0
+            out(
+                f"  Applied policies per hour on {inst.name}: {budget} (used in the last hour: {used}); "
+                f"last sync read {run.applied_policies_requested if run else 0} device policies"
+            )
 
     def _pending_updates(self, customer: Any, rows: list, col: dict, out: Any) -> None:
         from apps.inventory.queries import current_observations

@@ -1,5 +1,9 @@
 # Changelog
 
+## POL-DIAG - 2026-12-07 - Why a patch policy shows fewer devices than VSA X
+
+- `manage.py patch_status_check --customer CODE` has a **Patch policy assignment** section: devices per policy (as on Policy status), how many devices' policies were read, carried forward, failed or never read, the "Applied policies per hour" allowance and how much of it the last hour used. Read-only; prints counts only.
+
 ## SW-RPT-01 - 2026-12-07 - Installed programs report
 
 - New report **Installed programs** (Reports → Software, and **Export installed programs** on Software → Installed programs): every program reported on the customer's devices, one row per version, with the devices that have that version and the devices that have the program. Microsoft and Windows components (publisher Microsoft, or a name starting with Microsoft or Windows) are left out unless *Include Microsoft and Windows components* is ticked. A second layout, **one row per program**, puts every version and its device count in one cell (*1.0.27.0 · 36; 1.0.30.0 · 32*), like the table on the page, for an inventory of installed programs (report `installed_programs_summary`). Excel, CSV, PDF or Word. It follows the page's search and, from Reports, the device filters. Needs the export permission, like other reports; only the selected customer's devices are included.
