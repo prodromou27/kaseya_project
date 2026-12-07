@@ -371,7 +371,9 @@ installed programs** (Excel, CSV, PDF or Word) downloads every program with each
 version, the number of devices with that version and the number of devices with the program. Microsoft and
 Windows components (publisher Microsoft, or a name starting with *Microsoft* or *Windows*: Windows parts, Office,
 Edge, Teams, Visual C++ runtimes and updates) are left out unless you tick *Include Microsoft and Windows
-components*. It uses the search box,
+components*. Choose the **Layout**: *One row per version* (as above), or *One row per program (all versions in one
+cell)*, which matches the table on the page (program, publisher, devices and every version written as
+*1.0.27.0 · 36*, the version and its device count) for an inventory of the organisation's programs. It uses the search box,
 so searching *chrome* exports only matching programs; the table on the page shows the five most common versions,
 the export shows all of them. The same report is under **Reports → Software → Installed programs**, where the
 device filters (site, group and so on) can narrow it. Versions are shown exactly as reported, without judging whether

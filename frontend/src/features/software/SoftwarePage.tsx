@@ -54,6 +54,7 @@ function InstalledPrograms({ customer }: { customer: Customer }) {
   const me = useMe();
   const [adding, setAdding] = useState<InstalledProgram | null>(null);
   const [withMicrosoft, setWithMicrosoft] = useState(false);
+  const [layout, setLayout] = useState<"installed_programs" | "installed_programs_summary">("installed_programs");
   const { filters: { installed_q: search }, update, page, setPage } = useUrlFilters({ installed_q: "" }, "installed_page");
   const term = useDebouncedValue(search, 300);
   const query = useQuery({
@@ -87,7 +88,14 @@ function InstalledPrograms({ customer }: { customer: Customer }) {
               <input type="checkbox" checked={withMicrosoft} onChange={(e) => setWithMicrosoft(e.target.checked)} />
               Include Microsoft and Windows components
             </label>
-            <ExportButton customer={customer} reportType="installed_programs" label="Export installed programs" formats={["xlsx", "csv", "pdf", "docx"]}
+            {/* Per program is the table on this page with every version (an inventory); per version suits sorting. */}
+            <label className="flex items-center gap-1.5 text-sm text-slate-700">Layout
+              <select className="input py-1" value={layout} onChange={(e) => setLayout(e.target.value as typeof layout)}>
+                <option value="installed_programs">One row per version</option>
+                <option value="installed_programs_summary">One row per program (all versions in one cell)</option>
+              </select>
+            </label>
+            <ExportButton customer={customer} reportType={layout} label="Export installed programs" formats={["xlsx", "csv", "pdf", "docx"]}
               filters={{ search: term.trim(), include_microsoft: withMicrosoft ? "true" : "" }} />
           </span>
         ) : null}

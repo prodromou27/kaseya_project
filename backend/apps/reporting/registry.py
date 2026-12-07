@@ -351,9 +351,11 @@ MICROSOFT_Q = (
 )
 
 
-def _installed_program_rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any]) -> Iterator[list[Any]]:
-    """Every program the source reported on the pinned snapshot, one row per name, publisher and version, with how
-    many devices have that version and how many have the program at all. No catalog needed."""
+def _installed_program_counts(
+    customer: Any, filters: dict[str, Any], pins: dict[str, Any]
+) -> tuple[list[dict[str, Any]], dict[tuple[str, str], int]]:
+    """Programs the source reported on the pinned snapshot: devices per (name, publisher, version), sorted with the
+    most widespread program first and its commonest version first, and devices per (name, publisher)."""
     from apps.software.models import SoftwareInstallation
 
     qs = SoftwareInstallation.objects.filter(customer=customer, generation_id__in=pins["generation_ids"])
@@ -379,6 +381,13 @@ def _installed_program_rows(customer: Any, filters: dict[str, Any], pins: dict[s
             r["raw_version"],
         ),
     )
+    return rows, per_program
+
+
+def _installed_program_rows(customer: Any, filters: dict[str, Any], pins: dict[str, Any]) -> Iterator[list[Any]]:
+    """Every program the source reported, one row per name, publisher and version, with how many devices have that
+    version and how many have the program at all. No catalog needed."""
+    rows, per_program = _installed_program_counts(customer, filters, pins)
     for r in rows:
         yield [
             r["raw_name"],
@@ -387,6 +396,20 @@ def _installed_program_rows(customer: Any, filters: dict[str, Any], pins: dict[s
             r["devices"],
             per_program[(r["raw_name"], r["raw_publisher"])],
         ]
+
+
+def _installed_program_summary_rows(
+    customer: Any, filters: dict[str, Any], pins: dict[str, Any]
+) -> Iterator[list[Any]]:
+    """The same programs, one row each, with every version and its device count in one cell (an inventory list)."""
+    rows, per_program = _installed_program_counts(customer, filters, pins)
+    versions: dict[tuple[str, str], list[str]] = {}
+    for r in rows:  # already in program order, commonest version first
+        versions.setdefault((r["raw_name"], r["raw_publisher"]), []).append(
+            f"{r['raw_version'] or '(not reported)'} · {r['devices']}"
+        )
+    for (name, publisher), listed in versions.items():
+        yield [name, publisher, per_program[(name, publisher)], "; ".join(listed)]
 
 
 SOFTWARE_LIMITATIONS = (
@@ -1347,6 +1370,24 @@ REPORT_TYPES: dict[str, ReportType] = {
         ui_filters=("search", "include_microsoft"),
         columns=("program", "publisher", "version", "devices_with_version", "devices_with_program"),
         rows=_installed_program_rows,
+        pin=_pin_generations,
+        limitations="Microsoft and Windows components (publisher containing Microsoft, or a name starting with "
+        "Microsoft or Windows) are left out unless Include Microsoft and Windows components is chosen. "
+        "As reported by VSA X InstalledSoftware: names, publishers and versions are shown exactly as "
+        "the source sent them (no catalog, no judgement of whether a version is current). Devices whose software "
+        "list was not collected are not counted.",
+    ),
+    "installed_programs_summary": ReportType(
+        key="installed_programs_summary",
+        title="Installed programs (one row per program)",
+        description="Every program reported on the customer's devices, one row per program, with all its versions and "
+        "their device counts in one cell: an inventory of installed programs.",
+        formats=ALL_FORMATS,
+        required_capabilities=SNAPSHOT_CAPS,
+        filter_serializer=InstalledProgramFilters,
+        ui_filters=("search", "include_microsoft"),
+        columns=("program", "publisher", "devices", "versions"),
+        rows=_installed_program_summary_rows,
         pin=_pin_generations,
         limitations="Microsoft and Windows components (publisher containing Microsoft, or a name starting with "
         "Microsoft or Windows) are left out unless Include Microsoft and Windows components is chosen. "

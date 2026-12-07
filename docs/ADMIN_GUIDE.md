@@ -4,6 +4,8 @@
 
 The internal group-move workflow adds `customer.group_move.propose` (engineer/admin/global admin) and `customer.group_move.approve` (customer/global admin). A reviewer must differ from the proposer even when legacy single-admin catalog approval is enabled. Proposed content and final decisions are database-immutable and audited. There is no execute action or vendor write credential in this implementation.
 
+Device syncs read an organisation's devices page by page. When VSA X reports a different total part-way through (devices added or removed meanwhile), the sync now starts the read over with a fresh staged snapshot, up to two more times (`CRAWL_RESTARTS` in `apps/integrations/sync.py`); each restart is audited as `sync.crawl_restarted` and costs one more read of the organisation's device pages. Only if the total keeps changing does the run fail with `source_changed_during_crawl`; published data is untouched in every case. No migration.
+
 FIX-01 adds `integrations 0021_sync_run_started_index` (one index on sync runs by integration and start time; additive, built during `migrate`). Rollback: `manage.py migrate integrations 0020` drops it, or the old code simply ignores it. **Send test email** is now limited to 5 per minute per administrator (`SMTP_TEST_THROTTLE_RATE`, default `5/min`), and a server that refuses, times out or cannot be reached always gives the same message. On start-up the portal checks `PORTAL_TIME_ZONE`: an unknown name (for example a typo) stops `migrate` and the server with error `core.E001` instead of failing later in the scheduler.
 
 GMP-01 adds the additive migration `inventory 0020_placement_rules` (placement rule and mapping tables); run `migrate` with the release. Rolling back the application leaves the tables unused.

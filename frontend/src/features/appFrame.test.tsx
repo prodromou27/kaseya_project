@@ -45,4 +45,10 @@ describe("app frame (UX-11)", () => {
     expect(await screen.findByRole("heading", { name: "Data sources" })).toBeInTheDocument();
     expect(screen.getByText(/VSA X rejected the API credentials/)).toBeInTheDocument();
   });
+
+  it("explains a sync stopped because devices changed while they were read", async () => {
+    routes([dataset({ last_run: { id: "r1", state: "failed", error_code: "source_changed_during_crawl", created_at: "2026-11-12T08:59:00Z", ended_at: "2026-11-12T09:00:00Z", fetched: 0, quarantined: 0 } })]);
+    renderApp("/assets");
+    expect(await screen.findByText(/devices kept changing in VSA X while they were read/)).toBeInTheDocument();
+  });
 });

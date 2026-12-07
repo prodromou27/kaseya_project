@@ -25,6 +25,8 @@ const SYNC_ERRORS: Record<string, string> = {
   rate_limited: "VSA X rate limit reached. The sync continues automatically later.",
   retry_budget_exhausted: "VSA X kept failing; the sync gave up. Try again later.",
   row_count_drop_guard: "Far fewer devices than last time, so the previous data was kept. Check the VSA organisation.",
+  source_changed_during_crawl: "The organisation's devices kept changing in VSA X while they were read (devices added or removed), even after reading them again, so the previous data was kept. The next sync usually succeeds; use Sync now to try again.",
+  count_mismatch: "The devices read did not add up to the count VSA X reported (devices added or removed while they were read), so the previous data was kept. Use Sync now to try again.",
   internal_error: "Unexpected error on the server. An administrator should check the worker logs.",
 };
 const STUCK_AFTER_MS = 2 * 60 * 1000;

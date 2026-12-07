@@ -124,7 +124,7 @@ const REPORT_GROUPS: { label: string; keys: string[] }[] = [
   { label: "Devices", keys: ["asset_inventory", "stale_devices", "agent_health", "disk_hardware", "security_observations",
     "inventory_changes", "device_notifications", "group_network", "server_owner_patching"] },
   { label: "Patching", keys: ["patch_status", "patch_policy_status", "patch_policy_coverage", "patch_failures", "os_updates", "os_update_coverage"] },
-  { label: "Software", keys: ["installed_programs", "software_compliance", "software_distribution", "lifecycle"] },
+  { label: "Software", keys: ["installed_programs_summary", "installed_programs", "software_compliance", "software_distribution", "lifecycle"] },
 ];
 
 /** "Asset inventory (RPT-01)", "Agent health (R09)" -> the name only: the internal code is not useful in the gallery. */

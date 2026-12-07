@@ -178,6 +178,11 @@ describe("software versions", () => {
     await userEvent.click(screen.getByRole("button", { name: "Export installed programs" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "POST").length).toBe(2));
     expect(JSON.parse(String(calls.filter((c) => c.method === "POST")[1]?.init?.body)).filters).toEqual({ search: "zip", include_microsoft: "true" });
+    // Compact: one row per program, all versions in one cell.
+    await userEvent.selectOptions(screen.getByLabelText("Layout"), "One row per program (all versions in one cell)");
+    await userEvent.click(screen.getByRole("button", { name: "Export installed programs" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST").length).toBe(3));
+    expect(JSON.parse(String(calls.filter((c) => c.method === "POST")[2]?.init?.body)).report_type).toBe("installed_programs_summary");
   });
 
   it("splits outdated third-party installs by patch-policy rule coverage without claiming deployment", async () => {

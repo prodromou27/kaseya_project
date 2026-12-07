@@ -61,6 +61,11 @@ class InstanceBusy(Exception):
     pass
 
 
+# A device added or removed in the organisation while its pages are read shifts $skip paging; the crawl starts over
+# (fresh staged snapshot) up to this many times before the run fails. Published data is never touched meanwhile.
+CRAWL_RESTARTS = 2
+
+
 class ConsistencyError(Exception):
     def __init__(self, code: str):
         super().__init__(code)
@@ -190,8 +195,15 @@ def execute(run_id: str, *, adapter_factory: AdapterFactory = default_adapter_fa
         raise ConsistencyError("missing_generation")
     try:
         adapter = adapter_factory(run.integration_instance)
-        for page in adapter.iter_asset_pages(run.mapping.external_org_id, start_skip=run.next_skip):
-            _ingest_page(run, generation, page)
+        for restart in range(CRAWL_RESTARTS + 1):
+            try:
+                for page in adapter.iter_asset_pages(run.mapping.external_org_id, start_skip=run.next_skip):
+                    _ingest_page(run, generation, page)
+                break
+            except ConsistencyError as exc:
+                if exc.code != "source_changed_during_crawl" or restart == CRAWL_RESTARTS:
+                    raise
+                run, generation = _restart_crawl(run, generation)
         for collect in (_collect_installed_updates, _collect_applied_policies, _collect_device_details):
             try:
                 collect(run, generation, adapter)
@@ -437,6 +449,44 @@ def _ingest_page(run: SyncRun, generation: DatasetGeneration, page: AssetPage) -
             api_requests=run.api_requests + 1,
         )
     run.refresh_from_db()
+
+
+def _restart_crawl(run: SyncRun, generation: DatasetGeneration) -> tuple[SyncRun, DatasetGeneration]:
+    """Discard what this run staged and read the organisation's devices again from the first page."""
+    with transaction.atomic():
+        DatasetGeneration.objects.filter(pk=generation.pk, state=DatasetGeneration.State.STAGED).update(
+            state=DatasetGeneration.State.DISCARDED
+        )
+        fresh = DatasetGeneration.objects.create(
+            integration_instance_id=run.integration_instance_id,
+            customer_id=run.customer_id,
+            mapping_id=run.mapping_id,
+            dataset=run.dataset,
+            data_basis=generation.data_basis,
+        )
+        SyncQuarantine.objects.filter(sync_run=run).delete()  # recorded again by the new pass
+        SyncRun.objects.filter(pk=run.pk).update(
+            generation=fresh,
+            next_skip=0,
+            pages_fetched=0,
+            fetched_count=0,
+            accepted_count=0,
+            quarantined_count=0,
+            initial_total_count=None,
+            source_total_count=None,
+        )
+    logger.info("sync_crawl_restarted", extra={"sync_run_id": str(run.id)})
+    record_event(
+        action="sync.crawl_restarted",
+        outcome="success",
+        actor_label="system:sync",
+        customer=run.customer,
+        target_type="sync_run",
+        target_id=str(run.id),
+        metadata={"reason": "source_changed_during_crawl", "mapping": str(run.mapping_id)},
+    )
+    run = SyncRun.objects.select_related("integration_instance", "customer", "mapping", "generation").get(pk=run.pk)
+    return run, fresh
 
 
 class DetailsAbandoned(Exception):

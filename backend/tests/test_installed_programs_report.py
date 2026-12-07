@@ -70,10 +70,11 @@ def test_search_narrows_by_name_or_publisher(world, installed, django_capture_on
     assert [r[0] for r in csv_rows(raw)[1]] == ["7-Zip 23.01 (x64)"]
 
 
+@pytest.mark.parametrize("report_type", ["installed_programs", "installed_programs_summary"])
 @pytest.mark.parametrize("fmt", ["xlsx", "pdf", "docx"])
-def test_other_formats_build(world, installed, django_capture_on_commit_callbacks, fmt):
-    _run, raw = export(world, django_capture_on_commit_callbacks, fmt=fmt)
-    assert raw
+def test_other_formats_build(world, installed, django_capture_on_commit_callbacks, fmt, report_type):
+    run = request(world, world.engineer_a, world.customer_a, django_capture_on_commit_callbacks, report_type, fmt=fmt)
+    assert download(world, world.engineer_a, run["id"])
 
 
 def test_other_customers_cannot_export_it(world, installed, django_capture_on_commit_callbacks):
@@ -81,3 +82,25 @@ def test_other_customers_cannot_export_it(world, installed, django_capture_on_co
         f"/api/v1/customers/{world.customer_a.id}/reports/", {"report_type": "installed_programs", "format": "csv"}
     )
     assert resp.status_code == 404
+
+
+def test_one_row_per_program_with_all_versions_in_one_cell(world, installed, django_capture_on_commit_callbacks):
+    run = request(
+        world, world.engineer_a, world.customer_a, django_capture_on_commit_callbacks, "installed_programs_summary"
+    )
+    _, rows = csv_rows(download(world, world.engineer_a, run["id"]))
+    assert rows == [
+        ["Google Chrome", "Google LLC", "3", "2.0 · 2; 1.0 · 1"],
+        ["7-Zip 23.01 (x64)", "Igor Pavlov", "1", "23.01 · 1"],
+    ]
+    run = request(
+        world,
+        world.engineer_a,
+        world.customer_a,
+        django_capture_on_commit_callbacks,
+        "installed_programs_summary",
+        filters={"include_microsoft": True, "search": "edge"},
+    )
+    assert csv_rows(download(world, world.engineer_a, run["id"]))[1] == [
+        ["Microsoft Edge", "Microsoft Corporation", "1", "131.0 · 1"]
+    ]

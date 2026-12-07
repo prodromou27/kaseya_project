@@ -2,7 +2,12 @@
 
 ## SW-RPT-01 - 2026-12-07 - Installed programs report
 
-- New report **Installed programs** (Reports → Software, and **Export installed programs** on Software → Installed programs): every program reported on the customer's devices, one row per version, with the devices that have that version and the devices that have the program. Microsoft and Windows components (publisher Microsoft, or a name starting with Microsoft or Windows) are left out unless *Include Microsoft and Windows components* is ticked. Excel, CSV, PDF or Word. It follows the page's search and, from Reports, the device filters. Needs the export permission, like other reports; only the selected customer's devices are included.
+- New report **Installed programs** (Reports → Software, and **Export installed programs** on Software → Installed programs): every program reported on the customer's devices, one row per version, with the devices that have that version and the devices that have the program. Microsoft and Windows components (publisher Microsoft, or a name starting with Microsoft or Windows) are left out unless *Include Microsoft and Windows components* is ticked. A second layout, **one row per program**, puts every version and its device count in one cell (*1.0.27.0 · 36; 1.0.30.0 · 32*), like the table on the page, for an inventory of installed programs (report `installed_programs_summary`). Excel, CSV, PDF or Word. It follows the page's search and, from Reports, the device filters. Needs the export permission, like other reports; only the selected customer's devices are included.
+
+## SYNC-FIX - 2026-12-07 - Device sync starts over when devices change while being read
+
+- When devices are added to or removed from a VSA X organisation while the portal reads its device pages, the sync now reads them again from the first page (up to two more times) instead of failing straight away with `source_changed_during_crawl`. Published data is never touched while this happens; the run fails, keeping the previous data, only if the devices keep changing. Each restart is audited (`sync.crawl_restarted`).
+- Data sources explain this failure and `count_mismatch` in plain language instead of showing the code.
 
 ## FIX-01 - 2026-12-06 - Review follow-ups: data coverage, email settings, start-up check
 

@@ -286,6 +286,30 @@ def test_source_changing_during_crawl_is_not_published(world, vsa):
     assert Asset.objects.filter(customer=world.customer_a, active=False).count() == 0  # no premature deletion
 
 
+def test_a_source_that_changed_once_is_crawled_again_and_published(world, vsa):
+    """A device added or removed while paging restarts the crawl (fresh snapshot); the second pass is consistent."""
+    from apps.audit.models import AuditEvent
+
+    _, mapping = vsa
+    data = assets(150)
+    transport = FixtureVsaTransport(data)
+    changed = []
+
+    def delete_once(path, params):
+        if params.get("$skip") == "100" and not changed:
+            changed.append(True)
+            del data[0:10]  # 10 assets deleted between page 1 and page 2, once
+
+    transport.on_request = delete_once
+    run = run_with(new_run(mapping, world.engineer_a), transport)
+    assert run.state == "completed", run.error_code
+    gen = current(world.customer_a)
+    assert gen == run.generation and gen.row_count == 140
+    assert run.fetched_count == 140 and run.source_total_count == run.initial_total_count == 140
+    assert DatasetGeneration.objects.filter(customer=world.customer_a, state="discarded").count() == 1
+    assert AuditEvent.objects.filter(action="sync.crawl_restarted", target_id=str(run.id)).count() == 1
+
+
 def test_auth_failure_preserves_published_data(world, vsa):
     inst, mapping = vsa
     run_with(new_run(mapping, world.engineer_a), FixtureVsaTransport(assets(3)))

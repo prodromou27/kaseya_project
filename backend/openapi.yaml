@@ -14276,6 +14276,7 @@ components:
       - disk_hardware
       - group_network
       - installed_programs
+      - installed_programs_summary
       - inventory_changes
       - lifecycle
       - os_update_coverage
@@ -14300,6 +14301,7 @@ components:
         * `disk_hardware` - disk_hardware
         * `group_network` - group_network
         * `installed_programs` - installed_programs
+        * `installed_programs_summary` - installed_programs_summary
         * `inventory_changes` - inventory_changes
         * `lifecycle` - lifecycle
         * `os_update_coverage` - os_update_coverage
