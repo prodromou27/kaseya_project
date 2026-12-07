@@ -155,7 +155,8 @@ Weekly: failed sync review, quarantine mappings, stale dataset queue. Monthly: r
 7a. **Details only when needed (PERF-01):** every sync reads the whole device list (100 devices per VSA X call), but
    the per-device detail calls are made only for devices that need them: new devices; devices where someone pressed
    **Refresh details now**; and devices seen online since their last fetch once it is older than 24 hours (installed
-   updates, notifications) or 7 days (applied policies, custom fields). Offline devices wait, but never more than 7 days.
+   updates, notifications, applied policies) or 7 days (custom fields). A patch policy applied or changed in VSA X
+   (for example on a scope) therefore shows within a day for devices that are online. Offline devices wait, but never more than 7 days.
    Skipped devices keep their last values (updates, policies, notifications, approved custom fields).
    The limits above remain an hourly ceiling per endpoint. Change the intervals in `.env.prod` with
    `DETAIL_REFRESH_HOURS_INSTALLED_UPDATES`, `DETAIL_REFRESH_HOURS_NOTIFICATIONS`, `DETAIL_REFRESH_HOURS_APPLIED_POLICIES`,

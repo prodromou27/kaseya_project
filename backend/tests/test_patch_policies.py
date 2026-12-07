@@ -433,3 +433,20 @@ def test_device_filters_narrow_exports(world, synced, django_capture_on_commit_c
         format="json",
     )
     assert foreign.status_code == 400
+
+
+def test_policy_applied_later_shows_after_a_day(world, env):  # noqa: F811
+    """A policy applied in VSA X after the device's last read (e.g. to a scope) shows within a day, not a week:
+    GV1 kept 'no Patch Management entry' for 7 days on devices whose ring scope had a policy (2026-12-07)."""
+    _set_budget(env, 10)
+    run(env["ma"], world.engineer_a, FixtureVsaTransport(_assets(), patch_policies=POLICIES))
+    AppliedPolicyObservation.objects.filter(status="collected").update(
+        collected_at=timezone.now() - timedelta(hours=25)
+    )
+    later = _assets()
+    later[2]["_AppliedPolicies"] = [DOC_APPLIED[0], pm(301, "WS weekly")]  # now covered by its scope's policy
+    for a in later:
+        a["LastSeenOnline"] = timezone.now().isoformat().replace("+00:00", "Z")
+    r = run(env["ma"], world.engineer_a, FixtureVsaTransport(later, patch_policies=POLICIES))
+    po = AppliedPolicyObservation.objects.get(generation_id=r.generation_id, asset__external_id="11-dev-003")
+    assert (po.status, po.patch_state, po.patch_policy_id) == ("collected", "assigned", "301")

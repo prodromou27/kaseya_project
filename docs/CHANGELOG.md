@@ -1,5 +1,9 @@
 # Changelog
 
+## POL-FRESH - 2026-12-07 - Patch policy changes show within a day
+
+- Policy status and the Policies overview showed too few devices on a policy: a device's patch policy was read again only once a week, so devices still showed *No Patch Management entry reported* for up to 7 days after a policy was applied to their scope in VSA X (GV1: _Ring 1 and _Ring 2). Devices seen online are now re-read after 24 hours, like Windows updates (`DETAIL_REFRESH_HOURS_APPLIED_POLICIES`, default 24). Offline devices are still re-read at least weekly. About one call per device per day, well inside the "Applied policies per hour" allowance.
+
 ## POL-DIAG - 2026-12-07 - Why a patch policy shows fewer devices than VSA X
 
 - `manage.py patch_status_check --customer CODE` has a **Patch policy assignment** section: devices per policy (as on Policy status), how many devices' policies were read, carried forward, failed or never read, the "Applied policies per hour" allowance and how much of it the last hour used. Read-only; prints counts only.
