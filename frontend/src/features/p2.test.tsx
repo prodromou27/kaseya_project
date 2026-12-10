@@ -100,6 +100,7 @@ describe("reports", () => {
     expect(within(gallery).getByRole("button", { name: /^Asset inventory Devices\./ })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(within(gallery).getByRole("button", { name: /^Patch policy status/ }));
     expect(screen.getByLabelText("Report")).toHaveValue("patch_policy_status");
+    expect(screen.getByLabelText("Report")).toHaveFocus(); // RPT-FOCUS: the form below is where the choice continues
     // CSV is not offered for this report, so the format moves to the first one it has.
     expect(screen.getByLabelText("Format")).toHaveValue("xlsx");
   });

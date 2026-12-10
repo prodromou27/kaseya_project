@@ -56,7 +56,7 @@ export function Tabs({ tabs, active, onChange, label }: { tabs: TabDef[]; active
   if (!current) return null;
   return (
     <div>
-      <div role="tablist" aria-label={label} className="mb-4 flex max-w-full gap-1 overflow-x-auto border-b border-slate-200">
+      <div role="tablist" aria-label={label} className="mb-4 flex max-w-full flex-wrap gap-x-1 border-b border-slate-200">
         {tabs.map((tab, index) => {
           const selected = tab.id === current.id;
           return (

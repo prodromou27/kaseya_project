@@ -33,6 +33,12 @@ function verdict(r: PlacementRow): string {
   return "No suggestion";
 }
 
+/** PLC-TIDY: the reason under the verdict without repeating the verdict ("No suggestion: no evidence …" → "No evidence …"). */
+function reasonText(r: PlacementRow): string {
+  const rest = r.reason.replace(/^No suggestion:\s*/, "");
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
 function EvidenceCell({ e }: { e: Evidence | undefined }) {
   if (!e) return <span className="text-xs text-slate-500">Not evaluated</span>;
   return (
@@ -66,12 +72,13 @@ function View({ customer }: { customer: Customer }) {
             columns={[
               { header: "Device", cell: ({ row }) => <span><Link className="font-medium text-sky-800 hover:underline" to={`/assets/${row.original.asset_id}`}>{row.original.hostname}</Link>
                 <span className="block text-xs text-slate-500">{row.original.current?.name ?? "No group"}{row.original.site_name ? ` · ${row.original.site_name}` : ""}</span></span> },
-              ...(["subnet", "custom_field", "name"] as const).map((kind) => ({
+              // PLC-TIDY: without a placement rule every custom-field cell would say so; the note above says it once.
+              ...(d.rule ? ["subnet", "custom_field", "name"] as const : ["subnet", "name"] as const).map((kind) => ({
                 id: kind, header: KIND_LABEL[kind], cell: ({ row }: { row: { original: PlacementRow } }) => <EvidenceCell e={row.original.evidence.find((e) => e.kind === kind)} />,
               })),
               { header: "Suggestion", cell: ({ row }) => <span className="block max-w-64">
                 <span className="inline-flex items-center gap-1.5 font-medium"><StatusIcon status={STATUS[row.original.status]} decorative />{verdict(row.original)}</span>
-                <span className="block text-xs text-slate-600">{row.original.reason}</span>
+                <span className="block text-xs text-slate-600">{reasonText(row.original)}</span>
                 {row.original.ring ? <span className="block text-xs text-slate-600">{row.original.ring.field}: {row.original.ring.current || "no value"}{row.original.ring.suggested && row.original.ring.suggested !== row.original.ring.current ? ` → ${row.original.ring.suggested} (${row.original.ring.reason})` : ""}</span> : null}
               </span> },
               { header: "", id: "act", cell: ({ row }) => <span className="flex flex-col items-start gap-1">

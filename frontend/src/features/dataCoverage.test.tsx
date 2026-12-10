@@ -42,16 +42,24 @@ describe("data coverage", () => {
     expect(note).toHaveTextContent("Patch policies read for 940 of 961 devices");
     expect(note).toHaveTextContent("18 not read yet");
     expect(note).toHaveTextContent("3 failed");
+    expect(note).toHaveTextContent(/oldest read \d+ d ago/); // AGE-01
     expect(within(note).queryByRole("button", { name: "Sync now" })).not.toBeInTheDocument(); // no sync capability
   });
 
-  it("renders nothing when the kind is complete", async () => {
-    const { calls } = routes(complete);
+  it("a complete kind is one quiet line saying how old the reads are (AGE-01)", async () => {
+    routes(complete);
     renderApp("/patch-policies?tab=overview");
-    await screen.findByText("Patch policies", { selector: "h1" });
-    await new Promise((r) => setTimeout(r, 50));
-    expect(calls.some((c) => c.url.startsWith(`${base}/data-coverage/`))).toBe(true);
+    expect(await screen.findByText(/Patch policies read for all 961 devices · oldest read \d+ d ago\./)).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "Patch policies coverage" })).not.toBeInTheDocument();
+  });
+
+  it("Windows updates, Pending updates and Patch errors say how old their reads are (AGE-01)", async () => {
+    routes(complete);
+    const { unmount } = renderApp("/patching/pending");
+    expect(await screen.findByText(/Windows update details read for all 961 devices · oldest read/)).toBeInTheDocument();
+    unmount();
+    renderApp("/patching/errors");
+    expect(await screen.findByText(/Notifications read for all 961 devices · oldest read/)).toBeInTheDocument();
   });
 
   it("Sync now posts a sync run", async () => {

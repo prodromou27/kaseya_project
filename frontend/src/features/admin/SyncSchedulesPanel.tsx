@@ -115,8 +115,9 @@ function ScheduleActions({ row, onSaved }: { row: SyncScheduleRow; onSaved: () =
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="btn-secondary" onClick={() => { reset(); setEditing(true); }}>Edit</button>
-      <button type="button" className="btn-secondary" disabled={!row.enabled || runNow.isPending} title={row.enabled ? undefined : "Enable the schedule first"}
+      <button type="button" className="btn-secondary" disabled={!row.enabled || runNow.isPending}
         onClick={() => runNow.mutate()}>{runNow.isPending ? "Starting…" : "Run now"}</button>
+      {row.enabled ? null : <span className="text-xs text-slate-500">Enable the schedule first.</span>}
       {runNow.isSuccess ? <span role="status" className="text-xs text-emerald-800">Starts within a minute.</span> : null}
       {runNow.isError ? <p role="alert" className="w-full text-sm text-red-700">{describeError(runNow.error)}</p> : null}
     </div>

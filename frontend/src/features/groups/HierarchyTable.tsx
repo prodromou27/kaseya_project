@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { Badge } from "../../components/ui";
 import type { HierarchyResponse, NodeCounts } from "../../lib/types";
+import { InfoTip } from "../../components/InfoTip";
 
 /**
  * Sites & groups -> Hierarchy: organisation -> site -> group as one tree table. Every level has the same aligned
@@ -38,7 +39,7 @@ function columns(staleDays: number): Column[] {
     { key: "offline", label: "Offline", hint: `Not seen for more than ${staleDays} days, or never seen`, cell: count("offline", "Offline", { offline: "true", offline_days: String(staleDays) }) },
     { key: "agent_not_installed", label: "No agent", hint: "The VSA X agent is not installed", cell: count("agent_not_installed", "No agent", { issue: "no_agent" }) },
     { key: "wrong_placement", label: "Wrong placement", hint: "Devices whose custom fields point to another group (placement rule)", cell: (r, link) => r.counts.wrong_placement === null
-      ? <span className="text-xs text-slate-500" title="No placement rule is saved (Group moves → By custom fields)">Not set up</span>
+      ? <span className="inline-flex items-center text-xs text-slate-500">Not set up<InfoTip label="Why wrong placement is not set up">No placement rule is saved (Group moves → By custom fields).</InfoTip></span>
       : <Num value={r.counts.wrong_placement} warn label={`${r.name} Wrong placement`} to={link({ placement: "wrong" }, "/placement")} /> },
   ];
 }
@@ -106,7 +107,7 @@ export function HierarchyTable({ h, staleDays }: { h: HierarchyResponse; staleDa
             <tr>
               <th scope="col" className="px-3 py-2">Organisation / site / group</th>
               <th scope="col" className="px-3 py-2 text-right">Devices</th>
-              {cols.map((c) => <th key={c.key} scope="col" className="px-3 py-2 text-right" title={c.hint}>{c.label}</th>)}
+              {cols.map((c) => <th key={c.key} scope="col" className="whitespace-nowrap px-3 py-2 text-right">{c.label}{c.hint ? <InfoTip label={`About ${c.label}`}>{c.hint}</InfoTip> : null}</th>)}
             </tr>
           </thead>
           <tbody>

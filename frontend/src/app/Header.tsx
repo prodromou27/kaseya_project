@@ -12,6 +12,10 @@ import { accountRole } from "../lib/roleLabel";
 import { ThemeToggle } from "../lib/theme";
 import { CAP, type CoverageKind, type Customer, type DataCoverage } from "../lib/types";
 import { breadcrumbFor } from "./nav";
+import { InfoTip } from "../components/InfoTip";
+import { ageText } from "../lib/age";
+
+export { ageText };
 
 export { ThemeToggle };
 
@@ -39,15 +43,6 @@ export function Breadcrumb() {
       </ol>
     </nav>
   );
-}
-
-/** "just now", "5 min ago", "2 h ago", "3 d ago". */
-export function ageText(iso: string, now = Date.now()): string {
-  const minutes = Math.floor((now - new Date(iso).getTime()) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`;
-  return `${Math.floor(minutes / (24 * 60))} d ago`;
 }
 
 /** The header's one-line freshness text for a customer's coverage (spec §5). */
@@ -88,9 +83,10 @@ export function Freshness({ customer }: { customer: Customer }) {
     </>
   );
   const cls = "flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-600";
+  const tip = <InfoTip label="Data read per kind">{kindsTitle(coverage.data)}</InfoTip>;
   return me.is_super_admin
-    ? <Link to="/admin?tab=data-coverage" className={`${cls} hover:text-slate-900 hover:underline`} title={kindsTitle(coverage.data)}>{body}</Link>
-    : <span className={cls} title={kindsTitle(coverage.data)}>{body}</span>;
+    ? <span className="flex items-center gap-0.5"><Link to="/admin?tab=data-coverage" className={`${cls} hover:text-slate-900 hover:underline`}>{body}</Link>{tip}</span>
+    : <span className="flex items-center gap-0.5"><span className={cls}>{body}</span>{tip}</span>;
 }
 
 export function SyncNowButton({ customer }: { customer: Customer }) {

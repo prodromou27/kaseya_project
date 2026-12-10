@@ -101,6 +101,10 @@ describe("main menu", () => {
     expect(breadcrumbFor("/admin", "?tab=data-coverage")).toMatchObject({ section: "Administration", item: "Data & sync" });
     expect(breadcrumbFor("/admin", "?tab=branding")).toMatchObject({ section: "Administration", item: "Settings" });
     expect(breadcrumbFor("/assets/123")).toMatchObject({ section: "Main", item: "Devices", page: "All devices" });
+    // NAV-QUERY: the bare page is the first child, a ?tab= link only matches its own tab.
+    expect(breadcrumbFor("/reports")).toMatchObject({ item: "Reports", page: "Report builder" });
+    expect(breadcrumbFor("/reports", "?tab=downloads")).toMatchObject({ item: "Reports", page: "Downloads" });
+    expect(breadcrumbFor("/reports", "?tab=schedules")).toMatchObject({ item: "Reports", page: "Schedules" });
   });
   it("only the current page is marked current", async () => {
     routes(superAdmin);

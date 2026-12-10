@@ -39,7 +39,7 @@ function Stat({ label, value, hint }: { label: string; value: string | number; h
     <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-card">
       <div className="text-xs font-medium text-slate-600">{label}</div>
       <div className="text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{value}</div>
-      {hint ? <div className="truncate text-xs text-slate-500" title={hint}>{hint}</div> : null}
+      {hint ? <div className="text-xs text-slate-500">{hint}</div> : null}
     </div>
   );
 }

@@ -39,6 +39,16 @@ describe("placement evidence (PLC-01)", () => {
     expect(screen.getByText(/whose custom fields point to another group/)).toBeInTheDocument();
   });
 
+  it("without a placement rule the custom fields column is left out and said once (PLC-TIDY)", async () => {
+    routes();
+    renderApp("/placement");
+    const table = await screen.findByRole("table", { name: "Placement evidence" });
+    expect(within(table).queryByRole("columnheader", { name: "Custom fields" })).toBeNull();
+    expect(within(table).getByRole("columnheader", { name: "Subnet" })).toBeInTheDocument();
+    expect(within(table).queryByText("No placement rule is saved.")).toBeNull();
+    expect(screen.getByText(/No placement rule is saved, so custom fields give no evidence\./)).toBeInTheDocument();
+  });
+
   it("shows conflicting evidence without picking a group", async () => {
     routes();
     renderApp("/placement");

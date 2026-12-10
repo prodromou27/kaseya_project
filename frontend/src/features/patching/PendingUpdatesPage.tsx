@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Link } from "react-router";
 
+import { CoverageNote } from "../../components/CoverageNote";
 import { DataTable } from "../../components/DataTable";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { QueryBoundary } from "../../components/States";
@@ -38,6 +39,7 @@ function Pending({ customer }: { customer: Customer }) {
   });
   return (
     <div className="space-y-4">
+      <CoverageNote customer={customer} kind="installed_updates" />
       <DeviceFilterBar customer={customer} state={devices} />
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Severity">

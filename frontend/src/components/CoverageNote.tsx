@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 
 import { api, describeError } from "../lib/api";
 import { StatusIcon } from "./frame";
-import type { CoverageKind, Customer, DataCoverage } from "../lib/types";
+import type { CoverageKind, Customer, DataCoverage, KindCoverage } from "../lib/types";
+import { ageText } from "../lib/age";
 
 export const COVERAGE_LABELS: Record<CoverageKind, string> = {
   installed_updates: "Windows update details",
@@ -54,17 +55,26 @@ export function useSyncNow(customerId: string) {
   return { sync, label, disabled: sync.isPending || started };
 }
 
+/** AGE-01: how long ago the oldest device's detail of this kind was read, e.g. " · oldest read 3 d ago". */
+function oldest(c: KindCoverage): string {
+  return c.oldest_read_at ? ` · oldest read ${ageText(c.oldest_read_at)}` : "";
+}
+
 /**
- * DSF-04: one line saying a page's totals only cover the devices whose detail was read. Renders nothing when the
- * kind is complete, switched off, or the coverage could not be loaded (the page's own numbers still show).
+ * DSF-04: one line saying a page's totals only cover the devices whose detail was read. AGE-01: when every device was
+ * read it is a quiet line saying how old the oldest read is, so the age of the numbers is always next to them.
+ * Renders nothing when the kind is switched off or the coverage could not be loaded (the page's own numbers still show).
  */
 export function CoverageNote({ customer, kind }: { customer: Customer; kind: CoverageKind }) {
   const coverage = useDataCoverage(customer.id);
   const canSync = customer.my_capabilities.includes("customer.sync");
   const { sync, label: syncLabel, disabled } = useSyncNow(customer.id);
   const c = coverage.data?.kinds[kind];
-  if (!coverage.data || !c || !c.enabled || c.complete) return null;
+  if (!coverage.data || !c || !c.enabled) return null;
   const label = COVERAGE_LABELS[kind];
+  if (c.complete) {
+    return <p className="mb-3 text-xs text-slate-500">{label} read for all {coverage.data.devices} devices{oldest(c)}.</p>;
+  }
   const read = c.read + c.carried_forward;
   return (
     <div role="status" aria-label={`${label} coverage`}
@@ -74,7 +84,7 @@ export function CoverageNote({ customer, kind }: { customer: Customer; kind: Cov
         {label} read for <strong>{read}</strong> of <strong>{coverage.data.devices}</strong> devices
         {c.never_read ? <> · {c.never_read} not read yet</> : null}
         {c.failed ? <> · {c.failed} failed</> : null}
-        . Totals below count only those devices until the next sync finishes.
+        {oldest(c)}. Totals below count only those devices until the next sync finishes.
       </span>
       {canSync ? (
         <button type="button" className="btn-secondary" disabled={disabled} onClick={() => sync.mutate()}>{syncLabel}</button>

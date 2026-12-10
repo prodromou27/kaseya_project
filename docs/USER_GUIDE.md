@@ -344,6 +344,12 @@ section was missing in either snapshot, that device is listed as "not compared" 
 | Stale | Source information beyond freshness limit | Re-synchronize or qualify report |
 | Data unavailable | API did not provide supported evidence | Do not infer zero findings |
 
+## 9a. Reading the screens
+
+- **ⓘ buttons** open a short explanation (what a column counts, why something is not set up). Click or tap them, or reach them with Tab and press Enter. Escape closes them.
+- **How old are these numbers?** Pages built from per-device details (Windows updates, Pending updates, Patch errors, Patch policies, Group moves by custom fields) show a line such as *Windows update details read for all 130 devices · oldest read 2 d ago*. An amber note means some devices have not been read yet, and the totals count only the devices that were. The header shows the last sync for the whole customer. Its ⓘ lists each kind of detail.
+- **Many tabs:** when a page has more tabs than fit in one row (for example a device page), they continue on a second row.
+
 ## 10. Common questions
 
 **Why doesn't the portal show every workstation?** Check current source mapping, last successful sync, disabled sites, source API permissions, and quarantine errors.

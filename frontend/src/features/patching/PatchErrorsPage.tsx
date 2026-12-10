@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { CoverageNote } from "../../components/CoverageNote";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { QueryBoundary } from "../../components/States";
 import { StatusIcon } from "../../components/frame";
@@ -191,6 +192,7 @@ function Errors({ customer }: { customer: Customer }) {
   });
   return (
     <div className="space-y-4">
+      <CoverageNote customer={customer} kind="notifications" />
       <DeviceFilterBar customer={customer} state={devices} />
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Type">

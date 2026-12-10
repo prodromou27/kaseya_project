@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { DeviceFilterBar, useDeviceFilters, type DeviceFilterState } from "../inventory/DeviceFilterBar";
 
+import { CoverageNote } from "../../components/CoverageNote";
 import { Tabs } from "../../components/Tabs";
 import { InvestigationDeviceLink } from "../../components/InvestigationDeviceLink";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
@@ -149,6 +150,7 @@ function View({ customer }: { customer: Customer }) {
   const summary = useQuery({ queryKey: ["os-updates", customer.id, "summary"], queryFn: ({ signal }) => api.get<OsUpdateSummary>(`/customers/${customer.id}/os-updates/summary/`, undefined, signal) });
   return <>
     <DataSources customer={customer} compact />
+    <CoverageNote customer={customer} kind="installed_updates" />
     <QueryBoundary query={summary} isEmpty={(s) => s.devices_total === 0} empty={<EmptyState title="No devices in the current dataset." />}>{(s) => <Summary s={s} onStatus={(status) => update({ status, view: "coverage" })} />}</QueryBoundary>
     <DeviceFilterBar customer={customer} state={devices} note="These device filters apply to Update records and Collection coverage. The totals above always count every device." />
     <Tabs label="Windows update workspace" active={active} onChange={(view) => update({ view })} tabs={[

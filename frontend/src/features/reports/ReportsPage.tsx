@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { DataTable } from "../../components/DataTable";
 import { EmptyState, QueryBoundary } from "../../components/States";
@@ -165,6 +165,7 @@ function NewReport({ customer, templates, onOpenBuilder }: { customer: Customer;
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [options, setOptions] = useState<ReportOptions>(DEFAULT_OPTIONS);
   const [runId, setRunId] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const template = templates.find((t) => t.key === key);
   const request = useMutation({
     mutationFn: () => api.post<ReportRun>(`/customers/${customer.id}/reports/`, { report_type: key, format, filters: clean(filters), options: cleanOptions(options) }),
@@ -177,10 +178,17 @@ function NewReport({ customer, templates, onOpenBuilder }: { customer: Customer;
     const formats = templates.find((t) => t.key === next)?.formats ?? [];
     if (!formats.includes(format) && formats[0]) setFormat(formats[0]);
   };
+  // RPT-FOCUS: a template card sits far above the form; bring the form into view and focus its Report field.
+  const pickCard = (next: string) => {
+    pick(next);
+    const form = formRef.current;
+    form?.scrollIntoView?.({ block: "start" });
+    form?.querySelector("select")?.focus({ preventScroll: true });
+  };
   return (
     <div className="space-y-4">
-    <ReportGallery templates={templates} value={key} onPick={pick} />
-    <form onSubmit={submit} aria-label="New report" className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <ReportGallery templates={templates} value={key} onPick={pickCard} />
+    <form ref={formRef} onSubmit={submit} aria-label="New report" className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Report">{(id) => (
           <select id={id} className="input w-72" value={key} onChange={(e) => pick(e.target.value)}>

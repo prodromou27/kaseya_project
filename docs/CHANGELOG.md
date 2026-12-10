@@ -1,5 +1,15 @@
 # Changelog
 
+## HINT-01, AGE-01 and page fixes - 2026-12-10 - Hints without a mouse, data age next to the numbers
+
+- **Hints (HINT-01):** explanations that appeared only when you held the mouse over something now have an **ⓘ** button. It opens on click, tap or keyboard, and Escape or a click elsewhere closes it. Covered: the header's per-kind read counts, the All customers and Sites & groups column explanations, "Not set up" for wrong placement, the third-party patch status note, and the full evidence list on a group-move destination. "Run now" on a disabled sync schedule now says *Enable the schedule first.* as visible text. Short notes under summary figures (Patch failures, Device scopes) wrap instead of being cut off.
+- **Data age (AGE-01):** Windows updates, Pending updates, Patch errors, Patch policies and Group moves by custom fields always show how old the reads behind their numbers are: a quiet line *... read for all N devices · oldest read 3 d ago*, or the amber note (now also with the oldest read) when not every device was read.
+- **Tabs:** a row of tabs that is too wide now wraps onto a second line instead of hiding the last tabs. On a device page, *Custom fields*, *Changes* and *Observation history* were off screen at 1440 px.
+- **Menu and breadcrumb:** links to a page tab (for example Reports → Downloads) only match their own tab. Reports showed *Downloads* in the breadcrumb while the Report builder was open.
+- **Reports:** choosing a template card brings the report form into view and puts the cursor in its Report field. The form was about 1,000 px below the cards.
+- **Placement:** without a saved placement rule the Custom fields column is left out (the note above the table says why once, instead of on every row), and the reason under *No suggestion* no longer repeats "No suggestion".
+- Found by screenshotting every page with the fixture demo data before changing layouts. Most long pages are long because of 50-row tables, which stay as they are.
+
 ## CONFIRM-01 - 2026-12-10 - Confirmations in the portal instead of browser boxes
 
 - The 15 actions that asked through the browser's own grey confirm box (remove credentials, approve or revoke a mapping, stop allowing a connector host, change an integration's base URL, retire a lifecycle entry, delete a patch-error cause, remove a script collector, remove the write token, delete a compliance baseline, revoke a member, delete a dashboard, delete a device scope, delete a server owner group) now ask in a portal window: it follows the theme, says what will happen, uses a red button for destructive actions, closes with Escape or Cancel, keeps the keyboard inside and returns focus to the button that opened it.

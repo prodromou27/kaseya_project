@@ -107,7 +107,10 @@ const pathOf = (to: string) => to.split("?")[0] ?? to;
 function score(item: NavItem, pathname: string, params: URLSearchParams): number {
   if (item.match) return item.match(pathname, params) ? 3 : 0;
   const path = pathOf(item.to);
-  if (pathname === path) return 2;
+  // NAV-QUERY: a link such as /reports?tab=downloads is only "here" when its query matches, and it beats the bare page.
+  const query = new URLSearchParams(item.to.split("?")[1] ?? "");
+  for (const [k, v] of query) if (params.get(k) !== v) return 0;
+  if (pathname === path) return query.size ? 3 : 2;
   return path !== "/" && pathname.startsWith(`${path}/`) ? 1 : 0;
 }
 

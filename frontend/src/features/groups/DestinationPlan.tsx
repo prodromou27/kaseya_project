@@ -7,6 +7,7 @@ import { Badge, Field } from "../../components/ui";
 import { api } from "../../lib/api";
 import type { Customer } from "../../lib/types";
 import { useMoveBatch } from "./MoveBatches";
+import { InfoTip } from "../../components/InfoTip";
 
 type PlanDevice = { asset_id: string; hostname: string; basis?: string; evidence?: string[]; candidates?: string[] };
 type Destination = { id: string; external_id: string; name: string; site_external_id: string; site_name: string; devices: PlanDevice[] };
@@ -68,7 +69,7 @@ function ProposeAll({ customer, destination, direct }: { customer: Customer; des
             </label>
             <span className="flex items-center gap-1 text-xs text-slate-600">
               <Badge tone={dev.basis === "naming" ? "neutral" : "info"}>{BASIS[dev.basis ?? ""] ?? dev.basis}</Badge>
-              <span className="max-w-xs truncate" title={(dev.evidence ?? []).join("\n")}>{dev.evidence?.[0]}</span>
+              <span className="max-w-xs truncate">{dev.evidence?.[0]}</span>{(dev.evidence?.length ?? 0) > 1 ? <InfoTip label={`All evidence for ${dev.hostname}`}>{dev.evidence?.join("\n")}</InfoTip> : null}
             </span>
           </li>
         ))}
@@ -142,7 +143,7 @@ export function DestinationPlan({ customer, groupId, instance }: { customer: Cus
                       <Link className="font-medium text-sky-800 hover:underline" to={`/assets/${dev.asset_id}?tab=operations`}>{dev.hostname}</Link>
                       <span className="flex items-center gap-1 text-xs text-slate-600">
                         <Badge tone={dev.basis === "naming" ? "neutral" : "info"}>{BASIS[dev.basis ?? ""] ?? dev.basis}</Badge>
-                        <span className="max-w-xs truncate" title={(dev.evidence ?? []).join("\n")}>{dev.evidence?.[0]}</span>
+                        <span className="max-w-xs truncate">{dev.evidence?.[0]}</span>{(dev.evidence?.length ?? 0) > 1 ? <InfoTip label={`All evidence for ${dev.hostname}`}>{dev.evidence?.join("\n")}</InfoTip> : null}
                       </span>
                     </li>
                   ))}

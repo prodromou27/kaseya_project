@@ -69,7 +69,7 @@ function Stat({ label, value, tone, hint }: { label: string; value: ReactNode; t
         {label}
       </div>
       <div className="text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{value}</div>
-      {hint ? <div className="truncate text-xs text-slate-500" title={hint}>{hint}</div> : null}
+      {hint ? <div className="text-xs text-slate-500">{hint}</div> : null}
     </div>
   );
 }

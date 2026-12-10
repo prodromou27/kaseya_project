@@ -7,6 +7,7 @@ import { api } from "../../lib/api";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { useCustomers } from "../../lib/customerContext";
 import { formatUtc } from "../../lib/format";
+import { InfoTip } from "../../components/InfoTip";
 
 type Row = {
   id: string; code: string; name: string; status: string; devices: number; offline: number; disk_critical: number;
@@ -108,11 +109,12 @@ export function AllCustomersPage({ embedded = false }: { embedded?: boolean } = 
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
                   <tr>
                     {COLUMNS.map((c) => (
-                      <th key={c.key} scope="col" className="px-3 py-2.5 font-semibold" title={c.hint}
+                      <th key={c.key} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold"
                         aria-sort={sort.key === c.key ? (sort.desc ? "descending" : "ascending") : undefined}>
                         <button type="button" className="inline-flex items-center gap-1 hover:text-sky-800" onClick={() => setSort({ key: c.key, desc: sort.key === c.key ? !sort.desc : c.key !== "code" })}>
                           {c.label}<span aria-hidden="true">{sort.key === c.key ? (sort.desc ? "↓" : "↑") : "↕"}</span>
                         </button>
+                        {c.hint ? <InfoTip label={`About ${c.label}`}>{c.hint}</InfoTip> : null}
                       </th>
                     ))}
                     <th scope="col" className="px-3 py-2.5 font-semibold">Data</th>
