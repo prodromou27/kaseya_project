@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useState, type FormEvent } from "react";
 
+import { useConfirm } from "../../components/ConfirmDialog";
 import { DataTable } from "../../components/DataTable";
 import { QueryBoundary } from "../../components/States";
 import { Field } from "../../components/ui";
@@ -13,6 +14,7 @@ import type { Customer, Membership, Paginated } from "../../lib/types";
 type Role = Membership["role"];
 
 export function MembersPanel({ customer }: { customer: Customer }) {
+  const confirm = useConfirm();
   const me = useMe();
   const queryClient = useQueryClient();
   const key = ["memberships", customer.id];
@@ -50,8 +52,8 @@ export function MembersPanel({ customer }: { customer: Customer }) {
             type="button"
             className="btn-danger"
             disabled={revoke.isPending}
-            onClick={() => {
-              if (window.confirm(`Revoke ${m.user.email}'s access to ${customer.code}?`)) revoke.mutate(m.id);
+            onClick={async () => {
+              if (await confirm({ title: `Revoke ${m.user.email}'s access to ${customer.code}?`, message: "They lose access to this customer's data straight away.", confirmLabel: "Revoke access", danger: true })) revoke.mutate(m.id);
             }}
           >
             Revoke

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
+import { useConfirm } from "../../components/ConfirmDialog";
 import { Field } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
 import type { Integration } from "../../lib/types";
@@ -8,6 +9,7 @@ import { RouteValidationForm, WriteTokenForm } from "./VsaWriteSetup";
 
 /** Edit an integration's API settings. Provider and fixture/live designation cannot change after creation. */
 export function EditIntegrationForm({ integration, onClose }: { integration: Integration; onClose: () => void }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [name, setName] = useState(integration.name);
   const [baseUrl, setBaseUrl] = useState(integration.base_url);
@@ -40,10 +42,10 @@ export function EditIntegrationForm({ integration, onClose }: { integration: Int
       onClose();
     },
   });
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (urlChanged && integration.credential_source === "portal"
-        && !window.confirm("Changing the base URL removes the stored API token. You will need to enter it again. Continue?")) return;
+        && !(await confirm({ title: "Change the base URL?", message: "Changing the base URL removes the stored API token. You will need to enter it again.", confirmLabel: "Change URL and remove token", danger: true }))) return;
     save.mutate();
   };
   const budget = (key: keyof typeof budgets, label: string) => (

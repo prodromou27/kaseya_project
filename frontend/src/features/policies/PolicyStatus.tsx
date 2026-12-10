@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
@@ -6,7 +6,7 @@ import { QueryBoundary } from "../../components/States";
 import { Badge, Notice, type Tone } from "../../components/ui";
 import { api } from "../../lib/api";
 import { formatUtc } from "../../lib/format";
-import type { Customer, Paginated } from "../../lib/types";
+import { CAP, type Customer, type Paginated } from "../../lib/types";
 import { useUrlFilters } from "../../lib/useUrlFilters";
 
 /** PPS-01: derived per-policy patch status (VSA X exposes no policy deployment runs). */
@@ -45,6 +45,8 @@ export interface PolicyStatusRow {
   verdict: Verdict;
   verdict_label: string;
   reasons: string[];
+  /** When VSA X last answered for the row's least recently read device; null when none was read. */
+  oldest_read_at: string | null;
 }
 
 export interface PolicyStatusBody {
@@ -142,6 +144,32 @@ function Devices({ customer, row, issue, onIssue }: { customer: Customer; row: P
   );
 }
 
+const DAY_MS = 86_400_000;
+
+/** NOT-EMPTY: how old the row's policy reads are, and (with the sync permission) a re-read when they are over a day
+ * old or missing - GV1 showed "No Patch Management entry" for a week after policies were applied to its scopes. */
+function ReadAge({ customer, row }: { customer: Customer; row: PolicyStatusRow }) {
+  const reRead = useMutation({
+    mutationFn: () => api.post<{ devices: number }>(`/customers/${customer.id}/patch-policies/re-read/`, { policy: row.key }),
+  });
+  const age = row.oldest_read_at ? Date.now() - new Date(row.oldest_read_at).getTime() : null;
+  const days = age === null ? null : Math.floor(age / DAY_MS);
+  const label = days === null ? "Policies not read yet" : days === 0 ? "Policies read today" : `Policies read ${days} day${days === 1 ? "" : "s"} ago`;
+  const stale = age === null || age > DAY_MS;
+  const canSync = customer.my_capabilities.includes(CAP.sync);
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+      <span title={row.oldest_read_at ? `Oldest read: ${formatUtc(row.oldest_read_at)}` : undefined}>{label}</span>
+      {reRead.isSuccess ? <span role="status" className="text-emerald-800">{reRead.data.devices} devices are read again on the sync that just started.</span>
+        : stale && canSync ? (
+          <button type="button" className="font-medium text-sky-800 hover:underline disabled:opacity-60" disabled={reRead.isPending}
+            aria-label={`Re-read now: ${row.name}`} onClick={() => reRead.mutate()}>{reRead.isPending ? "Requesting…" : "Re-read now"}</button>
+        ) : null}
+      {reRead.isError ? <span role="alert" className="text-red-700">{reRead.error instanceof Error ? reRead.error.message : "Could not start the re-read."}</span> : null}
+    </div>
+  );
+}
+
 export function PolicyStatus({ customer }: { customer: Customer }) {
   const { filters, update } = useUrlFilters({ tab: "status", policy: "", issue: "" });
   const query = useQuery({
@@ -183,6 +211,7 @@ export function PolicyStatus({ customer }: { customer: Customer }) {
                       <Badge tone={TONE[row.original.verdict]}>{row.original.verdict_label}</Badge>
                     </div>
                     {row.original.configuration ? <div className="text-slate-600"><Config c={row.original.configuration} /></div> : null}
+                    <ReadAge customer={customer} row={row.original} />
                     {row.original.reasons.length ? (
                       <ul aria-label={`Why: ${row.original.name}`} className="list-disc space-y-0.5 pl-4 text-xs text-slate-700">
                         {row.original.reasons.map((r) => <li key={r}>{r}</li>)}

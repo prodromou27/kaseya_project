@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
 
@@ -170,11 +170,11 @@ describe("custom dashboards (DSH-02)", () => {
       [`GET ${base}/dashboards/b1/`]: { body: { ...BOARD, is_mine: false, can_edit: false, can_delete: true } },
       [`DELETE ${base}/dashboards/b1/`]: { status: 204, body: null },
     });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderApp("/dashboards/b1");
     await userEvent.click(await screen.findByRole("button", { name: "Delete dashboard" }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false); // asked first
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete dashboard" }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.url === `${base}/dashboards/b1/`)).toBe(true));
-    confirm.mockRestore();
   });
 
   it("no delete without the API's permission", async () => {

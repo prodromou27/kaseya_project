@@ -9,6 +9,7 @@ import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { NotFoundPage, NotYetAvailablePage } from "../features/placeholder/NotYetAvailable";
 import { ApiError } from "../lib/api";
 import { RequireAuth } from "../lib/auth";
+import { ConfirmProvider } from "../components/ConfirmDialog";
 import { CustomerProvider } from "../lib/customerContext";
 import { ThemeProvider } from "../lib/theme";
 import { AppShell } from "./AppShell";
@@ -70,7 +71,9 @@ export function AppRoutes() {
           <RequireAuth fallback={<LoadingState label="Checking your session…" />}>
             <CustomerProvider>
               <ThemeProvider>
-                <AppShell />
+                <ConfirmProvider>
+                  <AppShell />
+                </ConfirmProvider>
               </ThemeProvider>
             </CustomerProvider>
           </RequireAuth>

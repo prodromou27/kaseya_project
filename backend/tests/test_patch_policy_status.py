@@ -143,3 +143,36 @@ def test_report_lists_policies_and_devices(world, synced, django_capture_on_comm
     assert by_host["PC1"][col["policy"]] == "WS weekly" and by_host["PC1"][col["policy_verdict"]] == "At risk"
     assert by_host["PC6"][col["policy"]] == "No policy (explicitly configured)"
     assert len(rows) == 8
+
+
+def test_rows_say_how_old_the_policy_reads_are(world, synced):
+    """NOT-EMPTY: a 'No Patch Management entry' row read a week ago must look stale (GV1, 2026-12-07)."""
+    from apps.patching.models import AppliedPolicyObservation
+
+    old = NOW - timedelta(days=6)
+    AppliedPolicyObservation.objects.filter(asset__external_id="d-007").update(collected_at=old)
+    rows = {r["key"]: r for r in _status(world).json()["policies"]}
+    assert rows["not_reported"]["oldest_read_at"][:10] == old.date().isoformat()
+    assert rows["policy:301"]["oldest_read_at"] is not None
+
+
+def test_re_read_one_row(world, synced, django_capture_on_commit_callbacks):
+    from apps.audit.models import AuditEvent
+    from apps.integrations.models import SyncRun
+    from apps.inventory.models import Asset
+
+    url = f"/api/v1/customers/{world.customer_a.id}/patch-policies/re-read/"
+    assert world.client(world.viewer_a).post(url, {"policy": "not_reported"}, format="json").status_code == 403
+    assert world.client(world.engineer_b).post(url, {"policy": "not_reported"}, format="json").status_code == 404
+    eng = world.client(world.engineer_a)
+    assert eng.post(url, {"policy": "nope"}, format="json").status_code == 400
+    before = SyncRun.objects.count()
+    with django_capture_on_commit_callbacks(execute=False):
+        resp = eng.post(url, {"policy": "not_reported"}, format="json")
+    assert resp.status_code == 202, resp.content
+    assert resp.json()["devices"] == 1
+    marked = Asset.objects.filter(customer=world.customer_a, details_refresh_requested_at__isnull=False)
+    assert [a.external_id for a in marked] == ["d-007"]
+    assert SyncRun.objects.count() == before + 1
+    ev = AuditEvent.objects.filter(action="patch_policy.re_read_requested", customer=world.customer_a)
+    assert [e.metadata["devices"] for e in ev] == [1]

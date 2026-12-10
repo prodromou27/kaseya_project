@@ -3,6 +3,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
+import { useConfirm } from "../../components/ConfirmDialog";
 import { DataTable } from "../../components/DataTable";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { QueryBoundary } from "../../components/States";
@@ -254,6 +255,7 @@ function GroupForm({ customer, group, onDone }: { customer: Customer; group?: Ow
 }
 
 function OwnersTab({ customer, groups }: { customer: Customer; groups: OwnerGroup[] }) {
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const canManage = customer.my_capabilities.includes("customer.devices.manage");
   const canExport = customer.my_capabilities.includes("customer.export");
@@ -302,7 +304,7 @@ function OwnersTab({ customer, groups }: { customer: Customer; groups: OwnerGrou
               {row.original.owner_email && servers.data ? <a className="btn-secondary" href={ownerEmail(row.original, customer, rows)}>Email owner</a> : null}
               {canManage ? <button type="button" className="btn-secondary" onClick={() => setEditing(editing === row.original.id ? null : row.original.id)}>Edit</button> : null}
               {canManage ? <button type="button" className="btn-danger" disabled={remove.isPending}
-                onClick={() => { if (window.confirm(`Delete ${row.original.name}? Its servers become unassigned.`)) remove.mutate(row.original.id); }}>Delete</button> : null}
+                onClick={async () => { if (await confirm({ title: `Delete ${row.original.name}?`, message: "Its servers become unassigned.", confirmLabel: "Delete owner group", danger: true })) remove.mutate(row.original.id); }}>Delete</button> : null}
             </span>
           ) },
         ]} />

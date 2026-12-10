@@ -69,7 +69,7 @@ describe("group moves by custom fields (GMP-01)", () => {
     await userEvent.selectOptions(within(table).getByLabelText("Agent group for Ministry 0 / it"), "g3");
     await userEvent.click(screen.getByRole("button", { name: "Save 1 chosen mapping on this page" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "POST" && c.url.endsWith("/aliases/"))).toHaveLength(1));
-  });
+  }, 60_000); // 301 rendered rows: slow when the whole suite runs in parallel
   it("saves which fields hold the site and the group", async () => {
     const { calls } = routes(false);
     renderApp("/group-moves?tab=placement");

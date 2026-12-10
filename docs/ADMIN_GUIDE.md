@@ -217,6 +217,8 @@ Weekly: failed sync review, quarantine mappings, stale dataset queue. Monthly: r
     (4) *Test connection*; (5) *Discover orgs* and map them; (6) *Enable*. *Edit* changes the name, base URL, request
     rate and budgets; a new base URL removes the stored credentials. Credentials are encrypted, can never be displayed
     again and can only be replaced or removed. Only super admins can do this; every change is audited (never values).
+    *Remove credentials* asks you to type the integration's name, and *Revoke* on a mapping the customer code, before
+    it goes ahead (other removals and deletions ask in a confirmation window).
 20. **Lifecycle (end of support):** Admin → *Lifecycle catalog* → propose an entry per OS release or software
     version line, citing the vendor's official lifecycle page (https) and the date you checked it. A different super
     admin approves it. Approved entries cannot be edited: retire and propose a corrected one. Use *secondary*

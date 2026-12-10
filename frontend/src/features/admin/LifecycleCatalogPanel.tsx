@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useState, type FormEvent } from "react";
 
+import { useConfirm } from "../../components/ConfirmDialog";
 import { DataTable } from "../../components/DataTable";
 import { QueryBoundary } from "../../components/States";
 import { Badge, Field, Notice, type Tone } from "../../components/ui";
@@ -34,6 +35,7 @@ const EMPTY = {
 
 /** Super admin: propose lifecycle entries; a different super admin approves them. Approved entries are immutable. */
 export function LifecycleCatalogPanel() {
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const [state, setState] = useState("");
   const [form, setForm] = useState(EMPTY);
@@ -104,7 +106,7 @@ export function LifecycleCatalogPanel() {
           ) : null}
           {row.original.state === "approved" ? (
             <button type="button" className="btn-secondary" disabled={act.isPending}
-                    onClick={() => { if (window.confirm("Retire this entry? Devices it covers become unknown until a new entry is approved.")) act.mutate({ id: row.original.id, verb: "retire" }); }}>
+                    onClick={async () => { if (await confirm({ title: "Retire this entry?", message: "Devices it covers become unknown until a new entry is approved.", confirmLabel: "Retire", danger: true })) act.mutate({ id: row.original.id, verb: "retire" }); }}>
               Retire
             </button>
           ) : null}

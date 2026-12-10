@@ -90,7 +90,7 @@ def device_facts(customer_id: Any, gens: list[Any] | None = None) -> list[dict[s
     pol = {
         p["observation_id"]: p
         for p in AppliedPolicyObservation.objects.filter(customer_id=customer_id, generation_id__in=gens).values(
-            "observation_id", "patch_state", "patch_policy_id", "patch_policy_name"
+            "observation_id", "patch_state", "patch_policy_id", "patch_policy_name", "collected_at"
         )
     }
     patch = {
@@ -159,6 +159,8 @@ def device_facts(customer_id: Any, gens: list[Any] | None = None) -> list[dict[s
                 "patch_state": state,
                 "policy_id": policy_id,
                 "policy_name": p["patch_policy_name"] if p else "",
+                # When VSA X last answered for this device's policy (carried-forward rows keep the original time).
+                "policy_read_at": p["collected_at"].isoformat() if p and p["collected_at"] else None,
                 "update_data": po["available_status"] if po else UpdateStatus.NOT_COLLECTED,
                 "missing_critical": miss.get("critical", 0) if data_ok else None,
                 "missing_important": miss.get("important", 0) if data_ok else None,
@@ -272,6 +274,7 @@ def summarize(facts: list[dict[str, Any]], definitions: dict[str, dict[str, Any]
             "failed_devices_7d": sum(bool(d["failures_7d"]) for d in devices),
             "failures_30d": sum(d["failures_30d"] for d in devices),
             "off_baseline": sum(d["off_baseline"] for d in devices),
+            "oldest_read_at": min((d["policy_read_at"] for d in devices if d["policy_read_at"]), default=None),
         }
         row["not_collected"] = row["devices"] - row["data_collected"]
         config = definitions.get(policy_id) if policy_id else None

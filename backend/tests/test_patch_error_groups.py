@@ -193,3 +193,28 @@ def test_coverage_follows_the_one_device_filter(world, synced):
     one = current_observations(world.customer_a.id).get(hostname="PC2")
     body = world.client(world.viewer_a).get(url(world.customer_a), {"asset": str(one.asset_id)}).json()
     assert body["coverage"]["devices"] == 1
+
+
+def test_coverage_says_whether_notifications_arrived(world, env):  # noqa: F811
+    """GV1 2026-12-07: only 'System registered.' notifications arrived, so the page must say so, not just 'none'."""
+    env["inst"].notifications_budget = 10
+    env["inst"].save(update_fields=["notifications_budget"])
+    a = _assets()
+    for d in a:
+        d["_Notifications"] = [{"Id": 9, "Message": "System registered.", "DateTime": _at(2), "Priority": "normal"}]
+    a[3]["_Notifications"] = []
+    run(env["ma"], world.engineer_a, FixtureVsaTransport(a))
+    body = world.client(world.viewer_a).get(url(world.customer_a)).json()
+    assert body["groups"] == []
+    assert body["coverage"] == {
+        "devices": 4,
+        "notifications_collected": 4,
+        "notifications": 3,
+        "notifications_enabled": True,
+    }
+
+
+def test_coverage_says_when_notifications_are_not_read(world, env):  # noqa: F811
+    run(env["ma"], world.engineer_a, FixtureVsaTransport(_assets()))
+    cov = world.client(world.viewer_a).get(url(world.customer_a)).json()["coverage"]
+    assert cov["notifications_enabled"] is False and cov["notifications_collected"] == 0

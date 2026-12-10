@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
+import { useConfirm } from "../../components/ConfirmDialog";
 import { Field, Notice } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
 import type { Integration } from "../../lib/types";
@@ -14,6 +15,7 @@ function when(iso: string | null | undefined) {
  * over HTTPS, stored encrypted, never shown again; used only for approved group moves and custom field assignments.
  */
 export function WriteTokenForm({ integration }: { integration: Integration }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [tokenId, setTokenId] = useState("");
   const [secret, setSecret] = useState("");
@@ -62,7 +64,7 @@ export function WriteTokenForm({ integration }: { integration: Integration }) {
         <button type="submit" className="btn-primary" disabled={save.isPending}>{source === "portal" ? "Replace write token" : "Save write token"}</button>
         {source === "portal" ? (
           <button type="button" className="btn-secondary" disabled={remove.isPending}
-                  onClick={() => { if (window.confirm("Remove the separate write token? Changes will then be made with the integration's API token.")) remove.mutate(); }}>
+                  onClick={async () => { if (await confirm({ title: "Remove the separate write token?", message: "Changes will then be made with the integration's API token.", confirmLabel: "Remove write token", danger: true })) remove.mutate(); }}>
             Remove write token
           </button>
         ) : null}

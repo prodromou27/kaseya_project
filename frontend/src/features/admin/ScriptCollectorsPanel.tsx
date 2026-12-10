@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
+import { useConfirm } from "../../components/ConfirmDialog";
 import { EmptyState, QueryBoundary } from "../../components/States";
 import { Badge, Field } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
@@ -10,6 +11,7 @@ type Collector = { id: string; integration_instance: string; script_external_id:
 
 /** Super admin: choose VSA scripts whose latest successful run per device is read (allowlisted variables only). */
 export function ScriptCollectorsPanel() {
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const scripts = useQuery({ queryKey: ["automation", "scripts"], queryFn: ({ signal }) => api.get<Script[]>("/automation/scripts/", undefined, signal) });
   const collectors = useQuery({ queryKey: ["script-collectors"], queryFn: ({ signal }) => api.get<Collector[]>("/script-collectors/", undefined, signal) });
@@ -61,7 +63,7 @@ export function ScriptCollectorsPanel() {
                 </span>
                 <span className="flex gap-2">
                   <button type="button" className="btn-secondary" onClick={() => toggle.mutate(c)}>{c.enabled ? "Pause" : "Resume"}</button>
-                  <button type="button" className="btn-danger" onClick={() => { if (window.confirm(`Remove collector “${c.label}” and its collected values?`)) remove.mutate(c.id); }}>Remove</button>
+                  <button type="button" className="btn-danger" onClick={async () => { if (await confirm({ title: `Remove collector “${c.label}”?`, message: "Its collected values are removed too.", confirmLabel: "Remove collector", danger: true })) remove.mutate(c.id); }}>Remove</button>
                 </span>
               </li>
             ))}

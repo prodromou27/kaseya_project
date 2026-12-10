@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
+import { useConfirm } from "../../components/ConfirmDialog";
 import { QueryBoundary } from "../../components/States";
 import { Field } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
@@ -11,6 +12,7 @@ type HostList = { results: ConnectorHost[]; deployment: { provider: string; host
 
 /** Super admin: VSA X API hostnames the connector may call. Every request re-checks this list. */
 export function ConnectorHostsPanel() {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["connector-hosts"], queryFn: ({ signal }) => api.get<HostList>("/connector-hosts/", undefined, signal) });
   const [hostname, setHostname] = useState("");
@@ -46,7 +48,7 @@ export function ConnectorHostsPanel() {
                   added by {h.added_by ?? "deleted user"}, {formatUtc(h.created_at)}{h.reason ? ` — ${h.reason}` : ""}
                 </span>
                 <button type="button" className="btn-secondary ml-auto py-0.5 text-xs" disabled={remove.isPending}
-                        onClick={() => { if (window.confirm(`Stop allowing ${h.hostname}?`)) remove.mutate(h.id); }}>
+                        onClick={async () => { if (await confirm({ title: `Stop allowing ${h.hostname}?`, message: "The portal will refuse to connect to this host until it is added again.", confirmLabel: "Stop allowing", danger: true })) remove.mutate(h.id); }}>
                   Remove
                 </button>
               </li>

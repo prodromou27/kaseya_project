@@ -13,6 +13,7 @@ const row = (over: Partial<PolicyStatusRow>): PolicyStatusRow => ({
   failed_devices_7d: 0, failures_30d: 0, off_baseline: 0, verdict: "healthy", verdict_label: "Healthy", reasons: [],
   configuration: { status: "collected", name: "WS weekly", schedule: { FrequencyInterval: { Text: "Weekly" } }, reboot_option: "DO_NOT_REBOOT",
     automatic_update: null, os_rules: 1, software_rules: 2, changed_since_previous: false },
+  oldest_read_at: new Date(Date.now() - 3600_000).toISOString(),
   ...over,
 });
 
@@ -45,6 +46,43 @@ function routes() {
     [`GET ${base}/patch-policies/status-devices/`]: { body: page([pc1]) },
   } as never);
 }
+
+const sixDaysAgo = new Date(Date.now() - 6 * 86400_000).toISOString();
+const stale = { ...body, policies: [...body.policies, row({ key: "not_reported", policy_id: "", name: "No Patch Management entry reported", devices: 673, verdict: "unknown", verdict_label: "Unknown", configuration: null, oldest_read_at: sixDaysAgo })] };
+
+function staleRoutes(canSync: boolean) {
+  window.sessionStorage.setItem("okp.selectedCustomer", customerA.id);
+  const customer = { ...customerA, my_capabilities: canSync ? [...customerA.my_capabilities, "customer.sync"] : customerA.my_capabilities };
+  return mockFetch({
+    "GET /api/v1/auth/me/": { body: makeMe() },
+    "GET /api/v1/customers/": { body: page([customer]) },
+    [`GET ${base}/patch-policies/status/`]: { body: stale },
+    [`POST ${base}/patch-policies/re-read/`]: { status: 202, body: { devices: 673, sync_run_ids: ["r1"], detail: "Their policies are read on this sync." } },
+  } as never);
+}
+
+describe("policy reads that may be out of date (NOT-EMPTY)", () => {
+  it("shows how old each row's policy reads are and re-reads a row", async () => {
+    const { calls } = staleRoutes(true);
+    renderApp("/patch-policies");
+    const table = await screen.findByRole("table", { name: "Patch policy status" });
+    expect(within(table).getByText("Policies read 6 days ago")).toBeInTheDocument();
+    expect(within(table).getAllByText("Policies read today").length).toBeGreaterThan(0);
+    // Only the stale row offers a re-read (getByRole fails if there is more than one).
+    await userEvent.click(within(table).getByRole("button", { name: "Re-read now: No Patch Management entry reported" }));
+    const post = calls.find((c) => c.method === "POST");
+    expect(JSON.parse(String(post?.init?.body))).toEqual({ policy: "not_reported" });
+    expect(await within(table).findByRole("status")).toHaveTextContent("673 devices are read again on the sync that just started.");
+  });
+
+  it("does not offer a re-read without the sync permission", async () => {
+    staleRoutes(false);
+    renderApp("/patch-policies");
+    const table = await screen.findByRole("table", { name: "Patch policy status" });
+    expect(within(table).getByText("Policies read 6 days ago")).toBeInTheDocument();
+    expect(within(table).queryByRole("button", { name: /Re-read now/ })).not.toBeInTheDocument();
+  });
+});
 
 describe("patch policy status", () => {
   it("opens first and shows a verdict with its reasons per policy", async () => {

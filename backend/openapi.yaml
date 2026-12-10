@@ -5595,6 +5595,37 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/{customer_pk}/patch-policies/re-read/:
+    post:
+      operationId: customers_patch_policies_re_read_create
+      description: |-
+        NOT-EMPTY: read the patch policy of every device of one Policy status row again on a sync started now
+        (e.g. devices still showing "No Patch Management entry" after a policy was applied to their scope).
+        Needs the customer's sync permission; audited.
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - sessionAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/customers/{customer_pk}/patch-policies/status/:
     get:
       operationId: customers_patch_policies_status_retrieve

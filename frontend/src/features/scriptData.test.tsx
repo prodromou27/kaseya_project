@@ -3,12 +3,13 @@ import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { expect, it } from "vitest";
 
+import { ConfirmProvider } from "../components/ConfirmDialog";
 import { ScriptCollectorsPanel } from "./admin/ScriptCollectorsPanel";
 import { DeviceScriptData } from "./inventory/DeviceScriptData";
 import { mockFetch } from "../test/utils";
 
 const wrap = (ui: React.ReactNode) => render(
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{ui}</MemoryRouter></QueryClientProvider>,
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><ConfirmProvider>{ui}</ConfirmProvider></MemoryRouter></QueryClientProvider>,
 );
 
 it("shows collected script values on the device page", async () => {

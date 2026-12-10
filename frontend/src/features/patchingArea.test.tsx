@@ -38,7 +38,7 @@ function routes(opts: { data?: PatchingOverview } = {}) {
     "GET /api/v1/customers/": { body: page([customerA]) },
     [`GET ${base}/patching-overview/`]: { body: opts.data ?? overview() },
     [`GET ${base}/os-updates/pending/`]: { body: page(PENDING) },
-    [`GET ${base}/patch-failures/groups/`]: { body: { days: 14, window_days: 30, groups: [], coverage: { devices: 40, notifications_collected: 40 } } },
+    [`GET ${base}/patch-failures/groups/`]: { body: { days: 14, window_days: 30, groups: [], coverage: { devices: 40, notifications_collected: 40, notifications: 0, notifications_enabled: true } } },
     [`GET ${base}/patch-failures/summary/`]: { body: { days: 14, window_days: 30, failures: 0, devices_affected: 0, by_kind: { os: 0, third_party: 0 }, devices_by_kind: { os: 0, third_party: 0 }, by_day: [], top_devices: [], top_messages: [], by_policy: [], coverage: { devices: 0, notifications_collected: 0 }, note: "" } },
     [`GET ${base}/patch-failures/`]: { body: page([]) },
     [`GET ${base}/assets/facets/`]: { body: { os: [] } },

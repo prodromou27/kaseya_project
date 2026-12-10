@@ -1184,7 +1184,7 @@ export type PatchErrorGroup = {
 };
 export type PatchErrorGroups = {
   days: number; window_days: number; groups: PatchErrorGroup[];
-  coverage: { devices: number; notifications_collected: number };
+  coverage: { devices: number; notifications_collected: number; notifications: number; notifications_enabled: boolean };
 };
 
 /** DSH-01/02: a customer's custom dashboard. */

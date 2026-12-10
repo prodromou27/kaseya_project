@@ -1,5 +1,15 @@
 # Changelog
 
+## CONFIRM-01 - 2026-12-10 - Confirmations in the portal instead of browser boxes
+
+- The 15 actions that asked through the browser's own grey confirm box (remove credentials, approve or revoke a mapping, stop allowing a connector host, change an integration's base URL, retire a lifecycle entry, delete a patch-error cause, remove a script collector, remove the write token, delete a compliance baseline, revoke a member, delete a dashboard, delete a device scope, delete a server owner group) now ask in a portal window: it follows the theme, says what will happen, uses a red button for destructive actions, closes with Escape or Cancel, keeps the keyboard inside and returns focus to the button that opened it.
+- **Remove credentials** and **Revoke mapping** also ask you to type the integration name or customer code, like permanent customer delete.
+
+## NOT-EMPTY - 2026-12-10 - Empty and out-of-date results explain themselves
+
+- **Patch errors** no longer just says "No patch errors match." when nothing was found. It says whether device notifications are read at all, whether any were read yet, or that VSA X sent N notifications in the period and none were about a failed patch, with a pointer to the patch policies' notification settings. The groups API gains `coverage.notifications` and `coverage.notifications_enabled`.
+- **Policy status** shows, under each policy, how old the oldest policy read of its devices is (`oldest_read_at`). For rows over a day old or never read, users with the sync permission get **Re-read now** (`POST /customers/{id}/patch-policies/re-read/`): the devices of that row are read again on a sync started immediately; audited as `patch_policy.re_read_requested`.
+
 ## POL-FRESH - 2026-12-07 - Patch policy changes show within a day
 
 - Policy status and the Policies overview showed too few devices on a policy: a device's patch policy was read again only once a week, so devices still showed *No Patch Management entry reported* for up to 7 days after a policy was applied to their scope in VSA X (GV1: _Ring 1 and _Ring 2). Devices seen online are now re-read after 24 hours, like Windows updates (`DETAIL_REFRESH_HOURS_APPLIED_POLICIES`, default 24). Offline devices are still re-read at least weekly. About one call per device per day, well inside the "Applied policies per hour" allowance.

@@ -144,6 +144,37 @@ function GroupCard({ customer, group, filters, superAdmin }: { customer: Custome
   );
 }
 
+/** NOT-EMPTY: "nothing found" must say whether VSA X sent anything to look in (GV1: 33 notifications, none patch). */
+function NoErrors({ coverage, days, filtered }: { coverage: PatchErrorGroups["coverage"]; days: number; filtered: boolean }) {
+  const box = "rounded border border-slate-200 bg-white p-4 text-sm text-slate-600";
+  if (!coverage.notifications_enabled) {
+    return (
+      <div role="status" aria-label="Patch errors cannot be shown" className={box}>
+        <p className="font-medium text-slate-800">Patch errors cannot be shown.</p>
+        <p>They come from VSA X device notifications, which are not read for this customer. An administrator can switch them on in Administration → Integrations (Notifications per hour).</p>
+      </div>
+    );
+  }
+  if (!coverage.notifications_collected) {
+    return (
+      <div role="status" aria-label="No notifications read yet" className={box}>
+        <p className="font-medium text-slate-800">No notifications read yet.</p>
+        <p>Device notifications are read on the next sync; patch errors appear after that.</p>
+      </div>
+    );
+  }
+  if (filtered) return <p className={`flex items-center gap-2 ${box}`}><StatusIcon status="ok" label="No errors" />No patch errors match.</p>;
+  return (
+    <div role="status" aria-label="No patch failures reported" className={box}>
+      <p className="flex items-center gap-2 font-medium text-slate-800"><StatusIcon status="ok" label="No errors" />No patch failures reported.</p>
+      <p className="mt-1">
+        VSA X sent {plural(coverage.notifications, "notification")} for {plural(coverage.notifications_collected, "device")} in the last {plural(days, "day")}, none about a failed patch.
+        Patch failures appear here only when VSA X raises a notification for them: if VSA X shows failed patches, check the notification settings of the patch policies.
+      </p>
+    </div>
+  );
+}
+
 function Errors({ customer }: { customer: Customer }) {
   const me = useMe();
   const { filters, update } = useUrlFilters(ERROR_FILTERS);
@@ -191,7 +222,7 @@ function Errors({ customer }: { customer: Customer }) {
               <div className="space-y-3">
                 {data.groups.map((g) => <GroupCard key={g.fingerprint} customer={customer} group={g} filters={{ ...params, days: String(data.days) }} superAdmin={me.is_super_admin} />)}
               </div>
-            ) : <p className="flex items-center gap-2 rounded border border-slate-200 bg-white p-4 text-sm text-slate-600"><StatusIcon status="ok" label="No errors" />No patch errors match.</p>}
+            ) : <NoErrors coverage={data.coverage} days={data.days} filtered={Object.keys(params).length > 0} />}
           </>
         )}
       </QueryBoundary>

@@ -60,7 +60,7 @@ def groups(
     device_scope: Any = None,
     asset: Any = None,
 ) -> dict[str, Any]:
-    from apps.inventory.models import DeviceDetailFetch
+    from apps.inventory.models import DeviceDetailFetch, DeviceNotification
     from apps.inventory.queries import current_generations, current_observations
 
     from .models import PatchErrorCause
@@ -133,6 +133,11 @@ def groups(
         scoped = failures.assets_in_scope(customer_id, device_scope)
         in_scope = in_scope.filter(asset_id__in=scoped)
         fetches = fetches.filter(asset_id__in=scoped)
+    gens = current_generations(customer_id).select_related("integration_instance")
+    # NOT-EMPTY: an empty page must say whether VSA X sent anything at all (GV1: only "System registered.").
+    notifications = DeviceNotification.objects.filter(
+        fetch__in=fetches, occurred_at__gte=timezone.now() - timedelta(days=days)
+    ).count()
     return {
         "days": days,
         "window_days": settings.NOTIFICATION_WINDOW_DAYS,
@@ -140,6 +145,8 @@ def groups(
         "coverage": {
             "devices": in_scope.count(),
             "notifications_collected": fetches.values("asset_id").distinct().count(),
+            "notifications": notifications,
+            "notifications_enabled": any(g.integration_instance.notifications_budget > 0 for g in gens),
         },
     }
 

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
+import { useConfirm } from "../../components/ConfirmDialog";
 import { CommandBar } from "../../components/frame";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { QueryBoundary } from "../../components/States";
@@ -130,6 +131,7 @@ function EditCard({ widget, title, first, last, onChange, onMove, onRemove }: {
 type Draft = { name: string; visibility: "private" | "shared"; widgets: DashboardWidget[] };
 
 function Board({ customer, dashboard }: { customer: Customer; dashboard: CustomDashboard }) {
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const caps = customer.my_capabilities;
@@ -187,7 +189,7 @@ function Board({ customer, dashboard }: { customer: Customer; dashboard: CustomD
             {canPin && !dashboard.pinned ? <button type="button" className="btn-secondary" disabled={pin.isPending} onClick={() => pin.mutate(true)}>Pin for everyone</button> : null}
             {caps.includes(CAP.dashboardsPin) && dashboard.pinned ? <button type="button" className="btn-secondary" disabled={pin.isPending} onClick={() => pin.mutate(false)}>Unpin</button> : null}
             {dashboard.can_delete && !dashboard.can_edit ? <button type="button" className="btn-secondary text-red-700" disabled={remove.isPending}
-              onClick={() => { if (window.confirm(`Delete the dashboard "${dashboard.name}"? Its owner has left.`)) remove.mutate(); }}>Delete dashboard</button> : null}
+              onClick={async () => { if (await confirm({ title: `Delete the dashboard "${dashboard.name}"?`, message: "Its owner has left. Everyone it is shared with loses it.", confirmLabel: "Delete dashboard", danger: true })) remove.mutate(); }}>Delete dashboard</button> : null}
           </CommandBar>
         )} />
       {pin.isError ? <Notice tone="bad">{describeError(pin.error)}</Notice> : null}
@@ -206,7 +208,7 @@ function Board({ customer, dashboard }: { customer: Customer; dashboard: CustomD
           <button type="button" className="btn-secondary" onClick={() => { setDraft(null); setAdding(false); save.reset(); }}>Cancel</button>
           {dashboard.can_delete ? (
             <button type="button" className="btn-secondary ml-auto text-red-700" disabled={remove.isPending}
-              onClick={() => { if (window.confirm(`Delete the dashboard "${dashboard.name}"?`)) remove.mutate(); }}>Delete dashboard</button>
+              onClick={async () => { if (await confirm({ title: `Delete the dashboard "${dashboard.name}"?`, message: "Everyone it is shared with loses it.", confirmLabel: "Delete dashboard", danger: true })) remove.mutate(); }}>Delete dashboard</button>
           ) : null}
           {save.isError ? <div className="w-full"><Notice tone="bad">{describeError(save.error)}</Notice></div> : null}
           {remove.isError ? <div className="w-full"><Notice tone="bad">{describeError(remove.error)}</Notice></div> : null}

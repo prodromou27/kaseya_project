@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 
+import { useConfirm } from "../../components/ConfirmDialog";
 import { QueryBoundary } from "../../components/States";
 import { Field } from "../../components/ui";
 import { api, describeError } from "../../lib/api";
@@ -52,6 +53,7 @@ function CauseForm({ label, initial, withCode, submit, onDone }: {
 }
 
 function DeleteButton({ code }: { code: string }) {
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const del = useMutation({
     mutationFn: () => api.del<unknown>(`/patch-error-causes/${code}/`),
@@ -60,7 +62,7 @@ function DeleteButton({ code }: { code: string }) {
   return (
     <>
       <button type="button" className="text-xs font-medium text-red-700 hover:underline" aria-label={`Delete ${code}`} disabled={del.isPending}
-        onClick={() => { if (window.confirm(`Delete the cause for ${code}?`)) del.mutate(); }}>Delete</button>
+        onClick={async () => { if (await confirm({ title: `Delete the cause for ${code}?`, message: "Patch errors with this code will show no cause until one is added again.", confirmLabel: "Delete cause", danger: true })) del.mutate(); }}>Delete</button>
       {del.isError ? <span role="alert" className="ml-2 text-xs text-red-700">Could not delete. {describeError(del.error)}</span> : null}
     </>
   );

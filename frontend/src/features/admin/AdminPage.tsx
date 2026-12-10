@@ -3,6 +3,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 
+import { useConfirm } from "../../components/ConfirmDialog";
 import { DataTable } from "../../components/DataTable";
 import { EmptyState, QueryBoundary } from "../../components/States";
 import { Tabs, type TabDef } from "../../components/Tabs";
@@ -32,6 +33,7 @@ import { UsersPanel } from "./UsersPanel";
 import { mappingColumns } from "../customers/MappingsPanel";
 
 function IntegrationsPanel() {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["integrations"], queryFn: ({ signal }) => api.get<Paginated<Integration>>("/integrations/", undefined, signal) });
   const [name, setName] = useState("");
@@ -123,7 +125,7 @@ function IntegrationsPanel() {
           ) : null}
           {row.original.credential_source === "portal" ? (
             <button type="button" className="btn-secondary" disabled={removeToken.isPending}
-                    onClick={() => { if (window.confirm(`Remove the credentials for ${row.original.name}? Syncs will stop until new ones are set.`)) removeToken.mutate(row.original.id); }}>
+                    onClick={async () => { if (await confirm({ title: `Remove the credentials for ${row.original.name}?`, message: "Syncs stop until new credentials are set.", confirmLabel: "Remove credentials", danger: true, typeToConfirm: row.original.name })) removeToken.mutate(row.original.id); }}>
               Remove credentials
             </button>
           ) : null}
@@ -288,6 +290,7 @@ function DiscoveryResult({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 function MappingReviewPanel() {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState("proposed");
   const query = useQuery({
@@ -308,7 +311,7 @@ function MappingReviewPanel() {
         if (m.mapping_status === "proposed")
           return (
             <span className="flex gap-1">
-              <button type="button" className="btn-secondary" onClick={() => window.confirm(`Approve ${m.external_org_id} → ${m.customer.code}? Verify the organisation ID in the vendor console first.`) && act.mutate({ id: m.id, action: "approve" })}>
+              <button type="button" className="btn-secondary" onClick={async () => { if (await confirm({ title: `Approve ${m.external_org_id} → ${m.customer.code}?`, message: "Verify the organisation ID in the vendor console first: once approved, this organisation's devices are synced into the customer.", confirmLabel: "Approve mapping" })) act.mutate({ id: m.id, action: "approve" }); }}>
                 Approve
               </button>
               <button type="button" className="btn-danger" onClick={() => act.mutate({ id: m.id, action: "reject" })}>
@@ -318,7 +321,7 @@ function MappingReviewPanel() {
           );
         if (m.mapping_status === "approved")
           return (
-            <button type="button" className="btn-danger" onClick={() => window.confirm("Revoke this mapping? Collected data will stop routing to the customer.") && act.mutate({ id: m.id, action: "revoke" })}>
+            <button type="button" className="btn-danger" onClick={async () => { if (await confirm({ title: `Revoke ${m.external_org_id} → ${m.customer.code}?`, message: "Collected data stops routing to the customer.", confirmLabel: "Revoke mapping", danger: true, typeToConfirm: m.customer.code })) act.mutate({ id: m.id, action: "revoke" }); }}>
               Revoke
             </button>
           );

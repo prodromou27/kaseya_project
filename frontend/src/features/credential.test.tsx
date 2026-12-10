@@ -83,10 +83,13 @@ describe("credentials entered in the portal", () => {
     expect(await screen.findByText("Set in portal (encrypted)")).toBeInTheDocument();
     expect(screen.getByText(/super@example\.test/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Replace credentials" })).toBeEnabled();
-    const confirm = window.confirm;
-    window.confirm = () => true;
     await userEvent.click(screen.getByRole("button", { name: "Remove credentials" }));
-    window.confirm = confirm;
+    // Removing credentials stops syncs: the name must be typed (CONFIRM-01).
+    const ask = screen.getByRole("alertdialog", { name: "Remove the credentials for VSA live?" });
+    const go = within(ask).getByRole("button", { name: "Remove credentials" });
+    expect(go).toBeDisabled();
+    await userEvent.type(within(ask).getByLabelText("Type VSA live to confirm"), "VSA live");
+    await userEvent.click(go);
     expect(calls.some((c) => c.method === "DELETE" && c.url.endsWith("/credential/"))).toBe(true);
   });
 

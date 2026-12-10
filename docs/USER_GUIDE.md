@@ -191,7 +191,7 @@ Open **Patch Management → Missing Updates** (or Windows Updates). Filter by KB
 - **Compliance by** site, group, ring or policy, lowest compliance first. Site and group rows open their pending devices. *Ring* needs a ring custom field, chosen by a super administrator under Settings → Portal → *Dashboard & alerts*.
 - **Compliance trend** over 30 days, with *Show trend as table*. It is shown without device filters only.
 
-**Errors** groups patch failures (VSA X notifications) by cause: by the Windows error code in the message (such as 0x80070643), otherwise by the message with device names, dates and numbers removed. Each group shows the code and its documented meaning, the likely cause and a fix from the portal's cause library, how many devices and failures, which sites and groups, the KBs named, first and last seen and a small per-day chart. Filter by type, period, KB, error code or message text. **Show failures** lists the failures behind a group; click a device to see only its errors. **All failures** shows the previous list with charts, saved views and export. Only devices whose notifications were read are counted (shown above the groups).
+**Errors** groups patch failures (VSA X notifications) by cause: by the Windows error code in the message (such as 0x80070643), otherwise by the message with device names, dates and numbers removed. Each group shows the code and its documented meaning, the likely cause and a fix from the portal's cause library, how many devices and failures, which sites and groups, the KBs named, first and last seen and a small per-day chart. Filter by type, period, KB, error code or message text. **Show failures** lists the failures behind a group; click a device to see only its errors. **All failures** shows the previous list with charts, saved views and export. Only devices whose notifications were read are counted (shown above the groups). When nothing is found, the page says why: notifications are not read for this customer (an administrator switches them on), none have been read yet, or VSA X sent notifications but none about a failed patch (with how many it sent). In the last case, if VSA X shows failed patches, check the notification settings of the patch policies: patch failures reach the portal only as VSA X notifications.
 
 Super administrators maintain the cause library under **Settings → Catalogs → Patch error causes**: a group whose code has no cause offers **Add a cause**.
 
@@ -294,6 +294,12 @@ The verdict and its reasons (worst first):
 | Attention | any patch failure in 7 days, missing Important updates, no update installed in 30 days, offline over 7 days, configuration changed since the previous sync, or devices off the baseline |
 | Not enough data | none of the above, but update data was collected for fewer than half its devices |
 | Healthy | none of the above |
+
+Under each policy name, *Policies read today* or *Policies read N days ago* shows how old the oldest policy read of its
+devices is (a device's policy is read again about once a day while it is online). When a row's reads are over a day old,
+or were never made, users with the sync permission see **Re-read now**: it reads the policy of every device in that row
+again on a sync started straight away (audited). Use it after changing policy assignments in VSA X, for example on a
+scope.
 
 Click a policy name, or any number, to list the devices behind it. The same view is a report: **Reports -> Patch policy
 status** (CSV, Excel, PDF; can be scheduled). VSA X does not report a policy's deployment runs, so the status is worked

@@ -17,7 +17,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -78,6 +78,52 @@ class CustomerPatchPolicyViewSet(CustomerScopedMixin, viewsets.GenericViewSet):
         rows = policy_status.devices(self.get_customer().id, key, issue)
         page = self.paginate_queryset(rows)  # type: ignore[arg-type]
         return self.get_paginated_response(page)
+
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={202: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=["post"], url_path="re-read")
+    def re_read(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """NOT-EMPTY: read the patch policy of every device of one Policy status row again on a sync started now
+        (e.g. devices still showing "No Patch Management entry" after a policy was applied to their scope).
+        Needs the customer's sync permission; audited."""
+        from apps.accounts import scope
+        from apps.audit.services import record_event
+        from apps.customers.models import CustomerSourceMapping
+        from apps.integrations.sync import SyncRefused, request_sync
+        from apps.inventory.models import Asset
+
+        customer = self.get_customer()
+        if not scope.has_customer_capability(request.user, customer.id, Cap.CUSTOMER_SYNC):
+            raise PermissionDenied()
+        key = str(request.data.get("policy", ""))[:40]
+        if not policy_status.valid_key(key):
+            raise ValidationError({"policy": "Unknown policy key."})
+        asset_ids = [row["asset_id"] for row in policy_status.devices(customer.id, key)]
+        assets = Asset.objects.filter(customer=customer, pk__in=asset_ids)
+        assets.update(details_refresh_requested_at=timezone.now())
+        instances = set(assets.values_list("integration_instance_id", flat=True))
+        runs = []
+        for mapping in CustomerSourceMapping.objects.filter(
+            customer=customer, mapping_status="approved", integration_instance_id__in=instances
+        ).select_related("integration_instance", "customer"):
+            try:
+                run, _ = request_sync(mapping, requested_by=request.user)
+            except SyncRefused as exc:
+                raise ValidationError({"detail": str(exc), "code": exc.code}) from exc
+            runs.append(str(run.id))
+        record_event(
+            action="patch_policy.re_read_requested",
+            outcome="success",
+            actor=request.user,
+            customer=customer,
+            target_type="customer",
+            target_id=str(customer.id),
+            request=request,
+            metadata={"policy": key, "devices": len(asset_ids), "sync_runs": runs},
+        )
+        return Response(
+            {"devices": len(asset_ids), "sync_run_ids": runs, "detail": "Their policies are read on this sync."},
+            status=202,
+        )
 
 
 class ExpectedPatchPolicySerializer(serializers.ModelSerializer):

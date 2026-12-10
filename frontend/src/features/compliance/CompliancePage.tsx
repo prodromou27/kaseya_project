@@ -3,6 +3,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
+import { useConfirm } from "../../components/ConfirmDialog";
 import { DataTable } from "../../components/DataTable";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { EmptyState, QueryBoundary } from "../../components/States";
@@ -194,6 +195,7 @@ function OverviewView({ customer }: { customer: Customer }) {
 // ------------------------------------------------------------------------------------------------ detail
 
 function DetailView({ customer, id }: { customer: Customer; id: string }) {
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const canManage = customer.my_capabilities.includes(CAP.patchingManage);
@@ -243,7 +245,7 @@ function DetailView({ customer, id }: { customer: Customer; id: string }) {
             {canManage ? (
               <div className="flex gap-2">
                 <button type="button" className="btn-secondary" onClick={() => setEditing(true)}>Edit</button>
-                <button type="button" className="btn-danger" disabled={remove.isPending} onClick={() => { if (window.confirm(`Delete baseline “${b.name}”?`)) remove.mutate(); }}>Delete</button>
+                <button type="button" className="btn-danger" disabled={remove.isPending} onClick={async () => { if (await confirm({ title: `Delete baseline “${b.name}”?`, message: "Its compliance results and trend are removed.", confirmLabel: "Delete baseline", danger: true })) remove.mutate(); }}>Delete</button>
               </div>
             ) : null}
           </div>

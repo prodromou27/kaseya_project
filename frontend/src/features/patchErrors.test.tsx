@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { PatchErrorCause, PatchErrorGroup, PatchErrorGroups } from "../lib/types";
 import { customerA, makeMe, mockFetch, page, renderApp } from "../test/utils";
@@ -26,19 +26,19 @@ const GROUPS: PatchErrorGroups = {
     group({ fingerprint: "code:0x8024ffff", code: "0x8024ffff", cause: null, failures: 1, devices: 1, kbs: [] }),
     group({ fingerprint: "msg:abcdef0123456789", code: "", kind: "third_party", cause: null, sample_message: "Third-party patch for Chrome could not be installed", pattern: "third-party patch for '…' could not be installed", failures: 2, devices: 2, kbs: [] }),
   ],
-  coverage: { devices: 40, notifications_collected: 38 },
+  coverage: { devices: 40, notifications_collected: 38, notifications: 120, notifications_enabled: true },
 };
 
 const CAUSES: PatchErrorCause[] = [
   { code: "0x80070643", meaning: "ERROR_INSTALL_FAILURE: fatal error during installation.", likely_cause: "The installer failed.", fix: "Repair .NET Framework.", reference_url: "https://learn.microsoft.com/x", seeded: true, updated_by: "", updated_at: "2026-12-04T00:00:00Z" },
 ];
 
-function routes(opts: { superAdmin?: boolean; windowDays?: number } = {}) {
+function routes(opts: { superAdmin?: boolean; windowDays?: number; groups?: Partial<PatchErrorGroups> } = {}) {
   window.sessionStorage.setItem("okp.selectedCustomer", customerA.id);
   return mockFetch({
     "GET /api/v1/auth/me/": { body: makeMe(opts.superAdmin ? { is_super_admin: true } : {}) },
     "GET /api/v1/customers/": { body: page([customerA]) },
-    [`GET ${base}/patch-failures/groups/`]: (_init?: RequestInit, url?: URL) => ({ body: { ...GROUPS, window_days: opts.windowDays ?? GROUPS.window_days, days: Number(url?.searchParams.get("days") ?? 14) } }),
+    [`GET ${base}/patch-failures/groups/`]: (_init?: RequestInit, url?: URL) => ({ body: { ...GROUPS, ...opts.groups, window_days: opts.windowDays ?? GROUPS.window_days, days: Number(url?.searchParams.get("days") ?? 14) } }),
     [`GET ${base}/patch-failures/`]: { body: page([{ id: "n1", asset: "a1", hostname: "PC1", kind: "os", priority: "elevated", occurred_at: "2026-12-03T09:00:00Z", occurred_raw: "", message: "failed with error 0x80070643", patch_policy: "" }]) },
     [`GET ${base}/assets/facets/`]: { body: { os: [] } },
     [`GET ${base}/datasets/`]: { body: [] },
@@ -52,6 +52,36 @@ function routes(opts: { superAdmin?: boolean; windowDays?: number } = {}) {
     "POST /api/v1/patch-error-causes/restore-built-in/": { body: { restored: 2 } },
   } as never);
 }
+
+describe("an empty patch errors page says why (NOT-EMPTY)", () => {
+  const empty = (coverage: Partial<PatchErrorGroups["coverage"]>) => ({ groups: [], coverage: { ...GROUPS.coverage, ...coverage } });
+
+  it("says VSA X sent notifications but none about a failed patch", async () => {
+    routes({ groups: empty({ notifications: 33, notifications_collected: 997, devices: 997 }) });
+    renderApp("/patching/errors");
+    const note = await screen.findByRole("status", { name: "No patch failures reported" });
+    expect(note).toHaveTextContent(/VSA X sent 33 notifications for 997 devices in the last 14 days, none about a failed patch/);
+    expect(note).toHaveTextContent(/notification settings/);
+  });
+
+  it("says when notifications are not read at all", async () => {
+    routes({ groups: empty({ notifications_enabled: false, notifications_collected: 0, notifications: 0 }) });
+    renderApp("/patching/errors");
+    expect(await screen.findByRole("status", { name: "Patch errors cannot be shown" })).toHaveTextContent(/Notifications per hour/);
+  });
+
+  it("says when no notifications were read yet", async () => {
+    routes({ groups: empty({ notifications_collected: 0, notifications: 0 }) });
+    renderApp("/patching/errors");
+    expect(await screen.findByRole("status", { name: "No notifications read yet" })).toHaveTextContent(/next sync/);
+  });
+
+  it("keeps the short message when filters hide every error", async () => {
+    routes({ groups: empty({}) });
+    renderApp("/patching/errors?kind=os");
+    expect(await screen.findByText("No patch errors match.")).toBeInTheDocument();
+  });
+});
 
 describe("patch errors by cause (PAT-06)", () => {
   it("a group shows the code, meaning, cause and fix, devices, sites, KBs and dates", async () => {
@@ -169,10 +199,10 @@ describe("patch errors by cause (PAT-06)", () => {
 
   it("the cause library says when a delete failed, moves focus with editing and restores built-in causes", async () => {
     const { calls } = routes({ superAdmin: true });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderApp("/admin?tab=patch-causes");
     const table = await screen.findByRole("table", { name: "Patch error causes" });
     await userEvent.click(within(table).getByRole("button", { name: "Delete 0x80070643" }));
+    await userEvent.click(within(screen.getByRole("alertdialog", { name: "Delete the cause for 0x80070643?" })).getByRole("button", { name: "Delete cause" }));
     expect(await within(table).findByRole("alert")).toHaveTextContent("Could not delete");
 
     const editButton = within(table).getByRole("button", { name: "Edit 0x80070643" });

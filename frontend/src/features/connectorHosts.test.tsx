@@ -65,12 +65,10 @@ describe("API settings managed in the portal", () => {
     const budget = within(form).getByLabelText("Notifications per hour");
     await userEvent.clear(budget);
     await userEvent.type(budget, "25");
-    let asked = "";
-    const confirm = window.confirm;
-    window.confirm = (msg?: string) => { asked = String(msg); return true; };
     await userEvent.click(within(form).getByRole("button", { name: "Save" }));
-    window.confirm = confirm;
-    expect(asked).toMatch(/removes the stored API token/);
+    const ask = screen.getByRole("alertdialog", { name: "Change the base URL?" });
+    expect(ask).toHaveTextContent(/removes the stored API token/);
+    await userEvent.click(within(ask).getByRole("button", { name: "Change URL and remove token" }));
     const patch = calls.find((c) => c.method === "PATCH");
     expect(JSON.parse(String(patch?.init?.body))).toMatchObject({ base_url: "https://vsa2.example.com", notifications_budget: 25, applied_policies_budget: 5 });
   });

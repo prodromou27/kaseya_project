@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
+import { useConfirm } from "../../components/ConfirmDialog";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { EmptyState, QueryBoundary } from "../../components/States";
 import { Badge, Field, Notice, PageHeader, type Tone } from "../../components/ui";
@@ -269,6 +270,7 @@ function Editor({ customer, scope, onDone }: { customer: Customer; scope: Device
 }
 
 function Workspace({ customer }: { customer: Customer }) {
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const scopes = useDeviceScopes(customer);
   const facets = useFacets(customer);
@@ -335,7 +337,7 @@ function Workspace({ customer }: { customer: Customer }) {
                       <div className="flex gap-2">
                         <button type="button" className="btn-secondary" onClick={() => update({ edit: selected.id })}>Edit</button>
                         <button type="button" className="btn-danger" disabled={remove.isPending}
-                          onClick={() => { if (window.confirm(`Delete the device scope ${selected.name}? Saved views and scheduled reports that use it will select no devices.`)) remove.mutate(selected); }}>Delete</button>
+                          onClick={async () => { if (await confirm({ title: `Delete the device scope ${selected.name}?`, message: "Saved views and scheduled reports that use it will select no devices.", confirmLabel: "Delete scope", danger: true })) remove.mutate(selected); }}>Delete</button>
                       </div>
                     ) : null}
                   </div>
