@@ -1198,19 +1198,34 @@ export type CustomDashboard = {
 };
 
 /** PST-01: one device on Patching → Status (pending from VSA X; reboot and failures from the Patch state script). */
-export type PatchFailure = { at: string; kb: string; code: string };
+export type PatchFailure = { at: string; kb: string; code: string; attempts: number | null };
 export type PatchStatusRow = {
   asset_id: string; hostname: string; site_name: string; group_external_id: string; group_name: string;
   policy: string; ring: string; pending: number | null; critical: number; oldest_days: number | null;
   last_install_at: string | null; last_install_source: "" | "script" | "vsax";
   script: "collected" | "never_run" | "failed" | "not_read"; script_ran_at: string | null; script_stale: boolean;
   reboot_pending: boolean | null; reboot_reasons: string[]; reboot_since: string | null; reboot_days: number | null;
-  failed_attempts_30d: number | null; failing_updates: PatchFailure[];
+  failed_attempts_30d: number | null; failing_updates: PatchFailure[]; repeat_failing: boolean;
   last_failure: (PatchFailure & { meaning: string; likely_cause: string; fix: string }) | null;
 };
 export type PatchStatusSummary = {
   devices: number; configured: boolean; script_collected: number; script_never_run: number; script_stale: number;
   oldest_script_run: string | null; reboot_pending: number; reboot_over_7d: number; failing: number;
-  failed_attempts_30d: number; pending: number; overdue_30d: number; pending_reporting: number;
+  repeat_failing: number; failed_attempts_30d: number; pending: number; overdue_30d: number; pending_reporting: number;
 };
 export type PatchStatus = { summary: PatchStatusSummary; count: number; results: PatchStatusRow[] };
+
+/** PST-02: OS updates VSA X lists as installed, with InstalledAt in the period (dates as reported, no timezone). */
+export type PatchInstallRow = {
+  asset_id: string; hostname: string; installed_at: string; kb_article: string; title: string; severity: string;
+  category: string; installed_by_agent: boolean | null;
+};
+export type PatchInstalls = {
+  days: number; first_day: string; per_day: { day: string; installs: number; devices: number }[]; devices: number;
+  count: number; results: PatchInstallRow[];
+};
+/** PST-02: devices with pending OS updates per day, grouped by current patch policy or ring. */
+export type PendingTrend = {
+  days: number; by: "policy" | "ring"; groups: { group: string; devices: number }[];
+  points: { day: string; groups: { group: string; reporting: number; pending: number }[] }[];
+};

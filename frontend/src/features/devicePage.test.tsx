@@ -125,3 +125,49 @@ describe("device page (DEV-03)", () => {
     expect(await screen.findByText(/No patch errors reported/)).toBeInTheDocument();
   });
 });
+
+describe("device Patching tab (PST-02)", () => {
+  const status = (configured: boolean, results: object[]) => ({
+    summary: { devices: 1, configured, script_collected: results.length, script_never_run: 0, script_stale: 0, oldest_script_run: null,
+      reboot_pending: 1, reboot_over_7d: 1, failing: 1, repeat_failing: 1, failed_attempts_30d: 4, pending: 0, overdue_30d: 0, pending_reporting: 1 },
+    count: results.length, results,
+  });
+  const row = {
+    asset_id: "a1", hostname: "DEMOA-WS001", site_name: "HQ", group_external_id: "20011", group_name: "Workstations", policy: "", ring: "",
+    pending: 0, critical: 0, oldest_days: null, last_install_at: "2026-12-01T03:00:00+00:00", last_install_source: "script",
+    script: "collected", script_ran_at: new Date().toISOString(), script_stale: false, reboot_pending: true, reboot_reasons: ["WindowsUpdate"],
+    reboot_since: "2026-12-05T03:00:00+00:00", reboot_days: 9, failed_attempts_30d: 4, repeat_failing: true,
+    failing_updates: [{ at: "2026-12-10T03:00:00+00:00", kb: "KB5099001", code: "0x80070643", attempts: 2 }],
+    last_failure: { at: "2026-12-10T03:00:00+00:00", kb: "KB5099001", code: "0x80070643", attempts: 2, meaning: "", likely_cause: "", fix: "" },
+  };
+
+  function routes(body: object) {
+    window.sessionStorage.setItem("okp.selectedCustomer", customerA.id);
+    return mockFetch({
+      "GET /api/v1/auth/me/": { body: makeMe() },
+      "GET /api/v1/customers/": { body: page([customerA]) },
+      "GET /api/v1/assets/a1/": { body: full },
+      [`GET /api/v1/customers/${customerA.id}/patch-failures/`]: { body: page([]) },
+      [`GET /api/v1/customers/${customerA.id}/patch-status/`]: { body },
+    } as never);
+  }
+
+  it("shows the restart and failing updates from the Patch state script for this device only", async () => {
+    const { calls } = routes(status(true, [row]));
+    renderApp("/assets/a1?tab=patching");
+    const block = await screen.findByRole("region", { name: "Restart and failed installs" });
+    await waitFor(() => expect(block).toHaveTextContent("Yes, 9 d"));
+    expect(block).toHaveTextContent("KB5099001");
+    expect(block).toHaveTextContent("failed 2 times");
+    expect(block).toHaveTextContent("2026-12-01 (Windows Update history)");
+    expect(calls.some((c) => c.url.includes("/patch-status/") && c.url.includes("asset=a1"))).toBe(true);
+  });
+
+  it("says the script is needed instead of showing 'no restart'", async () => {
+    routes(status(false, []));
+    renderApp("/assets/a1?tab=patching");
+    const block = await screen.findByRole("region", { name: "Restart and failed installs" });
+    await waitFor(() => expect(block).toHaveTextContent("Not collected: needs the Patch state script."));
+    expect(within(block).getByRole("link", { name: "How to set it up" })).toHaveAttribute("href", "/patching/status");
+  });
+});

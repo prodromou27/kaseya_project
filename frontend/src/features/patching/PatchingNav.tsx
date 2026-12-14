@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router";
 export const PATCHING_PAGES = [
   { to: "/patching", label: "Overview" },
   { to: "/patching/status", label: "Status" },
+  { to: "/patching/history", label: "History" },
   { to: "/patching/errors", label: "Errors" },
   { to: "/patching/pending", label: "Pending" },
   { to: "/patch-policies", label: "Policies" },

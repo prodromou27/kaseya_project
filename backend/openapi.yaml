@@ -5550,6 +5550,103 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/{customer_pk}/patch-installs/:
+    get:
+      operationId: customers_patch_installs_retrieve
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      summary: OS updates installed in the period (VSA X InstalledAt)
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: days
+        schema:
+          type: integer
+          enum:
+          - 30
+          - 7
+          - 90
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Device name, KB or title.
+      - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+          - csv
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PatchInstalls'
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/customers/{customer_pk}/patch-pending-trend/:
+    get:
+      operationId: customers_patch_pending_trend_list
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      summary: Devices with pending OS updates per day, by current patch policy or
+        ring
+      parameters:
+      - in: query
+        name: by
+        schema:
+          type: string
+          enum:
+          - policy
+          - ring
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: days
+        schema:
+          type: integer
+          enum:
+          - 30
+          - 7
+          - 90
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PendingTrend'
+          description: ''
   /api/v1/customers/{customer_pk}/patch-policies/devices/:
     get:
       operationId: customers_patch_policies_devices_retrieve
@@ -5863,6 +5960,11 @@ paths:
         The customer always comes from the URL + database + policy, never from request bodies.
       summary: Patch status per device (pending updates, reboot pending, failing updates)
       parameters:
+      - in: query
+        name: asset
+        schema:
+          type: string
+        description: One device (asset ID).
       - in: path
         name: customer_pk
         schema:
@@ -5894,6 +5996,7 @@ paths:
           - not_collected
           - overdue
           - reboot
+          - repeat
       - in: query
         name: type
         schema:
@@ -12702,6 +12805,32 @@ components:
       - occurred_raw
       - patch_policy
       - priority
+    PatchInstalls:
+      type: object
+      properties:
+        days:
+          type: integer
+        first_day:
+          type: string
+        per_day:
+          type: array
+          items:
+            $ref: '#/components/schemas/_PatchInstallDay'
+        devices:
+          type: integer
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/_PatchInstallRow'
+      required:
+      - count
+      - days
+      - devices
+      - first_day
+      - per_day
+      - results
     PatchStatus:
       type: object
       properties:
@@ -12774,6 +12903,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/_Failure'
+        repeat_failing:
+          type: boolean
         last_failure:
           allOf:
           - $ref: '#/components/schemas/_LastFailure'
@@ -12796,6 +12927,7 @@ components:
       - reboot_pending
       - reboot_reasons
       - reboot_since
+      - repeat_failing
       - ring
       - script
       - script_ran_at
@@ -12823,6 +12955,8 @@ components:
           type: integer
         failing:
           type: integer
+        repeat_failing:
+          type: integer
         failed_attempts_30d:
           type: integer
         pending:
@@ -12842,6 +12976,7 @@ components:
       - pending_reporting
       - reboot_over_7d
       - reboot_pending
+      - repeat_failing
       - script_collected
       - script_never_run
       - script_stale
@@ -13888,6 +14023,26 @@ components:
       - kbs
       - oldest_release
       - site_name
+    PendingTrend:
+      type: object
+      properties:
+        days:
+          type: integer
+        by:
+          type: string
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/_PendingTrendGroup'
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/_PendingTrendPoint'
+      required:
+      - by
+      - days
+      - groups
+      - points
     PermissionSet:
       type: object
       description: 'USR-03: a saved set of feature levels ({feature: view|act|approve};
@@ -15144,6 +15299,8 @@ components:
       - forbidden_software
       - compliance_below
       - workflow_failed
+      - reboot_pending
+      - update_failing_repeatedly
       type: string
       description: |-
         * `new_device` - New device appears
@@ -15152,6 +15309,8 @@ components:
         * `forbidden_software` - Program appears on a device
         * `compliance_below` - Compliance score falls below a threshold
         * `workflow_failed` - An automation workflow fails on a device
+        * `reboot_pending` - Restart pending for more than N days
+        * `update_failing_repeatedly` - The same update fails twice on a device
     SyncQuarantine:
       type: object
       properties:
@@ -15518,8 +15677,12 @@ components:
           type: string
         code:
           type: string
+        attempts:
+          type: integer
+          nullable: true
       required:
       - at
+      - attempts
       - code
       - kb
     _Kind:
@@ -15571,6 +15734,9 @@ components:
           type: string
         code:
           type: string
+        attempts:
+          type: integer
+          nullable: true
         meaning:
           type: string
         likely_cause:
@@ -15579,6 +15745,7 @@ components:
           type: string
       required:
       - at
+      - attempts
       - code
       - fix
       - kb
@@ -15600,6 +15767,49 @@ components:
       - missing_critical
       - missing_other
       - not_reporting
+    _PatchInstallDay:
+      type: object
+      properties:
+        day:
+          type: string
+        installs:
+          type: integer
+        devices:
+          type: integer
+      required:
+      - day
+      - devices
+      - installs
+    _PatchInstallRow:
+      type: object
+      properties:
+        asset_id:
+          type: string
+        hostname:
+          type: string
+        installed_at:
+          type: string
+          description: VSA X InstalledAt as reported (documented without timezone).
+        kb_article:
+          type: string
+        title:
+          type: string
+        severity:
+          type: string
+        category:
+          type: string
+        installed_by_agent:
+          type: boolean
+          nullable: true
+      required:
+      - asset_id
+      - category
+      - hostname
+      - installed_at
+      - installed_by_agent
+      - kb_article
+      - severity
+      - title
     _PatchingBreakdown:
       type: object
       properties:
@@ -15688,6 +15898,41 @@ components:
       - not_reporting
       - pending
       - up_to_date
+    _PendingTrendGroup:
+      type: object
+      properties:
+        group:
+          type: string
+        devices:
+          type: integer
+      required:
+      - devices
+      - group
+    _PendingTrendPoint:
+      type: object
+      properties:
+        day:
+          type: string
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/_PendingTrendValue'
+      required:
+      - day
+      - groups
+    _PendingTrendValue:
+      type: object
+      properties:
+        group:
+          type: string
+        reporting:
+          type: integer
+        pending:
+          type: integer
+      required:
+      - group
+      - pending
+      - reporting
     _Site:
       type: object
       properties:

@@ -1,4 +1,4 @@
-"""PST-01: pending reboots and failing updates from the optional VSA X "Patch state" script (fixture data only)."""
+"""PST-01/PST-02: pending reboots and failing updates from the VSA X "Patch state" script (fixture data only)."""
 
 from __future__ import annotations
 
@@ -49,6 +49,20 @@ def test_parse_reads_the_documented_format_and_skips_malformed_entries():
     empty = patch_state.parse(v(RebootPending="maybe", FailedAttempts30d="-1"))
     assert empty["reboot_pending"] is None and empty["failed_attempts_30d"] is None and empty["last_install_at"] is None
     assert patch_state.parse(v(RebootPending="No", RebootReasons="FileRename"))["reboot_pending"] is False
+    assert all(f["attempts"] is None for f in parsed["failing_updates"])  # format 1: count unknown
+
+
+def test_parse_format_2_reads_attempts_per_update():
+    failing = patch_state.parse(
+        v(
+            PatchStateVersion="2",
+            FailingUpdates="2026-12-05T03:00:00Z|KB5099001|0x80070643|3;2026-12-04T03:00:00Z|KB5099002|0x800f0922|1;"
+            "2026-12-03T03:00:00Z|KB5099003|0x800f0922|x;2026-12-02T03:00:00Z|KB5099004|0x800f0922|1|9",
+        )
+    )["failing_updates"]
+    assert [(f["kb"], f["attempts"]) for f in failing] == [("KB5099001", 3), ("KB5099002", 1)]  # bad counts skipped
+    assert [f["kb"] for f in patch_state.repeated(failing)] == ["KB5099001"]
+    assert patch_state.repeated([{"kb": "KB1", "code": "0x80070643", "at": "", "attempts": None}]) == []
 
 
 def make_patch_collector(world, demo, **extra):  # noqa: F811
@@ -85,8 +99,11 @@ def test_patch_status_page_counts_reboots_and_failures(world, demo):  # noqa: F8
     assert s["configured"] is True and s["devices"] == 130
     assert (s["script_collected"], s["script_never_run"]) == (32, 98)
     assert (s["reboot_pending"], s["failing"], s["failed_attempts_30d"]) == (8, 5, 15)
+    assert s["repeat_failing"] == 5
     first = body["results"][0]
     assert first["failing_updates"] and first["last_failure"]["kb"] == "KB5099001"
+    assert [(f["kb"], f["attempts"]) for f in first["failing_updates"]] == [("KB5099001", 3), ("KB5099002", 1)]
+    assert first["repeat_failing"] is True
     assert first["last_failure"]["code"] == "0x80070643" and first["last_failure"]["fix"]  # cause library
     rebooting = [r for r in body["results"] if r["reboot_pending"]]
     assert all(r["reboot_reasons"] == ["ComponentServicing", "WindowsUpdate"] and r["reboot_since"] for r in rebooting)
@@ -95,7 +112,16 @@ def test_patch_status_page_counts_reboots_and_failures(world, demo):  # noqa: F8
     assert world.client(world.viewer_a).get(url, {"show": "reboot"}).json()["count"] == 8
     assert world.client(world.viewer_a).get(url, {"show": "failing"}).json()["count"] == 5
     assert world.client(world.viewer_a).get(url, {"show": "not_collected"}).json()["count"] == 98
+    assert world.client(world.viewer_a).get(url, {"show": "repeat"}).json()["count"] == 5
     assert world.client(world.viewer_a).get(url, {"show": "nope"}).status_code == 400
+    one = world.client(world.viewer_a).get(url, {"asset": first["asset_id"]}).json()
+    assert one["count"] == 1 and one["results"][0]["hostname"] == first["hostname"]
+    assert world.client(world.viewer_a).get(url, {"asset": "nope"}).status_code == 400
+    from apps.inventory.models import Asset
+
+    other = Asset.objects.filter(customer=world.customer_b).first()
+    if other is not None:  # another customer's device is never shown through customer A
+        assert world.client(world.viewer_a).get(url, {"asset": str(other.id)}).json()["count"] == 0
     assert world.client(world.engineer_b).get(url).status_code == 404
 
     csv = world.client(world.viewer_a).get(url, {"show": "failing", "type": "csv"})
@@ -142,3 +168,35 @@ def test_script_download_lists_the_variables_the_parser_reads(world, client):
     assert r.status_code == 200 and r["Content-Disposition"].endswith('PatchState.ps1"')
     text = r.content.decode()
     assert all(f"Set-PortalOutput '{name}'" in text for name in patch_state.VARIABLES)
+
+
+def test_patch_state_alerts_reboot_over_n_days_and_repeated_failures(world, demo):  # noqa: F811
+    from rest_framework.exceptions import ValidationError
+
+    from apps.alerts import engine
+    from apps.alerts.models import Alert, AlertSubscription
+
+    with pytest.raises(ValidationError):
+        engine.clean_params("reboot_pending", {"days": 91})
+    assert engine.clean_params("reboot_pending", {"days": 7}) == {"days": 7}
+    make_patch_collector(world, demo)
+    resync(world, demo)
+    reboot = AlertSubscription.objects.create(
+        user=world.viewer_a, customer=world.customer_a, kind="reboot_pending", params={"days": 7}, state=[]
+    )
+    repeat = AlertSubscription.objects.create(
+        user=world.viewer_a, customer=world.customer_a, kind="update_failing_repeatedly", params={}, state=[]
+    )
+    assert engine.evaluate_customer(world.customer_a.id) == 1  # repeated failures only: no reboot is 7 days old
+    alert = Alert.objects.get(subscription=repeat)
+    assert alert.title.endswith("The same update fails twice on a device (5)") and "(KB5099001)" in alert.body
+    assert alert.link == "/patching/status?show=repeat" and "KB5099002" not in alert.body  # failed once only
+
+    old = DevicePatchState.objects.filter(customer=world.customer_a, reboot_pending=True)[:2]
+    DevicePatchState.objects.filter(pk__in=[o.pk for o in old]).update(
+        reboot_first_seen_at=timezone.now() - timedelta(days=8)
+    )
+    assert engine.evaluate_customer(world.customer_a.id) == 1  # nothing new for the repeat watch
+    alert = Alert.objects.get(subscription=reboot)
+    assert "Restart pending for more than 7 days (2)" in alert.title and alert.link == "/patching/status?show=reboot"
+    assert engine.evaluate_customer(world.customer_a.id) == 0  # already alerted

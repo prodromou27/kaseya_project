@@ -29,6 +29,8 @@ def clean_params(kind: str, params: Any) -> dict[str, Any]:
 
     if kind == Kind.OFFLINE:
         return {"days": number("days", 1, 365)}
+    if kind == Kind.REBOOT_PENDING:
+        return {"days": number("days", 1, 90)}
     if kind == Kind.FORBIDDEN_SOFTWARE:
         name = params.get("name")
         if not isinstance(name, str) or not name.strip() or len(name) > 120:
@@ -44,6 +46,8 @@ def clean_params(kind: str, params: Any) -> dict[str, Any]:
 def describe(kind: str, params: dict[str, Any]) -> str:
     if kind == Kind.OFFLINE:
         return f"Device not seen for more than {params['days']} days"
+    if kind == Kind.REBOOT_PENDING:
+        return f"Restart pending for more than {params['days']} days"
     if kind == Kind.FORBIDDEN_SOFTWARE:
         return f"“{params['name']}” appears on a device"
     if kind == Kind.COMPLIANCE_BELOW:
@@ -91,6 +95,8 @@ def _matches(sub: AlertSubscription, cache: dict[str, Any]) -> tuple[dict[str, s
             customer_id=customer_id, status="Failed", created_at__gte=timezone.now() - timedelta(days=7)
         ).values_list("external_id", "asset_id", "integration_instance_id")
         return {f"{i}:{x}": hosts.get(str(a), "device") for x, a, i in failed}, "/automation"
+    if sub.kind in (Kind.REBOOT_PENDING, Kind.UPDATE_FAILING_REPEATEDLY):
+        return _patch_state_matches(sub, {r["asset_id"]: r["hostname"] for r in rows})
     if sub.kind == Kind.COMPLIANCE_BELOW:
         from apps.compliance import engine
         from apps.compliance.models import ComplianceBaseline
@@ -107,6 +113,35 @@ def _matches(sub: AlertSubscription, cache: dict[str, Any]) -> tuple[dict[str, s
                 out[f"baseline:{b.id}"] = f"{b.name} at {score}%"
         return out, "/compliance"
     return {}, "/"
+
+
+def _patch_state_matches(sub: AlertSubscription, hosts: dict[str, str]) -> tuple[dict[str, str], str]:
+    """PST-02: current devices whose latest Patch state script run reports a restart pending for more than N days
+    (counted from the first run that reported it), or an update that failed at least twice in 30 days. Keyed per
+    device and update, so a second update failing on the same device raises a new alert."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.patching import patch_state
+    from apps.patching.models import DevicePatchState
+
+    states = DevicePatchState.objects.filter(
+        customer_id=sub.customer_id,
+        asset_id__in=list(hosts),
+        collector__purpose=patch_state.PURPOSE,
+        collector__enabled=True,
+    )
+    if sub.kind == Kind.REBOOT_PENDING:
+        before = timezone.now() - timedelta(days=sub.params["days"])
+        found = states.filter(reboot_pending=True, reboot_first_seen_at__lt=before).values_list("asset_id", flat=True)
+        return {str(a): hosts[str(a)] for a in found}, "/patching/status?show=reboot"
+    out = {}
+    for s in states.exclude(failing_updates=[]):
+        for f in patch_state.repeated(patch_state.failing(s)):
+            update = f["kb"] or f["code"]
+            out[f"{s.asset_id}:{update}"] = f"{hosts[str(s.asset_id)]} ({update})"
+    return out, "/patching/status?show=repeat"
 
 
 def evaluate_customer(customer_id: Any) -> int:

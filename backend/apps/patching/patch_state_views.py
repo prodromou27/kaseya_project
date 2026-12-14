@@ -1,10 +1,11 @@
 """PST-01: GET /customers/{id}/patch-status/ (customer read; Devices page filters, ``show``, ``policy``, ``ring``,
-``search``, ``page``; ``type=csv`` downloads every matching row)."""
+``search``, ``page``; ``asset`` for one device; ``type=csv`` downloads every matching row)."""
 
 from __future__ import annotations
 
 import csv
 import io
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -28,13 +29,14 @@ from . import patch_state
 
 SCRIPT_PATH = Path(__file__).resolve().parent / "scripts" / "PatchState.ps1"
 PAGE_SIZE = 50
-SHOW = ("", "reboot", "failing", "overdue", "not_collected")
+SHOW = ("", "reboot", "failing", "repeat", "overdue", "not_collected")
 
 
 class _Failure(serializers.Serializer):
     at = serializers.CharField()
     kb = serializers.CharField()
     code = serializers.CharField()
+    attempts = serializers.IntegerField(allow_null=True)
 
 
 class _LastFailure(_Failure):
@@ -65,6 +67,7 @@ class PatchStatusRowSerializer(serializers.Serializer):
     reboot_days = serializers.IntegerField(allow_null=True)
     failed_attempts_30d = serializers.IntegerField(allow_null=True)
     failing_updates = _Failure(many=True)
+    repeat_failing = serializers.BooleanField()
     last_failure = _LastFailure(allow_null=True)
 
 
@@ -78,6 +81,7 @@ class PatchStatusSummarySerializer(serializers.Serializer):
     reboot_pending = serializers.IntegerField()
     reboot_over_7d = serializers.IntegerField()
     failing = serializers.IntegerField()
+    repeat_failing = serializers.IntegerField()
     failed_attempts_30d = serializers.IntegerField()
     pending = serializers.IntegerField()
     overdue_30d = serializers.IntegerField()
@@ -105,7 +109,10 @@ CSV_COLUMNS = [
     ("Failed attempts (30 days)", lambda r: r["failed_attempts_30d"]),
     (
         "Failing updates",
-        lambda r: "; ".join(f"{f['kb'] or '?'} {f['code']} {f['at'][:10]}" for f in r["failing_updates"]),
+        lambda r: "; ".join(
+            f"{f['kb'] or '?'} {f['code']} {f['at'][:10]}" + (f" ({f['attempts']} attempts)" if f["attempts"] else "")
+            for f in r["failing_updates"]
+        ),
     ),
     ("Last install", lambda r: r["last_install_at"]),
     (
@@ -125,6 +132,7 @@ class CustomerPatchStatusViewSet(CustomerScopedMixin, viewsets.ViewSet):
             OpenApiParameter("policy", str),
             OpenApiParameter("ring", str),
             OpenApiParameter("search", str),
+            OpenApiParameter("asset", str, description="One device (asset ID)."),
             OpenApiParameter("page", int),
             OpenApiParameter("type", str, enum=["csv"]),
         ],
@@ -138,7 +146,13 @@ class CustomerPatchStatusViewSet(CustomerScopedMixin, viewsets.ViewSet):
         params = request.query_params
         if params.get("show", "") not in SHOW:
             raise ValidationError({"show": ", ".join(s for s in SHOW if s)})
-        everything = patch_state.rows(customer, asset_ids=asset_ids(customer, params))
+        ids = asset_ids(customer, params)
+        if asset := params.get("asset"):
+            try:
+                ids = [str(uuid.UUID(asset))]
+            except ValueError as exc:
+                raise ValidationError({"asset": "An asset ID."}) from exc
+        everything = patch_state.rows(customer, asset_ids=ids)
         items = patch_state.filter_rows(everything, params)
         if params.get("type") == "csv":
             return self._csv(request, customer, items)

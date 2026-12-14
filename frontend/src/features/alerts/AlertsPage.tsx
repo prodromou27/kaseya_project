@@ -21,6 +21,8 @@ const KINDS: { kind: string; label: string; param?: { key: string; label: string
   { kind: "forbidden_software", label: "Program appears on a device", param: { key: "name", label: "Program name contains", type: "text", placeholder: "e.g. TeamViewer" } },
   { kind: "compliance_below", label: "Compliance score falls below", param: { key: "percent", label: "Percent", type: "number", placeholder: "80" } },
   { kind: "workflow_failed", label: "An automation workflow fails on a device" },
+  { kind: "reboot_pending", label: "Restart pending for more than N days (Patch state script)", param: { key: "days", label: "Days", type: "number", placeholder: "7" } },
+  { kind: "update_failing_repeatedly", label: "The same update fails twice on a device (Patch state script)" },
 ];
 
 export function useUnreadAlerts() {

@@ -1,7 +1,15 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
-from . import cause_views, failure_views, overview_views, patch_state_views, policy_views, views
+from . import (
+    cause_views,
+    failure_views,
+    overview_views,
+    patch_history_views,
+    patch_state_views,
+    policy_views,
+    views,
+)
 
 nested = SimpleRouter()
 nested.register("os-updates", views.CustomerOsUpdateViewSet, basename="customer-os-update")
@@ -13,6 +21,10 @@ nested.register(
 )
 
 nested.register("patch-status", patch_state_views.CustomerPatchStatusViewSet, basename="customer-patch-status")
+nested.register("patch-installs", patch_history_views.CustomerPatchInstallsViewSet, basename="customer-patch-installs")
+nested.register(
+    "patch-pending-trend", patch_history_views.CustomerPendingTrendViewSet, basename="customer-patch-pending-trend"
+)
 
 top = SimpleRouter()
 top.register("patch-error-causes", cause_views.PatchErrorCauseViewSet, basename="patch-error-cause")

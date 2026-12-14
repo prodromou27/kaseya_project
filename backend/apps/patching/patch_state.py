@@ -1,19 +1,20 @@
 """PST-01: pending reboots and failed updates per device, from the optional VSA X "Patch state" script.
 
 The VSA X API documents no reboot-required field and no per-attempt update result. Windows keeps both locally, so a
-small PowerShell script (``frontend/public/vsax/PatchState.ps1``), added and scheduled in VSA X by the customer, reports
-them as script output variables. The portal reads those variables through the SCR-01 script collector marked
+small PowerShell script (``apps/patching/scripts/PatchState.ps1``), added and scheduled in VSA X by the customer,
+reports them as script output variables. The portal reads those variables through the SCR-01 script collector marked
 ``purpose=patch_state`` (read-only, allowlisted names only) and parses them here.
 
 Output variables (all Text in VSA X; names fixed):
 
-* ``PatchStateVersion``  - script format version ("1").
+* ``PatchStateVersion``  - script format version ("2"; "1" had no per-update attempt count).
 * ``RebootPending``      - "Yes" or "No" (Component Based Servicing or Windows Update says a restart is required).
 * ``RebootReasons``      - comma list of ComponentServicing, WindowsUpdate, FileRename (FileRename alone does not set
   RebootPending: many installers leave it behind).
 * ``LastInstallAt``      - newest successful update install in the Windows Update history, ISO 8601 UTC, or "".
 * ``FailedAttempts30d``  - failed or aborted install attempts in the last 30 days.
-* ``FailingUpdates``     - updates whose latest attempt in 30 days failed, newest first, ``at|KB|code`` joined by ";".
+* ``FailingUpdates``     - updates whose latest attempt in 30 days failed, newest first, ``at|KB|code|attempts`` joined
+  by ";" (``attempts``: failed attempts of that update in 30 days; absent in format 1).
 
 Devices without a value are "not collected", never "no reboot" or "no failures".
 """
@@ -40,6 +41,7 @@ VARIABLES = [
 ]
 REASONS = ("ComponentServicing", "WindowsUpdate", "FileRename")
 FAILING_KEPT = 10
+REPEAT_ATTEMPTS = 2  # PST-02: "the same update failed twice"
 STALE_DAYS = 7
 _KB = re.compile(r"^KB(\d{5,8})$", re.IGNORECASE)
 
@@ -71,18 +73,22 @@ def _count(text: str) -> int | None:
 
 
 def parse_failing(text: str) -> list[dict[str, Any]]:
-    """``at|KB|code;...`` -> [{at, kb, code}] newest first. Malformed entries are skipped, never guessed."""
+    """``at|KB|code[|attempts];...`` -> [{at, kb, code, attempts}] newest first; ``attempts`` is None when the
+    script (format 1) did not report it. Malformed entries are skipped, never guessed."""
     out = []
     for entry in text.split(";"):
         parts = [p.strip() for p in entry.split("|")]
-        if len(parts) != 3:
+        if len(parts) not in (3, 4):
+            continue
+        attempts = _count(parts[3]) if len(parts) == 4 else None
+        if len(parts) == 4 and attempts is None:
             continue
         at = _when(parts[0])
         kb = _KB.match(parts[1])
         code = normalize_code(parts[2]) or ("aborted" if parts[2].casefold() == "aborted" else None)
         if at is None or code is None:
             continue
-        out.append({"at": at.isoformat(), "kb": f"KB{kb.group(1)}" if kb else "", "code": code})
+        out.append({"at": at.isoformat(), "kb": f"KB{kb.group(1)}" if kb else "", "code": code, "attempts": attempts})
     out.sort(key=lambda f: f["at"], reverse=True)
     return out[:FAILING_KEPT]
 
@@ -121,6 +127,16 @@ def record(collector: Any, asset: Any, customer: Any, values: dict[str, Any], ex
             **parsed,
         },
     )
+
+
+def failing(state: Any) -> list[dict[str, Any]]:
+    """Stored failing updates with ``attempts`` always present (rows stored from format 1 have none)."""
+    return [{**f, "attempts": f.get("attempts")} for f in (state.failing_updates if state else [])]
+
+
+def repeated(failures: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Failing updates that failed at least twice in 30 days (unknown counts never match)."""
+    return [f for f in failures if (f["attempts"] or 0) >= REPEAT_ATTEMPTS]
 
 
 def _vsax_last_install(customer_id: Any, ids: list[str]) -> dict[str, str]:
@@ -198,7 +214,8 @@ def rows(customer: Any, *, asset_ids: Any = None) -> list[dict[str, Any]]:
         p = pending.get(a)
         s = states.get(a)
         w = where.get(a, {})
-        failure = s.failing_updates[0] if s and s.failing_updates else None
+        fails = failing(s)
+        failure = fails[0] if fails else None
         cause = causes.get(failure["code"]) if failure else None
         since = s.reboot_first_seen_at if s and s.reboot_pending else None
         if s and s.last_install_at:
@@ -229,7 +246,8 @@ def rows(customer: Any, *, asset_ids: Any = None) -> list[dict[str, Any]]:
                 "reboot_since": since.isoformat() if since else None,
                 "reboot_days": (now - since).days if since else None,
                 "failed_attempts_30d": s.failed_attempts_30d if s else None,
-                "failing_updates": s.failing_updates if s else [],
+                "failing_updates": fails,
+                "repeat_failing": bool(repeated(fails)),
                 "last_failure": None
                 if failure is None
                 else {
@@ -262,6 +280,8 @@ def filter_rows(items: list[dict[str, Any]], params: Any) -> list[dict[str, Any]
         items = [r for r in items if r["reboot_pending"]]
     elif show == "failing":
         items = [r for r in items if r["failing_updates"]]
+    elif show == "repeat":
+        items = [r for r in items if r["repeat_failing"]]
     elif show == "overdue":
         items = [r for r in items if (r["oldest_days"] or 0) >= 30]
     elif show == "not_collected":
@@ -288,6 +308,7 @@ def summary(items: list[dict[str, Any]], is_configured: bool) -> dict[str, Any]:
         "reboot_pending": sum(bool(r["reboot_pending"]) for r in items),
         "reboot_over_7d": sum((r["reboot_days"] or 0) >= 7 for r in items),
         "failing": sum(bool(r["failing_updates"]) for r in items),
+        "repeat_failing": sum(r["repeat_failing"] for r in items),
         "failed_attempts_30d": sum(r["failed_attempts_30d"] or 0 for r in collected),
         "pending": sum(bool(r["pending"]) for r in items),
         "overdue_30d": sum((r["oldest_days"] or 0) >= 30 for r in items),

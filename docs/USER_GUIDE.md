@@ -198,18 +198,22 @@ Super administrators maintain the cause library under **Settings → Catalogs �
 **Status** has one row per device. Each row shows:
 - pending updates (from VSA X), with critical count and the age of the oldest;
 - **Reboot pending**: *Yes, N d* with the reasons under ⓘ;
-- **Failing updates**: the newest KB whose last install attempt failed, with its error code, and the cause and fix under ⓘ;
+- **Failing updates**: the newest KB whose last install attempt failed, with its error code, *failed N times* when it failed more than once in 30 days, and the cause and fix under ⓘ;
 - the **last install**: from the Windows Update history, or from VSA X when the script has not run;
 - when the script last ran. *(stale)* means over 7 days ago.
 
-The tiles at the top count devices with failing updates, reboots pending (and 7+ days), updates pending (and 30+ days), and how many devices the script reported. Use **Show** to list only failing, reboot pending, pending 30+ days or script data missing. **Export CSV** downloads the rows shown.
+The tiles at the top count devices with failing updates, reboots pending (and 7+ days), updates pending (and 30+ days), and how many devices the script reported. Use **Show** to list only failing, the same update failed twice or more, reboot pending, pending 30+ days or script data missing. **Export CSV** downloads the rows shown.
 
 Reboots and failures come from the optional **Patch state script**, because VSA X reports neither. To set it up:
 1. Download *PatchState.ps1* from the page and follow the steps at its top: create a PowerShell script in VSA X with six Text outputs, and paste VSA X's own *Insert Output Variable Code* where marked.
 2. Schedule it daily on the patched devices.
 3. Ask a super administrator to add it under Settings → Script collectors with *Patch state script* ticked.
 
-Until it runs, those columns say *Not collected*, never *No*. *Reboot pending since* is when the portal first read it, because Windows does not record when it started.
+Until it runs, those columns say *Not collected*, never *No*. *Reboot pending since* is when the portal first read it, because Windows does not record when it started. A device's **Patching** tab shows the same values under *Restart and failed installs*.
+
+**History** has two parts. Pick the **Period** (7, 30 or 90 days); the device filters apply to both.
+- **Devices with pending updates**: one line per patch policy (or per ring, with **Group pending by**), one point per day with a snapshot. The chart shows the 3 largest groups; the table lists every group with its devices and the pending count on the first and last day. Today's devices are counted, grouped by their current policy or ring.
+- **Installed updates**: how many updates were installed each day (*Show installs as a table* for the numbers), and the list with device, KB and title. Search by device, KB or title, and **Export CSV**. Dates are VSA X's *InstalledAt* values as reported (no timezone). VSA X lists what is installed now, so an update removed later is not shown. Installed updates are read only when the source's *Windows update details per hour* is above 0 (an administrator setting on the integration).
 
 **Pending** lists every device with available OS updates: counts by severity, the age of the oldest update (from its release date) and up to 5 KBs, most critical and oldest first. Filter by severity.
 
@@ -505,8 +509,9 @@ Keyboard focus moves into the panel when it opens; Escape, a click elsewhere or 
   never report data), only for the kinds you still follow. It is available when an administrator has set up email
   under Settings → Portal → Email (SMTP) and your account has an email address.
 - **My watches**: choose a customer and what you want to hear about: a new device, a device not seen for a number of
-  days, a disk turning critical, a program appearing (for example remote-access tools) or a compliance score dropping
-  below a percentage. After each sync you get one update per watch listing only what is new since the last check.
+  days, a disk turning critical, a program appearing (for example remote-access tools), a compliance score dropping
+  below a percentage, a restart pending for more than a number of days, or the same update failing twice on a device
+  (the last two need the Patch state script). After each sync you get one update per watch listing only what is new since the last check.
   Pause or remove a watch at any time.
 
 ## All customers

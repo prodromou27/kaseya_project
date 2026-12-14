@@ -480,7 +480,7 @@ Expected subnets are reviewed on Networks → Expected subnets by users with the
   LOCKED`), so overlapping runs or a redelivered task cannot email the same updates twice; accounts without an email
   address are skipped.
 
-## Patch state script (PST-01)
+## Patch state script (PST-01, PST-02)
 
 Pending reboots and failing installs are not in the VSA X API. The portal provides a read-only PowerShell script,
 *PatchState.ps1* (Patching → Status, Settings → Script collectors, or `GET /api/v1/patch-state-script/`). The script
@@ -499,6 +499,10 @@ It changes nothing on the device, makes no network calls and does not search for
 4. Schedule it daily, for example as a Task on the ring scopes.
 5. After the next sync, the script catalog lists it. Add it under Settings → Script collectors with **Patch state
    script** ticked (one per VSA X source).
+
+Format 2 (PST-02) adds the number of failed attempts to each `FailingUpdates` entry (`at|KB|code|attempts`). The
+portal still reads format 1, but the alert "The same update fails twice on a device" needs format 2: replace the script
+in VSA X with the current download (keep your pasted output-variable line).
 
 Values are read within the existing `SCRIPT_RESULTS_BUDGET`: 2 API calls per device and collector, oldest first. With
 900 devices and the default budget of 200, a full pass takes about 5 syncs. Raise the budget if reboots must be fresher.

@@ -31,12 +31,12 @@ def _patch_state_runs(devices: list[str], now: datetime) -> dict[str, Any]:
         reboot = n % 4 == 0
         reasons = "WindowsUpdate,ComponentServicing" if reboot else ("FileRename" if n % 9 == 5 else "")
         failing = (
-            f"{z(now - timedelta(days=2))}|KB5099001|0x80070643;{z(now - timedelta(days=4))}|KB5099002|0x800f0922"
+            f"{z(now - timedelta(days=2))}|KB5099001|0x80070643|3;{z(now - timedelta(days=4))}|KB5099002|0x800f0922|1"
             if n % 7 == 2
             else ""
         )
         outputs = {
-            "PatchStateVersion": "1",
+            "PatchStateVersion": "2",
             "RebootPending": "Yes" if reboot else "No",
             "RebootReasons": reasons,
             "LastInstallAt": z(now - timedelta(days=n % 10, hours=3)),

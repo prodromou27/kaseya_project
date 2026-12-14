@@ -1,4 +1,4 @@
-# Odyssey portal - Patch state script (PST-01), format version 1.
+# Odyssey portal - Patch state script (PST-01, PST-02), format version 2.
 #
 # Reports, from Windows itself, whether a restart is pending and which updates failed to install. Read-only: it
 # changes nothing on the device, makes no network calls and does not search for new updates.
@@ -13,7 +13,7 @@
 #   5. In the portal: Settings > Script collectors > add this script with "Patch state" ticked.
 
 $ErrorActionPreference = 'Stop'
-$Version = '1'
+$Version = '2'
 $WindowDays = 30
 $MaxFailing = 8
 
@@ -45,6 +45,7 @@ $rebootPending = ($reasons -contains 'ComponentServicing') -or ($reasons -contai
 $lastInstall = $null
 $failedAttempts = 0
 $latestByUpdate = @{}
+$failsByUpdate = @{}
 try {
     $searcher = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher()
     $total = $searcher.GetTotalHistoryCount()
@@ -57,8 +58,11 @@ try {
                 if ($null -eq $lastInstall -or $when -gt $lastInstall) { $lastInstall = $when }
             }
             if ($when -lt $since) { continue }
-            if ($entry.ResultCode -in 4, 5) { $failedAttempts++ }
             $id = $entry.UpdateIdentity.UpdateID
+            if ($entry.ResultCode -in 4, 5) {
+                $failedAttempts++
+                $failsByUpdate[$id] = 1 + [int]$failsByUpdate[$id]
+            }
             if (-not $latestByUpdate.ContainsKey($id) -or $when -gt $latestByUpdate[$id].Date) {
                 $latestByUpdate[$id] = $entry
             }
@@ -74,7 +78,9 @@ foreach ($entry in ($latestByUpdate.Values | Where-Object { $_.ResultCode -in 4,
         Select-Object -First $MaxFailing)) {
     $kb = if ($entry.Title -match '\b(KB\d{5,8})\b') { $Matches[1] } else { '-' }
     $code = if ($entry.HResult -ne 0) { '0x{0:X8}' -f ($entry.HResult -band 0xFFFFFFFFL) } else { 'aborted' }
-    $failing += '{0}|{1}|{2}' -f (ConvertTo-PortalTime $entry.Date), $kb, $code
+    # at|KB|code|failed attempts of this update in the window (the portal alerts when an update fails twice)
+    $attempts = [int]$failsByUpdate[$entry.UpdateIdentity.UpdateID]
+    $failing += '{0}|{1}|{2}|{3}' -f (ConvertTo-PortalTime $entry.Date), $kb, $code, $attempts
 }
 
 Set-PortalOutput 'PatchStateVersion' $Version

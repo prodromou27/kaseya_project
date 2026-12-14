@@ -4,7 +4,6 @@ import { Link } from "react-router";
 
 import { DataTable } from "../../components/DataTable";
 import { KpiTile } from "../../components/frame";
-import { InfoTip } from "../../components/InfoTip";
 import { SelectCustomer } from "../../components/SelectCustomer";
 import { QueryBoundary } from "../../components/States";
 import { Field, Notice, PageHeader } from "../../components/ui";
@@ -15,66 +14,16 @@ import type { Customer, PatchStatus, PatchStatusRow, PatchStatusSummary } from "
 import { useUrlFilters } from "../../lib/useUrlFilters";
 import { DeviceFilterBar, useDeviceFilters } from "../inventory/DeviceFilterBar";
 import { PatchingNav } from "./PatchingNav";
+import { day, Failure, Reboot, SCRIPT_STATE } from "./patchStateCells";
 
 const SHOW = [
   { value: "", label: "All devices" },
   { value: "failing", label: "Failing updates" },
+  { value: "repeat", label: "Same update failed twice or more" },
   { value: "reboot", label: "Reboot pending" },
   { value: "overdue", label: "Updates pending 30+ days" },
   { value: "not_collected", label: "Script data missing" },
 ];
-
-const REASONS: Record<string, string> = {
-  ComponentServicing: "Windows servicing (CBS) needs a restart",
-  WindowsUpdate: "Windows Update needs a restart",
-  FileRename: "Files waiting to be replaced at restart (often left by installers; not counted on its own)",
-};
-
-const SCRIPT_STATE: Record<PatchStatusRow["script"], string> = {
-  collected: "", never_run: "Script has not run", failed: "Could not be read", not_read: "Not read yet",
-};
-
-function day(iso: string) {
-  return iso.slice(0, 10);
-}
-
-function Reboot({ r }: { r: PatchStatusRow }) {
-  if (r.reboot_pending === null) return <span className="text-slate-400">Not collected</span>;
-  if (!r.reboot_pending) return <span className="text-slate-600">No</span>;
-  return (
-    <span className="inline-flex items-center gap-1">
-      <span className="font-medium text-amber-800">Yes{r.reboot_days !== null ? `, ${r.reboot_days} d` : ""}</span>
-      <InfoTip label={`Why ${r.hostname} needs a restart`}>
-        {`${r.reboot_reasons.map((x) => REASONS[x] ?? x).join("\n")}${r.reboot_since ? `\n\nFirst read as pending by the portal on ${day(r.reboot_since)}. Windows does not record when it started.` : ""}`}
-      </InfoTip>
-    </span>
-  );
-}
-
-function Failure({ r }: { r: PatchStatusRow }) {
-  if (r.failed_attempts_30d === null && !r.failing_updates.length) return <span className="text-slate-400">Not collected</span>;
-  const f = r.last_failure;
-  if (!f) return <span className="text-slate-600">None{r.failed_attempts_30d ? ` (${r.failed_attempts_30d} earlier attempts, later fixed)` : ""}</span>;
-  const more = r.failing_updates.length - 1;
-  return (
-    <span className="inline-flex items-start gap-1">
-      <span>
-        <span className="font-medium text-red-800">{f.kb || "Update"}</span>{" "}
-        <span className="font-mono text-xs">{f.code}</span>
-        <span className="block text-xs text-slate-500">{day(f.at)}{more > 0 ? ` · +${more} more failing` : ""}</span>
-      </span>
-      <InfoTip label={`Failing updates on ${r.hostname}`}>
-        {[
-          f.meaning ? `${f.code}: ${f.meaning}` : `${f.code}: not in the cause library yet.`,
-          f.likely_cause ? `Likely cause: ${f.likely_cause}` : "",
-          f.fix ? `Fix: ${f.fix}` : "",
-          more > 0 ? `\nAlso failing:\n${r.failing_updates.slice(1).map((x) => `${x.kb || "Update"} ${x.code} on ${day(x.at)}`).join("\n")}` : "",
-          r.failed_attempts_30d !== null ? `\n${r.failed_attempts_30d} failed attempts in 30 days.` : "",
-        ].filter(Boolean).join("\n")}
-      </InfoTip>
-    </span>
-  );
-}
 
 const COLUMNS: ColumnDef<PatchStatusRow>[] = [
   { header: "Device", cell: ({ row }) => (
@@ -116,7 +65,7 @@ function Tiles({ s }: { s: PatchStatusSummary }) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <KpiTile label="Failing updates" value={noScript ? "—" : s.failing}
-        hint={noScript ? "needs the Patch state script" : `devices · ${s.failed_attempts_30d} failed attempts in 30 days`}
+        hint={noScript ? "needs the Patch state script" : `devices · ${s.repeat_failing} failing repeatedly · ${s.failed_attempts_30d} failed attempts in 30 days`}
         status={noScript ? "unknown" : s.failing ? "fail" : "ok"} statusLabel={noScript ? "Not collected" : s.failing ? "Failures" : "No failures"} />
       <KpiTile label="Reboot pending" value={noScript ? "—" : s.reboot_pending}
         hint={noScript ? "needs the Patch state script" : `devices · ${s.reboot_over_7d} for 7+ days`}

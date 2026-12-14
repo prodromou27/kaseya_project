@@ -18,10 +18,12 @@ import { api } from "../../lib/api";
 import { AdapterList } from "../groups/GroupNetworkPage";
 import { ProposeGroupMove } from "../groups/GroupMovesPage";
 import { formatUtc } from "../../lib/format";
-import { CAP, type Paginated, PATCH_STATE_LABEL, STATE_LABEL, UPDATE_STATUS_LABEL, type AssetDetail, type SoftwareRow } from "../../lib/types";
+import { CAP, type Paginated, PATCH_STATE_LABEL, type PatchStatus, STATE_LABEL, UPDATE_STATUS_LABEL, type AssetDetail, type SoftwareRow } from "../../lib/types";
 import { PolicyDefinitionView } from "../policies/PolicyDefinitionView";
 import type { FailureRow } from "../policies/PatchFailures";
 import { DeviceScriptData } from "./DeviceScriptData";
+import { day, Failure, Reboot, SCRIPT_STATE } from "../patching/patchStateCells";
+import { ageText } from "../../lib/age";
 
 /** VSA X does not document the memory unit, so the raw value stays primary; a large integer gets an
  * explicitly conditional reading ("if bytes") rather than a silent conversion. */
@@ -90,6 +92,42 @@ function Summary({ detail }: { detail: AssetDetail }) {
   );
 }
 
+/** PST-02: restart pending, failing updates and the last install, from the Patch state script's latest run. */
+function DevicePatchState({ detail }: { detail: AssetDetail }) {
+  const customerId = detail.customer?.id;
+  const query = useQuery({
+    enabled: Boolean(customerId) && detail.in_current_dataset,
+    queryKey: ["patch-status", customerId, "device", detail.id],
+    queryFn: ({ signal }) => api.get<PatchStatus>(`/customers/${customerId}/patch-status/`, { asset: detail.id }, signal),
+  });
+  if (!detail.in_current_dataset) return null;
+  return (
+    <section aria-labelledby="device-patch-state" className="space-y-2">
+      <h2 id="device-patch-state" className="text-sm font-semibold text-slate-800">Restart and failed installs</h2>
+      <QueryBoundary query={query}>
+        {(d) => {
+          const r = d.results[0];
+          if (!d.summary.configured || !r) {
+            return <p className="text-sm text-slate-600">Not collected: needs the Patch state script. <Link className="text-sky-800 underline" to="/patching/status">How to set it up</Link></p>;
+          }
+          return (
+            <dl className="grid max-w-3xl grid-cols-[14rem_1fr] gap-y-1.5 text-sm">
+              <dt className="text-slate-500">Restart pending</dt><dd><Reboot r={r} /></dd>
+              <dt className="text-slate-500">Failing updates</dt><dd><Failure r={r} /></dd>
+              <dt className="text-slate-500">Failed attempts (30 days)</dt>
+              <dd className="tabular-nums">{r.failed_attempts_30d ?? <span className="text-slate-400">Not collected</span>}</dd>
+              <dt className="text-slate-500">Last install</dt>
+              <dd>{r.last_install_at ? `${day(r.last_install_at)} (${r.last_install_source === "script" ? "Windows Update history" : "VSA X"})` : <span className="text-slate-400">Unknown</span>}</dd>
+              <dt className="text-slate-500">Script ran</dt>
+              <dd>{r.script === "collected" ? (r.script_ran_at ? `${ageText(r.script_ran_at)}${r.script_stale ? " (stale)" : ""}` : "—") : SCRIPT_STATE[r.script]}</dd>
+            </dl>
+          );
+        }}
+      </QueryBoundary>
+    </section>
+  );
+}
+
 /** DEV-03: this device's OS updates and its patch errors (current snapshot). */
 function DevicePatching({ detail }: { detail: AssetDetail }) {
   const customerId = detail.customer?.id;
@@ -101,6 +139,7 @@ function DevicePatching({ detail }: { detail: AssetDetail }) {
   return (
     <div className="space-y-4">
       <OsUpdates detail={detail} />
+      <DevicePatchState detail={detail} />
       <section aria-label="Patch errors" className="space-y-2">
         <h2 className="text-sm font-semibold text-slate-800">Patch errors</h2>
         {!detail.in_current_dataset ? <Notice tone="warn">Not in the current dataset.</Notice> : <QueryBoundary query={errors}>

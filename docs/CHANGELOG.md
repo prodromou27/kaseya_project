@@ -1,5 +1,15 @@
 # Changelog
 
+## PST-02 - 2026-12-14 - Patch history, repeated failures and patch alerts
+
+- **Patching → History** (new page):
+  - **Devices with pending updates** per day, one line per patch policy or ring (`GET /customers/{id}/patch-pending-trend/?days=7|30|90&by=policy|ring`). Counted from the retained daily snapshots (latest per day and source; no point on days without one). Today's devices are grouped by their current policy or ring, so each line follows the same devices. The chart shows the 3 largest groups; a table lists all, with the pending count on the first and last day and the change.
+  - **Installed updates** per day and as a list (`GET /customers/{id}/patch-installs/`, search by device, KB or title, CSV with `type=csv`, export audited as `patch_installs.exported`). Dates are VSA X `InstalledAt` values as reported (documented without a timezone); VSA X lists only what is installed now.
+- **Device page:** the Patching tab shows *Restart and failed installs* from the Patch state script (restart pending, failing updates, failed attempts, last install, when the script ran). `patch-status/` takes `asset=` for one device.
+- **Repeated failures:** Patch state script format 2 adds the failed attempts of each failing update (`at|KB|code|attempts`); format 1 output is still read, with the count unknown. Patching → Status shows *failed N times*, counts *failing repeatedly* and has *Show: Same update failed twice or more*. The script was re-run on Windows 11 for its output format; it has not been run in VSA X yet.
+- **Watches** (Status updates → My watches, migration `alerts 0006`): *Restart pending for more than N days* (1 to 90) and *The same update fails twice on a device* (one update per device and KB, so a second update failing on the same device is announced too). Both need the Patch state script; without it they never match.
+- **Security:** Django 5.2.19 → 5.2.20. pip-audit failed the Security workflow with 7 Django CVEs fixed in 5.2.20 (released 2026-12-02, 12 days old: under the two-week preference, taken because it is a security release).
+
 ## PST-01 - 2026-12-14 - Pending reboots and failing updates per device (Patching → Status)
 
 - **Why:** VSA X's API gives pending updates but no reboot-required field and no per-attempt install result (failures reach the portal only as notifications, and GV1 gets none). Windows keeps both itself.

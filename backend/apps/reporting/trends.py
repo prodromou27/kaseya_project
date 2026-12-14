@@ -23,7 +23,9 @@ MAX_POINTS = 400
 HEALTH_TREND_MAX_POINTS = 180
 
 
-def trend_points(customer_id: Any, days: int) -> dict[str, Any]:
+def daily_generations(customer_id: Any, days: int) -> list[DatasetGeneration]:
+    """The retained device snapshots of the last ``days`` days: the latest published one per UTC day and source,
+    oldest first (at most ``MAX_POINTS``)."""
     since = timezone.now() - timedelta(days=days)
     gens = list(
         DatasetGeneration.objects.filter(
@@ -40,7 +42,11 @@ def trend_points(customer_id: Any, days: int) -> dict[str, Any]:
     latest_per_day: dict[tuple[str, Any], DatasetGeneration] = {}
     for g in gens:
         latest_per_day[(g.published_at.date().isoformat(), g.integration_instance_id)] = g
-    kept = [g for _, g in sorted(latest_per_day.items(), key=lambda kv: kv[1].published_at)[-MAX_POINTS:]]
+    return [g for _, g in sorted(latest_per_day.items(), key=lambda kv: kv[1].published_at)[-MAX_POINTS:]]
+
+
+def trend_points(customer_id: Any, days: int) -> dict[str, Any]:
+    kept = daily_generations(customer_id, days)
     # HLT-TREND: device-health attention counts per kept generation, in one scalar pass (capped for huge histories).
     from apps.inventory.health import attention_counts_by_generation
 

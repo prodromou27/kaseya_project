@@ -13,8 +13,9 @@ function device(over: Partial<PatchStatusRow> = {}): PatchStatusRow {
     policy: "Ring 1", ring: "Ring 1", pending: 2, critical: 1, oldest_days: 40, last_install_at: "2026-12-01T03:00:00+00:00",
     last_install_source: "script", script: "collected", script_ran_at: new Date().toISOString(), script_stale: false,
     reboot_pending: true, reboot_reasons: ["WindowsUpdate"], reboot_since: "2026-12-05T03:00:00+00:00", reboot_days: 9,
-    failed_attempts_30d: 3, failing_updates: [{ at: "2026-12-10T03:00:00+00:00", kb: "KB5099001", code: "0x80070643" }, { at: "2026-12-08T03:00:00+00:00", kb: "KB5099002", code: "0x800f0922" }],
-    last_failure: { at: "2026-12-10T03:00:00+00:00", kb: "KB5099001", code: "0x80070643", meaning: "Fatal error during installation", likely_cause: "Broken .NET", fix: "Repair .NET" },
+    failed_attempts_30d: 3, failing_updates: [{ at: "2026-12-10T03:00:00+00:00", kb: "KB5099001", code: "0x80070643", attempts: 3 }, { at: "2026-12-08T03:00:00+00:00", kb: "KB5099002", code: "0x800f0922", attempts: 1 }],
+    repeat_failing: true,
+    last_failure: { at: "2026-12-10T03:00:00+00:00", kb: "KB5099001", code: "0x80070643", attempts: 3, meaning: "Fatal error during installation", likely_cause: "Broken .NET", fix: "Repair .NET" },
     ...over,
   };
 }
@@ -22,7 +23,7 @@ function device(over: Partial<PatchStatusRow> = {}): PatchStatusRow {
 function summary(over: Partial<PatchStatusSummary> = {}): PatchStatusSummary {
   return {
     devices: 3, configured: true, script_collected: 2, script_never_run: 1, script_stale: 0, oldest_script_run: new Date().toISOString(),
-    reboot_pending: 1, reboot_over_7d: 1, failing: 1, failed_attempts_30d: 3, pending: 1, overdue_30d: 1, pending_reporting: 2, ...over,
+    reboot_pending: 1, reboot_over_7d: 1, failing: 1, repeat_failing: 1, failed_attempts_30d: 3, pending: 1, overdue_30d: 1, pending_reporting: 2, ...over,
   };
 }
 
@@ -40,8 +41,8 @@ function routes(body: PatchStatus) {
 
 const ROWS = [
   device(),
-  device({ asset_id: "a2", hostname: "PC2", pending: 0, critical: 0, oldest_days: null, reboot_pending: false, reboot_reasons: [], reboot_since: null, reboot_days: null, failed_attempts_30d: 0, failing_updates: [], last_failure: null }),
-  device({ asset_id: "a3", hostname: "PC3", pending: null, script: "never_run", script_ran_at: null, reboot_pending: null, reboot_reasons: [], reboot_since: null, reboot_days: null, failed_attempts_30d: null, failing_updates: [], last_failure: null, last_install_at: "2026-11-30T10:00:00", last_install_source: "vsax" }),
+  device({ asset_id: "a2", hostname: "PC2", pending: 0, critical: 0, oldest_days: null, reboot_pending: false, reboot_reasons: [], reboot_since: null, reboot_days: null, failed_attempts_30d: 0, failing_updates: [], repeat_failing: false, last_failure: null }),
+  device({ asset_id: "a3", hostname: "PC3", pending: null, script: "never_run", script_ran_at: null, reboot_pending: null, reboot_reasons: [], reboot_since: null, reboot_days: null, failed_attempts_30d: null, failing_updates: [], repeat_failing: false, last_failure: null, last_install_at: "2026-11-30T10:00:00", last_install_source: "vsax" }),
 ];
 
 describe("patch status (PST-01)", () => {
@@ -54,15 +55,17 @@ describe("patch status (PST-01)", () => {
     expect(pc1).toHaveTextContent("KB5099001");
     expect(pc1).toHaveTextContent("0x80070643");
     expect(pc1).toHaveTextContent("+1 more failing");
+    expect(pc1).toHaveTextContent("failed 3 times");
     expect(pc1).toHaveTextContent("oldest 40 d");
     await userEvent.click(within(pc1).getByRole("button", { name: "Failing updates on PC1" }));
     expect(screen.getByRole("note")).toHaveTextContent("Fix: Repair .NET");
+    expect(screen.getByRole("note")).toHaveTextContent("KB5099001 failed 3 times in 30 days.");
     const pc3 = within(table).getByRole("row", { name: /PC3/ });
     expect(pc3).toHaveTextContent("Not collected");
     expect(pc3).toHaveTextContent("Script has not run");
     expect(pc3).toHaveTextContent("VSA X");
     expect(within(table).getByRole("row", { name: /PC2/ })).toHaveTextContent("None");
-    expect(screen.getByText("Failing updates", { selector: "span" }).closest("div")).toHaveTextContent("3 failed attempts in 30 days");
+    expect(screen.getByText("Failing updates", { selector: "span" }).closest("div")).toHaveTextContent("1 failing repeatedly · 3 failed attempts in 30 days");
     expect(screen.getByRole("link", { name: "Export CSV" }).getAttribute("href")).toContain("type=csv");
     expect(screen.queryByText(/Reboots and failures need the Patch state script/)).not.toBeInTheDocument();
   });

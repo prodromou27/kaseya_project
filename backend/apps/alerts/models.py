@@ -16,6 +16,9 @@ class AlertSubscription(models.Model):
         FORBIDDEN_SOFTWARE = "forbidden_software", "Program appears on a device"
         COMPLIANCE_BELOW = "compliance_below", "Compliance score falls below a threshold"
         WORKFLOW_FAILED = "workflow_failed", "An automation workflow fails on a device"
+        # PST-02: from the Patch state script (no data, no alert).
+        REBOOT_PENDING = "reboot_pending", "Restart pending for more than N days"
+        UPDATE_FAILING_REPEATEDLY = "update_failing_repeatedly", "The same update fails twice on a device"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="alert_subscriptions")
