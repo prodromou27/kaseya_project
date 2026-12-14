@@ -7,8 +7,8 @@ Each current device has one status, the first that applies:
 - ``not_reporting``: no OS update data (never counted as up to date).
 
 Compliance uses the dashboard formula: devices reporting with no available update / devices reporting (``None`` when
-none report), so the dashboard and this page agree. "Reboot required" is not available: VSA X documents no such field
-that the portal collects.
+none report), so the dashboard and this page agree. "Reboot required" comes only from the optional Patch state script
+(PST-01): VSA X documents no such field, so without the script it is ``None``.
 """
 
 from __future__ import annotations
@@ -21,7 +21,10 @@ from .models import UpdateStatus
 STATUSES = ("up_to_date", "pending", "failed", "not_reporting")
 FAILED_DAYS = 7
 TREND_DAYS = 30
-REBOOT_NOTE = "Not available: VSA X documents no reboot-required field that the portal collects."
+REBOOT_NOTE = (
+    "Not available: VSA X documents no reboot-required field. Add the Patch state script (PST-01) to collect it."
+)
+REBOOT_SCRIPT_NOTE = "From the Patch state script: devices whose latest run reported a pending reboot."
 
 
 def _pct(part: int, whole: int) -> float | None:
@@ -120,6 +123,20 @@ def overview(customer: Any, *, asset_ids: Any = None) -> dict[str, Any]:
                 "ring_label": ring or "(no value)",
             }
         )
+    from .models import DevicePatchState
+    from .patch_state import PURPOSE, configured
+
+    reboot = (
+        DevicePatchState.objects.filter(
+            customer=customer,
+            asset_id__in=ids,
+            reboot_pending=True,
+            collector__purpose=PURPOSE,
+            collector__enabled=True,
+        ).count()
+        if configured(customer)
+        else None
+    )
     reporting = sum(d["reporting"] for d in devices)
     counts = {s: sum(1 for d in devices if d["status"] == s) for s in STATUSES}
     trend = compliance_trend(trend_points(customer.id, TREND_DAYS)["points"]) if devices and asset_ids is None else []
@@ -130,9 +147,9 @@ def overview(customer: Any, *, asset_ids: Any = None) -> dict[str, Any]:
             **counts,
             "compliance_pct": _pct(sum(d["zero"] for d in devices), reporting),
             "target_pct": cfg.patch_target_pct,
-            "reboot_required": None,
+            "reboot_required": reboot,
         },
-        "reboot_note": REBOOT_NOTE,
+        "reboot_note": REBOOT_NOTE if reboot is None else REBOOT_SCRIPT_NOTE,
         "trend": trend,
         "ring_field": cfg.ring_field_name,
         "breakdown": {

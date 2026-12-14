@@ -38,6 +38,7 @@ class CollectorSerializer(serializers.ModelSerializer):
             "script_name",
             "label",
             "allowed_variables",
+            "purpose",
             "enabled",
             "created_by",
             "created_at",
@@ -63,10 +64,20 @@ class CollectorSerializer(serializers.ModelSerializer):
         return sorted(set(names))
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        from apps.patching import patch_state
+
         instance = attrs.get("integration_instance", getattr(self.instance, "integration_instance", None))
         script = attrs.get("script_external_id", getattr(self.instance, "script_external_id", ""))
         if not AutomationScript.objects.filter(integration_instance=instance, external_id=script).exists():
             raise serializers.ValidationError({"script_external_id": "Pick a script from the collected catalog."})
+        if attrs.get("purpose", getattr(self.instance, "purpose", "")) == patch_state.PURPOSE:
+            # PST-01: the variable names are fixed by the portal's script; one Patch state collector per source.
+            attrs["allowed_variables"] = list(patch_state.VARIABLES)
+            others = ScriptCollector.objects.filter(integration_instance=instance, purpose=patch_state.PURPOSE)
+            if self.instance is not None:
+                others = others.exclude(pk=self.instance.pk)
+            if others.exists():
+                raise serializers.ValidationError({"purpose": "This source already has a Patch state collector."})
         return attrs
 
 
@@ -87,7 +98,12 @@ class ScriptCollectorViewSet(viewsets.ModelViewSet):
             target_type="script_collector",
             target_id=str(c.id),
             request=self.request,
-            metadata={"script": c.script_external_id, "variables": c.allowed_variables, "enabled": c.enabled},
+            metadata={
+                "script": c.script_external_id,
+                "variables": c.allowed_variables,
+                "purpose": c.purpose,
+                "enabled": c.enabled,
+            },
         )
 
     def perform_create(self, serializer: CollectorSerializer) -> None:

@@ -34,6 +34,7 @@ const NotificationsPage = lazy(() => import("../features/notifications/Notificat
 const WindowsUpdatesPage = lazy(() => import("../features/patching/WindowsUpdatesPage").then((module) => ({ default: module.WindowsUpdatesPage })));
 const PatchingOverviewPage = lazy(() => import("../features/patching/PatchingOverviewPage").then((module) => ({ default: module.PatchingOverviewPage })));
 const PatchErrorsPage = lazy(() => import("../features/patching/PatchErrorsPage").then((module) => ({ default: module.PatchErrorsPage })));
+const PatchStatusPage = lazy(() => import("../features/patching/PatchStatusPage").then((module) => ({ default: module.PatchStatusPage })));
 const PendingUpdatesPage = lazy(() => import("../features/patching/PendingUpdatesPage").then((module) => ({ default: module.PendingUpdatesPage })));
 const SoftwarePage = lazy(() => import("../features/software/SoftwarePage").then((module) => ({ default: module.SoftwarePage })));
 const CustomerDetailPage = lazy(() => import("../features/customers/CustomerDetailPage").then((module) => ({ default: module.CustomerDetailPage })));
@@ -102,6 +103,7 @@ export function AppRoutes() {
         <Route path="patching" element={<PatchingOverviewPage />} />
         <Route path="patching/errors" element={<PatchErrorsPage />} />
         <Route path="patching/pending" element={<PendingUpdatesPage />} />
+        <Route path="patching/status" element={<PatchStatusPage />} />
         <Route path="device-scopes" element={<DeviceScopesPage />} />
         <Route path="device-health" element={<DeviceHealthPage />} />
         <Route path="changes" element={<ChangesPage />} />

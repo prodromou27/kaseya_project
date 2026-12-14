@@ -146,6 +146,20 @@ class CustomerAssetViewSet(CustomerScopedMixin, mixins.ListModelMixin, viewsets.
         qs = current_observations(customer.id)
         # Devices the issue cannot be judged for (only disks can be missing: a device never seen counts as offline).
         unknown = {"low_disk": qs.exclude(disks_status="collected").count()}
+        from apps.patching.models import DevicePatchState
+        from apps.patching.patch_state import PURPOSE, configured
+
+        reboot = (
+            DevicePatchState.objects.filter(
+                customer=customer,
+                asset_id__in=qs.values("asset_id"),
+                reboot_pending=True,
+                collector__purpose=PURPOSE,
+                collector__enabled=True,
+            ).count()
+            if configured(customer)
+            else None
+        )
         return Response(
             {
                 "issues": [
@@ -157,8 +171,10 @@ class CustomerAssetViewSet(CustomerScopedMixin, mixins.ListModelMixin, viewsets.
                     }
                     for key, label in ISSUES.items()
                 ],
-                "pending_reboot": None,
-                "note": "Pending reboot is not collected from VSA X, so it cannot be counted.",
+                "pending_reboot": reboot,
+                "note": "Pending reboot is not collected from VSA X. Add the Patch state script to count it."
+                if reboot is None
+                else "Pending reboot comes from the Patch state script's latest run on each device.",
                 "offline_days": params["offline_days"],
             }
         )

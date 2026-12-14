@@ -57,7 +57,8 @@ export const NAV_GROUPS: NavSection[] = [
       { to: "/all-customers", label: "All customers", icon: I.building },
     ] },
     { to: "/patching", label: "Patching", icon: I.updates, children: [
-      { to: "/patching", label: "Overview", icon: I.updates }, { to: "/patching/errors", label: "Errors", icon: I.bell },
+      { to: "/patching", label: "Overview", icon: I.updates }, { to: "/patching/status", label: "Status", icon: I.health },
+      { to: "/patching/errors", label: "Errors", icon: I.bell },
       { to: "/patching/pending", label: "Pending", icon: I.lifecycle },
       { to: "/patch-policies", label: "Patch policies", icon: I.policy }, { to: "/windows-updates", label: "Windows updates", icon: I.updates },
       { to: "/software", label: "Software", icon: I.software }, { to: "/compliance", label: "Compliance", icon: I.compliance },

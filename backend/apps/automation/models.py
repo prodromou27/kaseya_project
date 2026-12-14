@@ -147,6 +147,12 @@ class ScriptCollector(models.Model):
     script_external_id = models.CharField(max_length=64)
     label = models.CharField(max_length=120)
     allowed_variables = models.JSONField(default=list)
+    purpose = models.CharField(
+        max_length=20,
+        blank=True,
+        choices=[("", "General"), ("patch_state", "Patch state (PST-01)")],
+        help_text="patch_state: the portal's Patch state script; its values feed Patching → Status.",
+    )
     enabled = models.BooleanField(default=True)
     created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)

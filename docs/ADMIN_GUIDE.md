@@ -479,3 +479,26 @@ Expected subnets are reviewed on Networks → Expected subnets by users with the
   is not announced again when it returns. Each user's digest is sent under a row lock (`SELECT ... FOR UPDATE SKIP
   LOCKED`), so overlapping runs or a redelivered task cannot email the same updates twice; accounts without an email
   address are skipped.
+
+## Patch state script (PST-01)
+
+Pending reboots and failing installs are not in the VSA X API. The portal provides a read-only PowerShell script,
+*PatchState.ps1* (Patching → Status, Settings → Script collectors, or `GET /api/v1/patch-state-script/`). The script
+reads:
+- the Component Based Servicing and Windows Update restart flags;
+- *PendingFileRenameOperations*;
+- the local Windows Update history.
+
+It changes nothing on the device, makes no network calls and does not search for updates.
+
+1. In VSA X, create a PowerShell script. Under Outputs, add six **Text** variables: `PatchStateVersion`,
+   `RebootPending`, `RebootReasons`, `LastInstallAt`, `FailedAttempts30d`, `FailingUpdates`.
+2. Paste the script. In `Set-PortalOutput`, replace the marked line with the code from **Insert Output Variable Code**.
+   VSA X does not publish that code, so the portal does not guess it.
+3. Test it on one device. The execution's output variables should show values like `RebootPending = No`.
+4. Schedule it daily, for example as a Task on the ring scopes.
+5. After the next sync, the script catalog lists it. Add it under Settings → Script collectors with **Patch state
+   script** ticked (one per VSA X source).
+
+Values are read within the existing `SCRIPT_RESULTS_BUDGET`: 2 API calls per device and collector, oldest first. With
+900 devices and the default budget of 200, a full pass takes about 5 syncs. Raise the budget if reboots must be fresher.

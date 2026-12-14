@@ -175,6 +175,7 @@ def collect_script_values(run: Any, adapter: Any, budget: int) -> int:
     Oldest values first, at most ``budget`` device x collector pairs per sync. Returns the number of calls made."""
     from apps.integrations.http import ConnectorError, VendorClientError, VendorUnavailable
     from apps.inventory.models import AssetObservation
+    from apps.patching import patch_state
 
     collectors = list(ScriptCollector.objects.filter(integration_instance=run.integration_instance, enabled=True))
     if not collectors or budget <= 0:
@@ -227,6 +228,8 @@ def collect_script_values(run: Any, adapter: Any, budget: int) -> int:
                 "fetched_at": timezone.now(),
             },
         )
+        if collector.purpose == patch_state.PURPOSE and state == DeviceScriptValue.State.COLLECTED:
+            patch_state.record(collector, asset, run.customer, values, executed_at)  # PST-01
         if unavailable >= 3:
             break  # VSA X is struggling; the remaining devices are read on the next sync
     return calls

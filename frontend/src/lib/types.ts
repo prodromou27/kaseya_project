@@ -186,7 +186,7 @@ export const LEVELS: { key: FeatureLevel; label: string }[] = [
 export type DeviceIssueKey = "low_disk" | "offline" | "no_agent" | "no_group" | "missing_data";
 export type DeviceIssues = {
   issues: { key: DeviceIssueKey; label: string; count: number; not_reported?: number }[];
-  pending_reboot: null;
+  pending_reboot: number | null;
   note: string;
   offline_days: number;
 };
@@ -1196,3 +1196,21 @@ export type CustomDashboard = {
   id: string; name: string; visibility: "private" | "shared"; pinned: boolean; widgets: DashboardWidget[]; filters: DashboardFilters;
   is_mine: boolean; can_edit: boolean; can_delete: boolean; owner_name: string; created_at: string; updated_at: string;
 };
+
+/** PST-01: one device on Patching → Status (pending from VSA X; reboot and failures from the Patch state script). */
+export type PatchFailure = { at: string; kb: string; code: string };
+export type PatchStatusRow = {
+  asset_id: string; hostname: string; site_name: string; group_external_id: string; group_name: string;
+  policy: string; ring: string; pending: number | null; critical: number; oldest_days: number | null;
+  last_install_at: string | null; last_install_source: "" | "script" | "vsax";
+  script: "collected" | "never_run" | "failed" | "not_read"; script_ran_at: string | null; script_stale: boolean;
+  reboot_pending: boolean | null; reboot_reasons: string[]; reboot_since: string | null; reboot_days: number | null;
+  failed_attempts_30d: number | null; failing_updates: PatchFailure[];
+  last_failure: (PatchFailure & { meaning: string; likely_cause: string; fix: string }) | null;
+};
+export type PatchStatusSummary = {
+  devices: number; configured: boolean; script_collected: number; script_never_run: number; script_stale: number;
+  oldest_script_run: string | null; reboot_pending: number; reboot_over_7d: number; failing: number;
+  failed_attempts_30d: number; pending: number; overdue_30d: number; pending_reporting: number;
+};
+export type PatchStatus = { summary: PatchStatusSummary; count: number; results: PatchStatusRow[] };

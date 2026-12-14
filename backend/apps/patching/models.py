@@ -276,3 +276,31 @@ class PatchErrorCause(models.Model):
 
     def __str__(self) -> str:
         return self.code
+
+
+class DevicePatchState(models.Model):
+    """PST-01: what the optional VSA X "Patch state" script reported on one device (latest successful run). Parsed from
+    the allowlisted script output variables; Windows' own view of the device, not VSA X deployment state.
+
+    ``reboot_first_seen_at`` is when the portal first read "reboot pending" in an unbroken run of such reads: Windows
+    records no start time, so it is the portal's observation, never the moment the reboot became necessary."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    asset = models.OneToOneField("inventory.Asset", on_delete=models.CASCADE, related_name="patch_state")
+    customer = models.ForeignKey("customers.Customer", on_delete=models.CASCADE, related_name="+")
+    collector = models.ForeignKey("automation.ScriptCollector", on_delete=models.CASCADE, related_name="+")
+    executed_at = models.DateTimeField(null=True, blank=True, help_text="When the script ran on the device.")
+    script_version = models.CharField(max_length=10, blank=True)
+    reboot_pending = models.BooleanField(null=True, blank=True)
+    reboot_reasons = models.JSONField(default=list, blank=True)
+    reboot_first_seen_at = models.DateTimeField(null=True, blank=True)
+    last_install_at = models.DateTimeField(null=True, blank=True)
+    failed_attempts_30d = models.PositiveIntegerField(null=True, blank=True)
+    failing_updates = models.JSONField(default=list, blank=True, help_text="[{at, kb, code}] newest first.")
+    read_at = models.DateTimeField()
+
+    class Meta:
+        indexes = [models.Index(fields=["customer", "reboot_pending"], name="patching_state_cust_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.asset_id} reboot={self.reboot_pending}"

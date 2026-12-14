@@ -37,7 +37,9 @@ function KeyFigures({ data }: { data: PatchingOverview }) {
       <KpiTile label="Pending" value={k.pending} hint="updates available" to="/patching/pending" status={k.pending ? "warn" : "ok"} statusLabel={k.pending ? "Updates pending" : "None pending"} />
       <KpiTile label="Failed" value={k.failed} hint="patch error in 7 days" to="/patching/errors?days=7" status={k.failed ? "fail" : "ok"} statusLabel={k.failed ? "Failures" : "No failures"} />
       <KpiTile label="Not reporting" value={k.not_reporting} hint="no OS update data" status="unknown" statusLabel="Not reporting" />
-      <KpiTile label="Reboot required" value="—" hint="Not available from VSA X" status="unknown" statusLabel="Not available" />
+      {k.reboot_required === null
+        ? <KpiTile label="Reboot required" value="—" hint="needs the Patch state script" to="/patching/status" status="unknown" statusLabel="Not collected" />
+        : <KpiTile label="Reboot required" value={k.reboot_required} hint="from the Patch state script" to="/patching/status?show=reboot" status={k.reboot_required ? "warn" : "ok"} statusLabel={k.reboot_required ? "Reboots pending" : "None pending"} />}
     </section>
     <p className="text-xs text-slate-500">
       Each device is counted in one tile: <em>Failed</em> first (a patch error in the last 7 days), then <em>Up to date</em> or{" "}

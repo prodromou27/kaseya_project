@@ -42,12 +42,18 @@ function Issues({ customer }: { customer: Customer }) {
                     hint={i.count ? (unknown ? `View devices · ${unknown}` : "View devices") : unknown || "Nothing to do"} />
                 );
               })}
-              <div className="rounded-[var(--radius-card)] border border-dashed border-slate-300 bg-white p-3">
-                <span className="flex items-center justify-between text-xs font-medium text-slate-500">
-                  <span>Pending reboot</span><StatusIcon status="unknown" label="Not collected" />
-                </span>
-                <span className="mt-1 block text-sm text-slate-700">Not collected</span>
-              </div>
+              {data.pending_reboot === null ? (
+                <div className="rounded-[var(--radius-card)] border border-dashed border-slate-300 bg-white p-3">
+                  <span className="flex items-center justify-between text-xs font-medium text-slate-500">
+                    <span>Pending reboot</span><StatusIcon status="unknown" label="Not collected" />
+                  </span>
+                  <span className="mt-1 block text-sm text-slate-700">Not collected</span>
+                </div>
+              ) : (
+                <KpiTile label="Pending reboot" value={data.pending_reboot} to="/patching/status?show=reboot"
+                  status={data.pending_reboot ? "warn" : "ok"} statusLabel={data.pending_reboot ? `${data.pending_reboot} devices need a restart` : "No devices"}
+                  hint={data.pending_reboot ? "View devices" : "Nothing to do"} />
+              )}
             </div>
             <p className="text-xs text-slate-500">{data.note}</p>
           </>

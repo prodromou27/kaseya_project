@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { expect, it } from "vitest";
 
@@ -32,4 +33,21 @@ it("lists script collectors with their allowed variables", async () => {
   const list = await screen.findByRole("list", { name: "Script collectors" });
   expect(within(list).getByText("BitLockerProtection")).toBeInTheDocument();
   expect(screen.getByRole("option", { name: "BitLocker status (Reporting)" })).toBeInTheDocument();
+});
+
+it("adds the Patch state collector with the fixed output variables (PST-01)", async () => {
+  const { calls } = mockFetch({
+    "GET /api/v1/automation/scripts/": { body: [{ integration_instance: "i1", id: "s9", name: "Patch state", category: "Reporting", platforms: ["Windows"], folder: "" }] },
+    "GET /api/v1/script-collectors/": { body: [] },
+    "POST /api/v1/script-collectors/": { status: 201, body: {} },
+  });
+  wrap(<ScriptCollectorsPanel />);
+  await userEvent.selectOptions(await screen.findByLabelText("Script"), "i1|s9");
+  await userEvent.click(screen.getByRole("checkbox", { name: "Patch state script" }));
+  expect(screen.queryByLabelText(/Output variables to keep/)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Add collector" }));
+  await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+  const body = JSON.parse(String(calls.find((c) => c.method === "POST")?.init?.body));
+  expect(body.purpose).toBe("patch_state");
+  expect(body.allowed_variables).toContain("RebootPending");
 });

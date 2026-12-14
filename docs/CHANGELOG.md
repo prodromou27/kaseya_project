@@ -1,5 +1,29 @@
 # Changelog
 
+## PST-01 - 2026-12-14 - Pending reboots and failing updates per device (Patching → Status)
+
+- **Why:** VSA X's API gives pending updates but no reboot-required field and no per-attempt install result (failures reach the portal only as notifications, and GV1 gets none). Windows keeps both itself.
+- **Patch state script:** `PatchState.ps1` (download from Patching → Status, Settings → Script collectors, or `GET /api/v1/patch-state-script/`). It is a read-only PowerShell script that VSA X runs on each device; it changes nothing, makes no network calls and does not search for updates. It reports six Text outputs:
+  - `RebootPending`, from the Component Based Servicing and Windows Update restart flags (*FileRename* is reported but not counted on its own);
+  - `RebootReasons`;
+  - `LastInstallAt`;
+  - `FailedAttempts30d`;
+  - `FailingUpdates`: updates whose latest attempt in 30 days failed, with KB and error code;
+  - `PatchStateVersion`.
+
+  VSA X does not publish the code that sets an output variable. The script has one marked line where you paste the code from VSA X's *Insert Output Variable Code*. Tested locally on Windows 11 for its output format; not yet run in VSA X.
+- **Collector:** Settings → Script collectors has a **Patch state script** option (`ScriptCollector.purpose = patch_state`, `automation.0004`). Its variable list is fixed, and each source can have only one. Values are parsed into `DevicePatchState` (`patching.0006`), which has a database trigger keeping each row's customer equal to its device's. "Reboot pending since" is the first time the portal read it as pending: Windows does not record when it started.
+- **Patching → Status** (`GET /customers/{id}/patch-status/`, CSV with `type=csv`, export audited as `patch_status.exported`) shows one row per device:
+  - pending updates (from VSA X), with critical count and oldest-pending age;
+  - reboot pending, with reasons and days;
+  - failing updates, with the error code and the cause library's meaning, likely cause and fix;
+  - failed attempts in 30 days;
+  - the last install (Windows history, else VSA X);
+  - when the script last ran (marked stale after 7 days).
+
+  Totals sit at the top. *Show* picks failing, reboot pending, pending 30+ days, or script data missing. Device filters apply.
+- **Reboot counts elsewhere:** Patching overview *Reboot required* and Devices → Issues *Pending reboot* now count from the script when it is set up. Without the script they still show *Not collected*, never 0.
+
 ## HINT-01, AGE-01 and page fixes - 2026-12-10 - Hints without a mouse, data age next to the numbers
 
 - **Hints (HINT-01):** explanations that appeared only when you held the mouse over something now have an **ⓘ** button. It opens on click, tap or keyboard, and Escape or a click elsewhere closes it. Covered: the header's per-kind read counts, the All customers and Sites & groups column explanations, "Not set up" for wrong placement, the third-party patch status note, and the full evidence list on a group-move destination. "Run now" on a disabled sync schedule now says *Enable the schedule first.* as visible text. Short notes under summary figures (Patch failures, Device scopes) wrap instead of being cut off.

@@ -51,7 +51,7 @@ function Pending({ customer }: { customer: Customer }) {
           )}
         </Field>
       </div>
-      <Notice tone="info">Updates VSA X reports as available, per device; most critical and oldest first. Age counts from the update's release date. Reboot pending is not shown: VSA X documents no such field that the portal collects.</Notice>
+      <Notice tone="info">Updates VSA X reports as available, per device; most critical and oldest first. Age counts from the update's release date. Pending restarts and failing installs are on <Link to="/patching/status" className="underline">Patching → Status</Link>.</Notice>
       <QueryBoundary query={query}>
         {(data) => (
           <DataTable caption="Devices with pending updates" columns={COLUMNS} rows={data.results} total={data.count} page={page} onPageChange={setPage}

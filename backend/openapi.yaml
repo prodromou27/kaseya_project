@@ -5854,6 +5854,69 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExpectedPatchPolicy'
           description: ''
+  /api/v1/customers/{customer_pk}/patch-status/:
+    get:
+      operationId: customers_patch_status_retrieve
+      description: |-
+        Nested ``/customers/{customer_pk}/...`` views: resolve the customer from the DB and require a capability.
+
+        The customer always comes from the URL + database + policy, never from request bodies.
+      summary: Patch status per device (pending updates, reboot pending, failing updates)
+      parameters:
+      - in: path
+        name: customer_pk
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: policy
+        schema:
+          type: string
+      - in: query
+        name: ring
+        schema:
+          type: string
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: show
+        schema:
+          type: string
+          enum:
+          - ''
+          - failing
+          - not_collected
+          - overdue
+          - reboot
+      - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+          - csv
+      tags:
+      - customers
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PatchStatus'
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/customers/{customer_pk}/patching-overview/:
     get:
       operationId: customers_patching_overview_list
@@ -7991,6 +8054,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/CauseRestore'
           description: ''
+  /api/v1/patch-state-script/:
+    get:
+      operationId: patch_state_script_retrieve
+      description: '``GET /patch-state-script/`` - the portal''s Patch state PowerShell
+        script, to add in VSA X. No secrets in it.'
+      summary: Download the Patch state script
+      tags:
+      - patch-state-script
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            text/plain:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/permission-sets/:
     get:
       operationId: permission_sets_list
@@ -9451,6 +9532,15 @@ components:
           type: string
           maxLength: 120
         allowed_variables: {}
+        purpose:
+          description: |-
+            patch_state: the portal's Patch state script; its values feed Patching → Status.
+
+            * `` - General
+            * `patch_state` - Patch state (PST-01)
+          oneOf:
+          - $ref: '#/components/schemas/PurposeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         enabled:
           type: boolean
         created_by:
@@ -12612,6 +12702,149 @@ components:
       - occurred_raw
       - patch_policy
       - priority
+    PatchStatus:
+      type: object
+      properties:
+        summary:
+          $ref: '#/components/schemas/PatchStatusSummary'
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PatchStatusRow'
+      required:
+      - count
+      - results
+      - summary
+    PatchStatusRow:
+      type: object
+      properties:
+        asset_id:
+          type: string
+        hostname:
+          type: string
+        site_name:
+          type: string
+        group_external_id:
+          type: string
+        group_name:
+          type: string
+        policy:
+          type: string
+        ring:
+          type: string
+        pending:
+          type: integer
+          nullable: true
+        critical:
+          type: integer
+        oldest_days:
+          type: integer
+          nullable: true
+        last_install_at:
+          type: string
+          nullable: true
+        last_install_source:
+          type: string
+        script:
+          type: string
+        script_ran_at:
+          type: string
+          nullable: true
+        script_stale:
+          type: boolean
+        reboot_pending:
+          type: boolean
+          nullable: true
+        reboot_reasons:
+          type: array
+          items:
+            type: string
+        reboot_since:
+          type: string
+          nullable: true
+        reboot_days:
+          type: integer
+          nullable: true
+        failed_attempts_30d:
+          type: integer
+          nullable: true
+        failing_updates:
+          type: array
+          items:
+            $ref: '#/components/schemas/_Failure'
+        last_failure:
+          allOf:
+          - $ref: '#/components/schemas/_LastFailure'
+          nullable: true
+      required:
+      - asset_id
+      - critical
+      - failed_attempts_30d
+      - failing_updates
+      - group_external_id
+      - group_name
+      - hostname
+      - last_failure
+      - last_install_at
+      - last_install_source
+      - oldest_days
+      - pending
+      - policy
+      - reboot_days
+      - reboot_pending
+      - reboot_reasons
+      - reboot_since
+      - ring
+      - script
+      - script_ran_at
+      - script_stale
+      - site_name
+    PatchStatusSummary:
+      type: object
+      properties:
+        devices:
+          type: integer
+        configured:
+          type: boolean
+        script_collected:
+          type: integer
+        script_never_run:
+          type: integer
+        script_stale:
+          type: integer
+        oldest_script_run:
+          type: string
+          nullable: true
+        reboot_pending:
+          type: integer
+        reboot_over_7d:
+          type: integer
+        failing:
+          type: integer
+        failed_attempts_30d:
+          type: integer
+        pending:
+          type: integer
+        overdue_30d:
+          type: integer
+        pending_reporting:
+          type: integer
+      required:
+      - configured
+      - devices
+      - failed_attempts_30d
+      - failing
+      - oldest_script_run
+      - overdue_30d
+      - pending
+      - pending_reporting
+      - reboot_over_7d
+      - reboot_pending
+      - script_collected
+      - script_never_run
+      - script_stale
     PatchedBaseline:
       type: object
       properties:
@@ -12696,6 +12929,15 @@ components:
           type: string
           maxLength: 120
         allowed_variables: {}
+        purpose:
+          description: |-
+            patch_state: the portal's Patch state script; its values feed Patching → Status.
+
+            * `` - General
+            * `patch_state` - Patch state (PST-01)
+          oneOf:
+          - $ref: '#/components/schemas/PurposeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         enabled:
           type: boolean
         created_by:
@@ -13785,6 +14027,13 @@ components:
         * `vsa_x` - Kaseya VSA X
         * `itglue` - IT Glue
         * `autotask` - Autotask PSA
+    PurposeEnum:
+      enum:
+      - patch_state
+      type: string
+      description: |-
+        * `` - General
+        * `patch_state` - Patch state (PST-01)
     ReconciliationClassificationEnum:
       enum:
       - MATCHED_CORRECT
@@ -15260,6 +15509,19 @@ components:
       required:
       - token_id
       - token_secret
+    _Failure:
+      type: object
+      properties:
+        at:
+          type: string
+        kb:
+          type: string
+        code:
+          type: string
+      required:
+      - at
+      - code
+      - kb
     _Kind:
       type: object
       properties:
@@ -15300,6 +15562,28 @@ components:
       - online
       - patch_compliance_pct
       - patch_target_pct
+    _LastFailure:
+      type: object
+      properties:
+        at:
+          type: string
+        kb:
+          type: string
+        code:
+          type: string
+        meaning:
+          type: string
+        likely_cause:
+          type: string
+        fix:
+          type: string
+      required:
+      - at
+      - code
+      - fix
+      - kb
+      - likely_cause
+      - meaning
     _OsStatus:
       type: object
       properties:

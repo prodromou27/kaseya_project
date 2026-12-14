@@ -13,6 +13,56 @@ from functools import lru_cache
 from typing import Any
 
 FIXTURE_NOW = datetime(2026, 11, 12, 9, 0, tzinfo=UTC)
+PATCH_STATE_SCRIPT = "5c0e0b8e-0000-4000-8000-0000000057a7"
+
+
+def _patch_state_runs(devices: list[str], now: datetime) -> dict[str, Any]:
+    """PST-01: fictional "Patch state" script results (fixture KBs and codes; every 5th device from #3 never ran)."""
+
+    def z(dt: datetime) -> str:
+        return dt.isoformat().replace("+00:00", "Z")
+
+    runs: dict[str, Any] = {}
+    for n, ident in enumerate(devices):
+        if n % 5 == 3:
+            continue
+        eid = f"00000000-0000-4000-8001-{n:012d}"
+        started = z(now - timedelta(hours=6 + n))
+        reboot = n % 4 == 0
+        reasons = "WindowsUpdate,ComponentServicing" if reboot else ("FileRename" if n % 9 == 5 else "")
+        failing = (
+            f"{z(now - timedelta(days=2))}|KB5099001|0x80070643;{z(now - timedelta(days=4))}|KB5099002|0x800f0922"
+            if n % 7 == 2
+            else ""
+        )
+        outputs = {
+            "PatchStateVersion": "1",
+            "RebootPending": "Yes" if reboot else "No",
+            "RebootReasons": reasons,
+            "LastInstallAt": z(now - timedelta(days=n % 10, hours=3)),
+            "FailedAttempts30d": "3" if failing else "0",
+            "FailingUpdates": failing,
+        }
+        runs[f"{PATCH_STATE_SCRIPT}:{ident}"] = {
+            "list": [{"Id": eid, "StartTime": started, "DurationInSeconds": 9.8, "State": "Successful"}],
+            "details": {
+                eid: {
+                    "Id": eid,
+                    "StartTime": started,
+                    "DurationInSeconds": 9.8,
+                    "State": "Successful",
+                    "Endtime": started,
+                    "Output": "free text is never stored (fixture)",
+                    "ExitCode": "0",
+                    "VariableOutputs": [
+                        {"Id": i, "Name": k, "Value": v, "DataType": "Text"}
+                        for i, (k, v) in enumerate(outputs.items(), 1)
+                    ],
+                }
+            },
+        }
+    return runs
+
 
 # Fictional KB numbers and titles (5099xxx range) — not real Microsoft updates.
 _DEMO_UPDATES: list[dict[str, Any]] = [
@@ -490,8 +540,19 @@ def _automation(rng: random.Random, assets: list[dict[str, Any]]) -> dict[str, A
             "IsBuiltIn": False,
             "FolderPath": "DEMO/Reporting",
         },
+        {
+            "Id": PATCH_STATE_SCRIPT,
+            "Name": "DEMO Patch state (fixture)",
+            "Description": "",
+            "CategoryId": 1,
+            "CategoryName": "Reporting",
+            "Platforms": ["Windows"],
+            "CreatedBy": "fixture",
+            "IsBuiltIn": False,
+            "FolderPath": "DEMO/Reporting",
+        },
     ]
-    script_runs = {}
+    script_runs = _patch_state_runs(demo_a, now)
     for n, ident in enumerate(demo_a):
         if n % 5 == 4:
             continue  # never ran on this device

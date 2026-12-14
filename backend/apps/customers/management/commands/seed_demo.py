@@ -117,6 +117,20 @@ class Command(BaseCommand):
                     "created_by": User.objects.get(email="demo.superadmin@demo.invalid"),
                 },
             )
+            from apps.integrations.vsa.demo_data import PATCH_STATE_SCRIPT
+            from apps.patching.patch_state import PURPOSE, VARIABLES
+
+            # PST-01: the Patch state collector for the synthetic Patch state script.
+            ScriptCollector.objects.get_or_create(
+                integration_instance=vsa,
+                script_external_id=PATCH_STATE_SCRIPT,
+                defaults={
+                    "label": "DEMO Patch state",
+                    "allowed_variables": list(VARIABLES),
+                    "purpose": PURPOSE,
+                    "created_by": User.objects.get(email="demo.superadmin@demo.invalid"),
+                },
+            )
             record_event(action="system.demo_seeded", outcome="success", actor_label="system:seed_demo")
         self.stdout.write(self.style.SUCCESS("Demo data seeded (fixture-only; no vendor data)."))
 

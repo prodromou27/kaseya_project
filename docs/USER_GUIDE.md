@@ -182,18 +182,34 @@ Open **Patch Management → Missing Updates** (or Windows Updates). Filter by KB
 
 ## 5a. Patching area (PAT-05, PAT-06)
 
-**Patching** in the menu opens the Patching area for the selected customer. The row under the title links its pages: Overview · Errors · Pending · Policies · Windows updates · Third-party. Every page accepts the same device filters as the Devices page.
+**Patching** in the menu opens the Patching area for the selected customer. The row under the title links its pages: Overview · Status · Errors · Pending · Policies · Windows updates · Third-party. Every page accepts the same device filters as the Devices page.
 
 **Overview** shows:
 - **Compliance**: devices that reported OS update data and have nothing available, of those that reported (the same figure as the dashboard), against the target set under Settings.
 - **Up to date**, **Pending** (updates available), **Failed** (a patch error in the last 7 days) and **Not reporting** (no OS update data; never counted as up to date). Each device is counted once, in the first of failed, pending, up to date, not reporting that applies.
-- **Reboot required** is shown as *—*: VSA X documents no such field that the portal collects.
+- **Reboot required**: devices whose Patch state script reported a pending restart (see **Status** below). Without the script it is *—*: VSA X documents no such field.
 - **Compliance by** site, group, ring or policy, lowest compliance first. Site and group rows open their pending devices. *Ring* needs a ring custom field, chosen by a super administrator under Settings → Portal → *Dashboard & alerts*.
 - **Compliance trend** over 30 days, with *Show trend as table*. It is shown without device filters only.
 
 **Errors** groups patch failures (VSA X notifications) by cause: by the Windows error code in the message (such as 0x80070643), otherwise by the message with device names, dates and numbers removed. Each group shows the code and its documented meaning, the likely cause and a fix from the portal's cause library, how many devices and failures, which sites and groups, the KBs named, first and last seen and a small per-day chart. Filter by type, period, KB, error code or message text. **Show failures** lists the failures behind a group; click a device to see only its errors. **All failures** shows the previous list with charts, saved views and export. Only devices whose notifications were read are counted (shown above the groups). When nothing is found, the page says why: notifications are not read for this customer (an administrator switches them on), none have been read yet, or VSA X sent notifications but none about a failed patch (with how many it sent). In the last case, if VSA X shows failed patches, check the notification settings of the patch policies: patch failures reach the portal only as VSA X notifications.
 
 Super administrators maintain the cause library under **Settings → Catalogs → Patch error causes**: a group whose code has no cause offers **Add a cause**.
+
+**Status** has one row per device. Each row shows:
+- pending updates (from VSA X), with critical count and the age of the oldest;
+- **Reboot pending**: *Yes, N d* with the reasons under ⓘ;
+- **Failing updates**: the newest KB whose last install attempt failed, with its error code, and the cause and fix under ⓘ;
+- the **last install**: from the Windows Update history, or from VSA X when the script has not run;
+- when the script last ran. *(stale)* means over 7 days ago.
+
+The tiles at the top count devices with failing updates, reboots pending (and 7+ days), updates pending (and 30+ days), and how many devices the script reported. Use **Show** to list only failing, reboot pending, pending 30+ days or script data missing. **Export CSV** downloads the rows shown.
+
+Reboots and failures come from the optional **Patch state script**, because VSA X reports neither. To set it up:
+1. Download *PatchState.ps1* from the page and follow the steps at its top: create a PowerShell script in VSA X with six Text outputs, and paste VSA X's own *Insert Output Variable Code* where marked.
+2. Schedule it daily on the patched devices.
+3. Ask a super administrator to add it under Settings → Script collectors with *Patch state script* ticked.
+
+Until it runs, those columns say *Not collected*, never *No*. *Reboot pending since* is when the portal first read it, because Windows does not record when it started.
 
 **Pending** lists every device with available OS updates: counts by severity, the age of the oldest update (from its release date) and up to 5 KBs, most critical and oldest first. Filter by severity.
 
@@ -512,7 +528,8 @@ Alerts → My watches to be told about new failures.
 VSA scripts can report values the inventory does not have (for example BitLocker state or local administrators). A
 super administrator selects such scripts under **Settings → Script collectors** and lists which output variables to
 keep. The values appear on the device page (**Script data**), can be used in compliance baselines ("A value collected
-by a VSA script matches") and in custom reports ("Script results").
+by a VSA script matches") and in custom reports ("Script results"). Tick **Patch state script** for the portal's
+*PatchState.ps1*: its variables are filled in for you and its values feed Patching → Status (one per source).
 
 ## Details from VSA (organisation, site and group custom fields)
 
